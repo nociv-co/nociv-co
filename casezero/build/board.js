@@ -102,16 +102,23 @@ function coreList(pin) {
   ];
 }
 // which module pin each of your signals gets: ADC signals on ADC1 pins, then the free pin nearest the part
-export function corePins(core, want, bad) { // want: [{ net, x, y, adc }]; bad: pins that boxed a signal in last time
+export function corePins(core, want, bad, spread) { // want: [{ net, x, y, adc }]; bad: pins that boxed a signal in last time
   const pin = {}, taken = {}, errs = [], cs = coreList({}), U = cs[0], at = (nm) => { const n = S3_PIN.indexOf(nm) + 1, p = U.pads[n - 1], q = rotv(p[0], -p[1], U.q), w = rotv(U.at[0] + q[0], U.at[1] + q[1], core.r || 0); return [core.x + w[0], core.y + w[1]]; };
-  want.slice().sort((a, b) => (b.adc ? 1 : 0) - (a.adc ? 1 : 0)).forEach((s) => { let best = null, bd = 1e9; (s.adc ? S3_ADC : S3_FREE).forEach((nm) => { if (taken[nm]) return; const p = at(nm), d = Math.hypot(p[0] - s.x, p[1] - s.y) + 30 * ((bad || {})[nm] || 0) + (nm === 'IO4' || nm === 'IO5' ? 12 : 0); /* IO4 / IO5 sit beside EN and 3V3: use them last */ if (d < bd) { bd = d; best = nm; } });
+  want.slice().sort((a, b) => (b.adc ? 1 : 0) - (a.adc ? 1 : 0)).forEach((s) => { let best = null, bd = 1e9; (s.adc ? S3_ADC : S3_FREE).forEach((nm) => { if (taken[nm]) return; const p = at(nm), d = Math.hypot(p[0] - s.x, p[1] - s.y) + 30 * ((bad || {})[nm] || 0) + (nm === 'IO4' || nm === 'IO5' ? 12 : 0) + (spread || 0) * ((taken[S3_PIN[S3_PIN.indexOf(nm) - 1]] ? 1 : 0) + (taken[S3_PIN[S3_PIN.indexOf(nm) + 1]] ? 1 : 0)); /* spread: keep busy pins apart */ /* IO4 / IO5 sit beside EN and 3V3: use them last */ if (d < bd) { bd = d; best = nm; } });
     if (!best) errs.push('The module has no free ' + (s.adc ? 'analog (ADC1) ' : '') + 'pin left for ' + s.net + '.'); else { taken[best] = 1; pin[best] = s.net; } });
   return { pin, errs, map: Object.keys(pin).map((k) => [pin[k], k]) };
 }
 // make a Production board, moving a signal to another module pin when its first pick gets boxed in
+// boxed in at the normal settings: route again with the antenna keep-out stopped 15 mm past the module (Espressif's clearance), signals spread over every other module pin, and a congestion cost
+export const RELAX = [null, { tail: 15, spread: 10, hk: 2 }, { tail: 15, spread: 10, hk: 1 }, { tail: 6, spread: 20, hk: 2 }];
 export function coreBoard(spec, want) {
-  const bad = {}; let b = null;
-  for (let t = 0; t < 5; t++) { const cp = corePins(spec.core, want, bad); if (cp.errs.length) return { ok: false, errors: cp.errs };
+  let first = null;
+  for (const rx of RELAX) { const b = coreTry(Object.assign({}, spec, { relax: rx }), want, rx ? rx.spread : 0); if (b.ok) { if (rx) b.relaxed = rx; return b; } if (!first) first = b; if (!/Could not connect/.test(b.errors && b.errors[0] || '')) return b; }
+  return first;
+}
+function coreTry(spec, want, spread) {
+  const bad = {}; let b = null; spec.core = Object.assign({}, spec.core);
+  for (let t = 0; t < 5; t++) { const cp = corePins(spec.core, want, bad, spread); if (cp.errs.length) return { ok: false, errors: cp.errs };
     spec.core.pin = cp.pin; b = makeBoard(spec); if (b.ok) return b;
     const m = /Could not connect (\S+) to/.exec(b.errors[0] || ''), pn = m && (Object.keys(cp.pin).find((k) => cp.pin[k] === m[1]) || /* a net of the brain itself got boxed in: move a signal off the busy EN / 3V3 side */
       ['IO4', 'IO5', 'IO6', 'IO7', 'IO15', 'IO16', 'IO17', 'IO18', 'IO8'].find((k) => cp.pin[k] && !bad[k])); if (!pn) return b; bad[pn] = (bad[pn] || 0) + 1; }
@@ -142,6 +149,7 @@ const capsule = (p) => { const r = Math.min(p.w, p.h) / 2, a = (Math.max(p.w, p.
 //   diode: true to add BAT+ / GND pads and a diode D1 into VSYS, finalize(rect) -> list of closed outlines (outer first), name,
 //   core: { x, y, r, v3, v5, pin: { IO4: 'GP2', ... } } builds the brain into the board (Production) instead of a plug-in brain on two rows of pins, mountD: screw hole size }
 export function makeBoard(spec) {
+  const RX = Object.assign({ tail: 1e9, hk: 0 }, spec.relax || {}); /* relax: tail = how far past the module the antenna keep-out runs (mm), hk = congestion cost added where the last failed pass laid copper */
   const P = BR.P, keep = spec.keepin, errors = [], warnings = [];
   if (!keep || keep.length < 3) return { ok: false, errors: ['No room for a board in this body.'] };
   // grid lined up with the Pico pins
@@ -202,7 +210,7 @@ export function makeBoard(spec) {
     feats.forEach((f) => mark(f.cap, f.net, f.both));
     for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { const k = id(i, j), [lx, ly] = loc(X(i), Y(j));
       if (lx > -0.3 && lx < 25.7 && Math.abs(ly) < 8.1 && kind[0][k] !== 2) own[0][k] = -1; /* no top copper under the module */
-      if (lx > 18.2 && Math.abs(ly) < 14.5) { own[0][k] = own[1][k] = -1; noVia[k] = 1; } } /* the antenna keeps clear of copper on both sides */
+      if (lx > 18.2 && lx < 25.7 + RX.tail && Math.abs(ly) < 14.5) { own[0][k] = own[1][k] = -1; noVia[k] = 1; } } /* the antenna keeps clear of copper on both sides */
     const clear = (sg, w, n) => feats.every((f) => (f.net && f.net === n) || dSS(sg, f.cap[0]) - f.cap[1] - w >= BR.CLR + 0.01) && stubs.every((t) => t.net === n || dSS(sg, [t.x1, t.y1, t.x2, t.y2]) - STUB / 2 - w >= BR.CLR + 0.01) &&
       anchors.every((a) => a.net === n || dPS(a.x, a.y, sg[0], sg[1], sg[2], sg[3]) - ANCH / 2 - w >= BR.CLR + 0.01) && holes.every((h) => dPS(h.x, h.y, sg[0], sg[1], sg[2], sg[3]) - h.d / 2 - w >= 0.3) &&
       mvias.every((v) => v.net === n || dPS(v.x, v.y, sg[0], sg[1], sg[2], sg[3]) - MV / 2 - w >= BR.CLR + 0.01);
@@ -284,7 +292,7 @@ export function makeBoard(spec) {
         if (conn[l][k]) { hit = v; break; }
         const i = k % nx, j = (k / nx) | 0;
         for (let d = 0; d < 4; d++) { const ii = i + DX[d], jj = j + DY[d]; if (ii < 0 || jj < 0 || ii >= nx || jj >= ny) continue; const q = id(ii, jj), o = own[l][q]; if (o !== 0 && o !== n) continue;
-          const w = c + 1 + ((l === 0) === (d < 2) ? 0 : 0.35) + (padNear[q] && o === 0 ? 0.4 : 0); if (w < dist[l * N + q]) { dist[l * N + q] = w; prev[l * N + q] = v; push(w, l * N + q); } }
+          const w = c + 1 + ((l === 0) === (d < 2) ? 0 : 0.35) + (padNear[q] && o === 0 ? 0.4 : 0) + hist[l * N + q]; if (w < dist[l * N + q]) { dist[l * N + q] = w; prev[l * N + q] = v; push(w, l * N + q); } }
         const ol = 1 - l, oo = own[ol][k]; // change layer: free at our own pads and vias, a new via anywhere else it fits
         if (oo === 0 || oo === n) { const mine = (kind[l][k] === 2 || kind[l][k] === 3) && own[l][k] === n && kind[ol][k] >= 2; /* through-hole pads and vias join both layers; an anchor needs a via */ if (mine || (own[l][k] === 0 || own[l][k] === n) && kind[ol][k] !== 2 && viaOk(k, n)) { const w = c + (mine ? 0 : 12); if (w < dist[ol * N + k]) { dist[ol * N + k] = w; prev[ol * N + k] = v; push(w, ol * N + k); } } }
       }
@@ -304,12 +312,13 @@ export function makeBoard(spec) {
   let order = []; for (let n = 1; n < nets.length; n++) order.push(n);
   const rank = (n) => (nets[n].name === 'GND' ? 2e6 : nets[n].name === '3V3' || nets[n].name === 'VBUS' ? 1e6 : 0) + span(n);
   order.sort((a, b) => rank(a) - rank(b));
-  let segs = [], vias = [], failed = null;
+  let segs = [], vias = [], failed = null; const hist = new Float32Array(2 * N);
   for (let attempt = 0; attempt < 30; attempt++) {
     restore(base); segs = []; vias = []; failed = null;
     for (const n of order) if (!routeNet(n, segs, vias)) { failed = n; break; }
     if (failed == null) break;
     order = [failed].concat(order.filter((n) => n !== failed)); // the one that got boxed in goes first next time
+    if (RX.hk) for (let l = 0; l < 2; l++) for (let k = 0; k < N; k++) if (kind[l][k] === 1 || kind[l][k] === 3) hist[l * N + k] += RX.hk; /* spread the next pass away from crowded copper */
   }
   if (failed != null) return { ok: false, errors: ['Could not connect ' + (nets[failed].name === 'GND' ? 'ground' : nets[failed].name) + ' to every part. Spread the parts out a little, or make the body bigger, and try again.'] };
 

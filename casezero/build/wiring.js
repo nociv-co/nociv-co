@@ -282,7 +282,7 @@ const cStr = (s) => '"' + String(s).replace(/\\/g, '\\\\').replace(/"/g, '\\"') 
 // ---------- the Arduino sketch (.ino): Elegoo / Arduino Uno, Nano, Pro Micro and the Cheap Yellow Display ----------
 function inoFor(plan, title, fn, B, tw) {
   const ap = (n) => { const s = B.lab(n); return /^A\d/.test(s) ? s : s.replace(/^\D+/, ''); };
-  const pm = B === BOARDS.promicro, cyd = B === BOARDS.cyd, cam = B === BOARDS.cam, keys = [], pots = [], steps = [], encs = [], outs = [], pirs = [], mats = [], notes = [], tofs = [], cams = [];
+  const pm = B === BOARDS.promicro, cyd = B === BOARDS.cyd, cam = B === BOARDS.cam, s3 = B === BOARDS.s3 || !!B.s3, esp = cyd || cam || s3 || B === BOARDS.esp32 || B === BOARDS.c3, keys = [], pots = [], steps = [], encs = [], outs = [], pirs = [], mats = [], notes = [], tofs = [], cams = [];
   let screen = null, mx = null, dfp = null, sdc = null, lcd = false;
   plan.rows.forEach((row) => {
     const it = row.it, tag = it.label.split(' ')[0], N = row.N, R = {}; row.roles.forEach((r) => { R[r.role] = r.pin; });
@@ -294,7 +294,7 @@ function inoFor(plan, title, fn, B, tw) {
     if (N.what === 'mp3') { if (dfp == null && R['tx+rx'] != null) dfp = R['tx+rx']; return; }
     if (N.what === 'sd') { if (sdc == null && R.cs != null) sdc = R.cs; return; }
     if (N.what === 'lcd') { lcd = true; return; }
-    if (N.what === 'i2sout' || N.what === 'i2sin') { notes.push(it.label + ': ' + row.roles.map((r) => r.role + ' ' + (r.pin == null ? '?' : B.lab(r.pin)) + (r.two ? ' + ' + B.lab(r.pin + 1) : '')).join(', ') + (cyd ? ' (wired; I2S sound needs the ESP32 I2S driver, not used by this sketch)' : '. The ' + B.name + ' has no I2S hardware, so this sketch cannot use it: a DFPlayer Mini plays sound files instead.')); return; }
+    if (N.what === 'i2sout' || N.what === 'i2sin') { notes.push(it.label + ': ' + row.roles.map((r) => r.role + ' ' + (r.pin == null ? '?' : B.lab(r.pin)) + (r.two ? ' + ' + B.lab(r.pin + 1) : '')).join(', ') + (cyd ? ' (wired; I2S sound needs the ESP32 I2S driver, not used by this sketch)' : esp ? '. The ' + B.name + ' has I2S hardware' + (s3 ? ' (two I2S controllers: one for the mic, one for the amp)' : '') + ': use ESP_I2S (built into Arduino-ESP32 3.x) for sound. This starter sketch leaves it wired and free for your own code.' : '. The ' + B.name + ' has no I2S hardware, so this sketch cannot use it: a DFPlayer Mini plays sound files instead.')); return; }
     if (N.what === 'jack') return;
     if (N.spi || N.i2c) { if (!screen) screen = { N, R, label: it.label }; return; }
     if (N.what === 'button' && it.step && row.roles.length === 1 && row.roles[0].pin != null) { steps.push([row.roles[0].pin, tag]); return; }
@@ -320,10 +320,10 @@ function inoFor(plan, title, fn, B, tw) {
   if (dfp != null) { if (!cyd) lib('SoftwareSerial', 'Arduino (built in)', 'SoftwareSerial.h', true); lib('DFRobotDFPlayerMini', 'DFRobot', 'DFRobotDFPlayerMini.h'); }
   if (sdc != null) lib('SD', 'Arduino (built in)', 'SD.h', true);
   if (out('ring')) lib('Adafruit NeoPixel', 'Adafruit', 'Adafruit_NeoPixel.h');
-  if (out('servo')) lib(cyd || cam ? 'ESP32Servo' : 'Servo', cyd || cam ? 'Kevin Harrington' : 'Arduino (built in)', cyd || cam ? 'ESP32Servo.h' : 'Servo.h', !(cyd || cam));
+  if (out('servo')) lib(esp ? 'ESP32Servo' : 'Servo', esp ? 'Kevin Harrington' : 'Arduino (built in)', esp ? 'ESP32Servo.h' : 'Servo.h', !esp);
   if (mode === 'macro' && pm) lib('Keyboard', 'Arduino (built in)', 'Keyboard.h', true);
   if (mode === 'midi' && pm) lib('MIDIUSB', 'Gary Grewal', 'MIDIUSB.h');
-  const boardPick = pm ? 'SparkFun Pro Micro (or Arduino Leonardo)' : cam ? 'AI Thinker ESP32-CAM (add the ESP32 boards first, upload through the ESP32-CAM-MB)' : cyd ? 'ESP32 Dev Module (add the ESP32 boards first: Tools -> Board -> Boards Manager -> esp32)' : B === BOARDS.nano ? 'Arduino Nano (Processor: ATmega328P, try "Old Bootloader" if upload fails)' : 'Arduino Uno';
+  const boardPick = pm ? 'SparkFun Pro Micro (or Arduino Leonardo)' : cam ? 'AI Thinker ESP32-CAM (add the ESP32 boards first, upload through the ESP32-CAM-MB)' : cyd ? 'ESP32 Dev Module (add the ESP32 boards first: Tools -> Board -> Boards Manager -> esp32)' : s3 ? 'ESP32S3 Dev Module, USB CDC On Boot: Enabled (add the ESP32 boards first: Tools -> Board -> Boards Manager -> esp32)' : esp ? 'ESP32 Dev Module (add the ESP32 boards first: Tools -> Board -> Boards Manager -> esp32)' : B === BOARDS.nano ? 'Arduino Nano (Processor: ATmega328P, try "Old Bootloader" if upload fails)' : 'Arduino Uno';
   const L = [];
   L.push('// NOCIV Case Zero sketch. ' + title, '// Brain: ' + B.name + '. Arduino language (.ino).', '//',
     '// How to put it on the board:', '//   1. Install the free Arduino IDE: https://www.arduino.cc/en/software',
@@ -418,6 +418,7 @@ function inoFor(plan, title, fn, B, tw) {
   else if (mode === 'synth' || mode === 'sound' || mode === 'midi') L.push('  transpose = constrain(transpose + dir, -12, 12);', '  show("Pitch " + String(transpose));');
   else L.push('  show(name + " " + String(pos));');
   L.push('}', '', 'void setup() {', mode === 'midi' && !pm ? '  Serial.begin(115200);  // MIDI bytes for the Hairless bridge' : '  Serial.begin(115200);');
+  if (esp && !cam && !cyd && B.i2c && ((drv === 'ssd1306') || lcd || tofs.length)) L.push('  Wire.begin(' + ap(B.i2c[0]) + ', ' + ap(B.i2c[1]) + ');  // I2C: SDA ' + B.lab(B.i2c[0]) + ', SCL ' + B.lab(B.i2c[1]));
   if (keys.length) L.push('  for (int i = 0; i < NBTN; i++) { pinMode(BTN_PIN[i], INPUT_PULLUP); btnWas[i] = HIGH; }');
   if (steps.length) L.push('  for (int i = 0; i < NSTEP; i++) { pinMode(STEP_PIN[i], INPUT_PULLUP); stepWas[i] = HIGH; stepAt[i] = 0; }');
   if (pots.length) L.push('  for (int i = 0; i < NPOT; i++) potWas[i] = -10;');
@@ -668,7 +669,7 @@ function codePy(plan, title, fn, B, tw) {
 // ---------- the mic recorder: MicroPython, because CircuitPython has no I2S input ----------
 // Hold the record button (the keypad's Record key, or the first button) to record the INMP441 into rec.wav on the board. With an I2S DAC it plays the take back.
 export function micMain(plan, title, B) {
-  B = B || BOARDS.pico; if (!B.cp) return null; const R = (w) => { const row = plan.rows.find((r) => r.N.what === w); if (!row) return null; const o = {}; row.roles.forEach((q) => { o[q.role] = q.pin; }); return o; };
+  B = B || BOARDS.pico; if (!B.cp) return null; title = String(title == null ? '' : title).replace(/<[^>]+>/g, '').replace(/&(amp|lt|gt|quot|#39);/g, (m, k) => ({ amp: '&', lt: '<', gt: '>', quot: '"', '#39': "'" }[k])); const R = (w) => { const row = plan.rows.find((r) => r.N.what === w); if (!row) return null; const o = {}; row.roles.forEach((q) => { o[q.role] = q.pin; }); return o; };
   const mic = R('i2sin'); if (!mic || mic['sck+ws'] == null || mic.sd == null) return null;
   const dac = R('i2sout'), kp = R('keypad'), btn = plan.rows.find((r) => r.N.what === 'button' && r.roles.length && r.roles[0].pin != null), LB = B.lab, sck = mic['sck+ws'];
   const L = ['# NOCIV Case Zero mic recorder (MicroPython). ' + title, '# Brain: ' + B.name + '.', '#',
@@ -712,5 +713,5 @@ export function powerPlan(mode, brainType) {
   const pin = LIPO_PIN[bk] || B.v5, avr = bk === 'uno' || bk === 'nano';
   return { mode, pack: 'lipo', parts: ['lipo1200', 'tp4056', 'slidesw'], pin, volts: 3.7, wires: [['OUT+ red', pin, 'sw'], ['OUT- black', 'GND']],
     note: 'LiPo 3.7 V (4.2 V full) to B+ / B- on the TP4056. OUT+ through the switch' + (pin === 'VSYS' ? ' and a 1N5817 diode' : '') + ' to ' + pin + '. Charge through the USB-C port on the wall.',
-    warn: avr ? 'An Uno or Nano needs 5 V: put a $1 MT3608 boost board (set to 5 V) between the switch and the 5V pin.' : bk === 'esp32' ? 'The DevKit regulator drops about 1 V: a full LiPo runs it, a low one browns out. A 5 V boost board fixes it.' : '' };
+    warn: avr ? 'An Uno or Nano needs 5 V: put a $1 MT3608 boost board (set to 5 V) between the switch and the 5V pin.' : ['esp32', 'cam', 's3', 'c3'].indexOf(bk) > -1 ? 'LiPo -> 5V: the ' + B.name + ' regulator drops about 1 V, so a full LiPo (4.2 V) runs it and a low one (under about 3.6 V) browns out' + (bk === 'cam' ? ', worst when the camera and Wi-Fi draw at once' : '') + '. A $1 MT3608 boost board set to 5 V fixes it.' : '' };
 }

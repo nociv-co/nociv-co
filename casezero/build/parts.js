@@ -64,7 +64,7 @@
     vl53: { cat: 'sense', front: true, name: 'Laser distance sensor (VL53L0X)', short: 'Distance', w: 25, h: 11, depth: 4, cut: { o: 'rect', w: 8, h: 5 }, link: 'pins',
       tip: 'Measures how far away something is, up to about 1.2 m, through a small 8 x 5 mm window. Two I2C wires.', price: 4, src: 'VL53L0X breakout, 25 x 11 mm' },
     esp32cam: { cat: 'mine', selfBrain: true, front: true, name: 'ESP32-CAM (AI-Thinker)', short: 'ESP32-CAM', w: 40.5, h: 27, depth: 12, up: 4, cut: { o: 'circle', d: 9 }, link: 'pins',
-      tip: 'Its own brain with a camera and Wi-Fi. It has no USB plug: program it with the $2 ESP32-CAM-MB base (Shop adds it for you). Buy pre-soldered headers for no-solder build.', price: 8, src: 'AI-Thinker ESP32-CAM, 40.5 x 27 mm' },
+      tip: 'Its own brain with a camera and Wi-Fi. It has no USB plug: program it with the $2 ESP32-CAM-MB base (Shop adds it for you). Buy pre-soldered headers for no-solder build.', price: 13, src: 'AI-Thinker ESP32-CAM, 40.5 x 27 mm' },
     pot: { up: 15, cat: 'turn', name: 'Turn knob (10K potentiometer)', short: 'Turn knob', w: 17, h: 17, depth: 18, cut: { o: 'circle', d: 7.3 }, keep: 9.5, link: 'solder', printed: 'knob',
       tip: 'We print the knob. No solder: get one already on a little board with pins.', price: 1, src: 'Adafruit 562: 7 mm hole, 6 mm shaft', url: 'https://www.adafruit.com/product/562' },
     encoder: { up: 15, cat: 'turn', name: 'Click wheel (KY-040 encoder)', short: 'Click wheel', w: 32, h: 19, depth: 20, cut: { o: 'circle', d: 7.3 }, keep: 10, link: 'pins', printed: 'knob', check: true,
@@ -199,7 +199,7 @@
       ports: [{ kind: 'p_vent', face: 'right', u: 2 }],
       credit: { project: 'Case Zero starter code', by: 'this builder, made from your wiring', url: 'https://nociv.co/casezero/build/', license: 'free to use and change' },
       note: 'Its code.py plays a note per key on the speaker; knob 1 moves the pitch, knob 2 the tempo of the arpeggio while you hold a key. The 2 click wheels are free for your own ideas: each one already prints its count.' }
-    ,{ id: 'sampler', name: 'Voice Sampler', level: 'Medium', short: '12 pads to chop and play sounds', group: 'music', style: 'groove', starter: true, fn: 'sampler', line: '12 pads that play sounds, 3 modes (Chopper, Drum, Ambient), Pitch and Effect wheels, a stick to scrub and set the level. Plays out of a headphone jack and over USB MIDI.',
+    ,{ id: 'sampler', name: 'Voice Sampler', level: 'Medium', short: '16-key keypad (12 pads + 4 controls)', group: 'music', style: 'groove', starter: true, fn: 'sampler', line: '16-key keypad (12 pads + 4 controls): 12 pads that play sounds, 3 modes (Chopper, Drum, Ambient), Pitch and Effect wheels, a stick to scrub and set the level. Plays out of a headphone jack and over USB MIDI.',
       parts: [['pico', 1], ['keypad44', 1], ['encoder', 2], ['thumb', 1], ['oled096', 1], ['mat8', 1], ['jack35', 1]], size: [10, 7],
       place: [['keypad44', 45, 72, 0], ['oled096', 100, 112, 0], ['mat8', 140, 112, 0], ['encoder', 107, 60, 0], ['encoder', 152, 60, 0], ['thumb', 182, 112, 0], ['pico', 60, 18, 0], ['jack35', 174, 138, 0]],
       ports: [{ kind: 'p_jack', face: 'back', u: 8 }],

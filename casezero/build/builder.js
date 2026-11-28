@@ -3,14 +3,15 @@
 // Print: your printer and bed, material, how it joins, where the puzzle seams go. Files: STL per piece, wood templates, wiring.
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/OrbitControls.js';
-import * as G from './geo.js?v=40';
+import * as G from './geo.js?v=41';
 import { CARABINER_HOOK_OUTLINE_MM, CARABINER_DEFAULT_THICKNESS_MM } from './charm_carabiner_hook.js?v=1';
 import { openMeasure, GROUPS } from './capture.js?v=26';
-import { makeBoard, coreBoard, placeArt, textStrokes, CORE_PARTS, boardFiles, boardSvg, zip as zipFiles, dipOf } from './board.js?v=6';
+import { makeBoard, coreBoard, placeArt, textStrokes, CORE_PARTS, boardFiles, boardSvg, zip as zipFiles, dipOf } from './board.js?v=7';
 import { charParts, chSpec, charBuyList, CH_DEF, headDims, faceSpots, faceLimit, featPoly, flatParts, FEATS } from './char3d.js?v=5';
-import { powerPlan, POWER_MODES, micMain, planWiring, codeFor, PICO_LEFT, PICO_RIGHT, PICO_PINS, PICO_BRAINS, NEED, BOARDS, BOARD_OF, SCALES, LIBURL, preflight, DJFX, BEATS, DJMODE, libsFor, ACTS, ACTN, DJA, V33, BOARD_PROFILES } from './wiring.js?v=33';
+import { powerPlan, POWER_MODES, micMain, planWiring, codeFor, PICO_LEFT, PICO_RIGHT, PICO_PINS, PICO_BRAINS, NEED, BOARDS, BOARD_OF, SCALES, LIBURL, preflight, DJFX, BEATS, DJMODE, libsFor, ACTS, ACTN, DJA, V33, BOARD_PROFILES } from './wiring.js?v=34';
 
 const CZ = window.CZ, R = G.RULE, $ = (id) => document.getElementById(id);
+const plainTxt = (h) => String(h == null ? '' : h).replace(/<[^>]+>/g, '').replace(/&(amp|lt|gt|quot|#39|middot|mdash);/g, (m, k) => ({ amp: '&', lt: '<', gt: '>', quot: '"', '#39': "'", middot: '·', mdash: '-' }[k])); /* page HTML to plain text for .txt / .py / .ino files */
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 if (window.self !== window.top) document.documentElement.classList.add('embedded');
 
@@ -23,7 +24,7 @@ let S = { step: 2, tab: {}, cat: 'brain', items: [], mine: {}, style: 'clam', co
 const LOOK0 = () => ({ logos: {}, logoAt: 'lidout', labels: { on: false, place: 'below', size: 4, how: 'dip', text: {} }, tex: { top: { kind: 'none', sp: 6, bump: false }, bottom: { kind: 'none', sp: 6, bump: false }, walls: { kind: 'none', sp: 6 }, lidout: { kind: 'none', sp: 6, bump: false }, lidin: { kind: 'none', sp: 6, bump: false } }, texFace: 'top', colors: 1, c1: '#e9e2cc', c2: '#1a1a1a', single: 'paint' });
 // One store for Body, Brain and Parts: S, kept in localStorage. STORED is the text this page last read or wrote,
 // so a page that was left open (another tab, or one the Back button brings back) can tell the build changed and take it, instead of saving its old copy over it.
-const S_DEF = JSON.stringify(S), VKEY = 'cz_build_v1'; let STORED = null; /* VKEY: versioned crash-proof copy { v: 1, at, S } */
+const S_DEF = JSON.stringify(S), VKEY = 'cz_build_v1'; let STORED = null, FILES = []; /* FILES: the made files, cleared by save() on every edit. VKEY: versioned crash-proof copy { v: 1, at, S } */
 function hydrate() {
   let raw = null; try { raw = localStorage.getItem(KEY); const s = JSON.parse(raw || 'null'); if (s && Array.isArray(s.items)) S = Object.assign(JSON.parse(S_DEF), s); else raw = null; } catch (e) { raw = null; }
   if (raw == null) try { const v = JSON.parse(localStorage.getItem(VKEY) || 'null'); if (v && v.v === 1 && v.S && Array.isArray(v.S.items)) { S = Object.assign(JSON.parse(S_DEF), v.S); raw = JSON.stringify(v.S); localStorage.setItem(KEY, raw); } } catch (e) {} /* iOS reload or a damaged main copy: the versioned copy brings the build back */
@@ -44,7 +45,7 @@ function applyWalls() { const t = +S.wallT || (S.walls === 'tough' ? 3.2 : 2.4),
   const c = tolOf(); R.CLR = r3(0.1 + c); R.MAG = r3(6.1 + c); R.FIT = r3(c - 0.2); R.SEAM = r3(c * 0.375); }
 function tolOf() { return S.tol > 0 ? +S.tol : 0.2; }
 applyWalls();
-const save = () => { try { const raw = JSON.stringify(S); localStorage.setItem(KEY, raw); STORED = raw; localStorage.setItem(VKEY, '{"v":1,"at":' + Date.now() + ',"S":' + raw + '}'); } catch (e) {} histNote(); };
+const save = () => { FILES = []; /* any edit: the made files are stale */ try { const raw = JSON.stringify(S); localStorage.setItem(KEY, raw); STORED = raw; localStorage.setItem(VKEY, '{"v":1,"at":' + Date.now() + ',"S":' + raw + '}'); } catch (e) {} histNote(); };
 /* iOS Safari can drop a tab at any time: flush the build when the page hides, unless another tab saved a newer one */
 const flush = () => { try { const cur = localStorage.getItem(KEY); if (cur != null && cur === STORED && JSON.stringify(S) !== STORED) save(); } catch (e) {} };
 addEventListener('pagehide', flush); document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flush(); });
@@ -999,7 +1000,7 @@ function paneRest(t, P, c) {
     return '<div class="row"><b>Walls</b>' + seg('walls', [['normal', '2.4 mm'], ['tough', '3.2 mm']], S.wallT ? '' : S.walls) + '<input class="num mm" id="wallT" type="number" inputmode="decimal" step="0.1" min="2" max="5" value="' + R.T + '" aria-label="Wall thickness in mm"><span class="u">mm</span></div>' +
       '<div class="row"><b>Clearance</b>' + seg('tol', [['0.1', '0.1'], ['0.2', '0.2'], ['0.3', '0.3 mm'], ['c', 'Custom']], S.tolC ? 'c' : String(tolOf())) + (S.tolC ? '<input class="num mm" id="tolIn" type="number" inputmode="decimal" step="0.05" min="0.05" max="0.6" value="' + tolOf() + '" aria-label="Clearance in mm"><span class="u">mm</span>' : '') + '</div>' +
       '<p class="note" style="margin:-2px 0 8px">Clearance is the room around every opening, magnet pocket, the deck and the split seams. 0.2 mm is the standard fit. Parts too tight on your printer? Go up. Rattling? Go down.</p><div class="row"><b>Finish</b>' + seg('layer', [['draft', 'Fast'], ['normal', 'Normal'], ['fine', 'Smooth']], S.layer) + '</div>' +
-      '<div class="est"><b>About ' + hm(e.sec) + '</b><span>' + Math.round(e.grams) + ' g of ' + S.material.toUpperCase() + ', about $' + (e.grams * 0.02).toFixed(2) + ' at $20 a kilo. ' + e.pieces + ' piece' + (e.pieces > 1 ? 's' : '') + '.</span></div>' +
+      '<div class="est"><b>About ' + hm(e.sec) + '</b><span>' + Math.round(e.grams) + ' g of ' + S.material.toUpperCase() + ', about $' + (e.grams * 0.025).toFixed(2) + ' at $0.025/g. ' + e.pieces + ' piece' + (e.pieces > 1 ? 's' : '') + '.</span></div>' +
       '<p class="note">Set your slicer to <b>' + LAYER[S.layer] + ' mm layers, 4 walls, 15 percent infill</b>. Its time is the real one, this is within about a third.</p>' +
       '<p class="note"><b>Hollow or solid?</b> A case is already a hollow shell. Its walls are ' + R.T + ' mm thin, so 4 walls in the slicer print them as solid plastic and infill changes almost nothing. To make it tougher, pick Thick: the sides and floor get thicker (the outside grows ' + (2 * (3.2 - 2.4)).toFixed(1) + ' mm), the deck stays the same so your buttons still reach. Fast shows the layer lines, Smooth takes about twice as long.</p>' +
       '<details class="fold"><summary>What do those slicer words mean?</summary><div class="list" style="margin-top:6px"><div class="it"><b>Layer height</b>How thick each layer of plastic is. Thinner looks smoother and takes longer.</div><div class="it"><b>Walls</b>How many outlines go around each piece. This is where the strength comes from.</div><div class="it"><b>Infill</b>How full the inside is. A case is mostly walls, so 15 percent is plenty.</div><div class="it"><b>Supports</b>Throwaway scaffolding under overhangs. The case is drawn to print without any.</div><div class="it"><b>Brim</b>A thin skirt that keeps corners from lifting. Turn it on only if yours lift.</div></div><p class="note" style="margin-top:6px">In your slicer pick the standard profile for your printer and your filament. That sets the heat for you.</p></details>';
@@ -1186,8 +1187,8 @@ $('pane').addEventListener('click', (e) => {
   if (d.xsave) { const f = addonFile(d.xsave); if (f && f.pending) f.pending.then((blob) => saveFile({ name: f.name, blob })); else if (f) saveFile(f); return; }
   if (act === 'start') { showStart(); return; }
   if (act === 'clearall') { if (Date.now() - CLEARARM < 4000) { backup(); snapU(); S.items = S.items.filter((i) => i.of != null || (PP(i) && PP(i).board)); /* a board you measured from a photo stays, with the parts on it */ sel = null; LAST = null; CLEARARM = 0; CLEARED = true; } else CLEARARM = Date.now(); save(); render(); return; }
-  if (act === 'savemic') { const t = micMain(wiring(), summaryLine().replace(/<[^>]+>/g, ''), BRDX()); if (t) saveFile({ name: 'main.py', blob: new Blob([t], { type: 'text/x-python' }) }); return; }
-  if (act === 'savecode') { const c = codeFor(wiring(), summaryLine(), recipeFn(), BRDX(), TW()); saveFile({ name: c.file || 'code.py', blob: new Blob([c.text], { type: 'text/plain' }) }); return; }
+  if (act === 'savemic') { const t = micMain(wiring(), plainTxt(summaryLine()), CODEB()); if (t) saveFile({ name: 'main.py', blob: new Blob([t], { type: 'text/x-python' }) }); return; }
+  if (act === 'savecode') { const c = codeFor(wiring(), summaryLine(), recipeFn(), CODEB(), TW()); saveFile({ name: c.file || 'code.py', blob: new Blob([c.text], { type: 'text/plain' }) }); return; }
   if (act === 'repin') { S.pins = {}; save(); render(); return; }
   if (act === 'toWiring') { S.tab[0] = 'pins'; go(0); return; }
   if (act === 'toBoard') { S.tab[5] = 'pcb'; go(5); return; }
@@ -1256,7 +1257,7 @@ $('pane').addEventListener('click', (e) => {
   
   if (act === 'open') { S.open = !S.open; save(); render(); return; }
   if (act === 'make') { if (b.getAttribute('aria-disabled') === 'true') return; makeFiles(); return; }
-  if (d.f != null) { saveFile(fileOut(FILES[+d.f])); return; }
+  if (d.f != null) { if (!FILES || !FILES[+d.f]) { try { FILES = filesOf(); } catch (e) { FILES = []; } } if (FILES[+d.f]) saveFile(fileOut(FILES[+d.f])); return; }
   if (act === 'faceed') { DECO = DECO && DECO.mode === 'char' ? null : { mode: 'char' }; render(); return; }
   if (act === 'facereset') { delete xp().ch.pos; save(); render(); return; }
   if (d.dadd) { if (Date.now() - SKIPC < 500) return; decoAdd(d.dadd); save(); render(); return; }
@@ -1266,18 +1267,18 @@ $('pane').addEventListener('click', (e) => {
   if (d.jump && JUMP[d.jump]) { const [st, tb] = JUMP[d.jump]; S.step = st; S.tab[st] = tb; go(st); return; }
   if (d.jump) { const pi = PAGES.findIndex((q) => q.name === d.jump); if (pi >= 0) openPage(pi); return; }
   if (act === 'guide') { printGuide(); return; }
-  if (act === 'saveall') { if (!FILES || !FILES.length) { try { FILES = filesOf(); } catch (e) { FILES = null; } } if (!FILES || !FILES.length) { tag('Add a body first, then save the project.'); return; } tag('Packing your files...'); const pf = pfList();
+  if (act === 'saveall') { try { FILES = filesOf(); } catch (e) { FILES = null; } /* always rebuilt: an Adjust After Test Fit or any edit since Make my files never ships stale STLs or .gcode */ if (!FILES || !FILES.length) { tag('Add a body first, then save the project.'); return; } tag('Packing your files...'); const pf = pfList();
     Promise.all(FILES.map(fileOut).map((f) => f.blob.arrayBuffer().then((ab) => ({ name: f.name, data: new Uint8Array(ab) })))).then((list) => {
-      let code = null; try { const w = wiring(); if (w && w.rows && w.rows.length && !w.problems.length) code = codeFor(w, summaryLine(), recipeFn(), BRDX(), TW()).text; } catch (e) { code = null; }
-      const wood = S.material === 'wood', start = ['NOCIV CASE ZERO: START HERE', summaryLine().replace(/<[^>]+>/g, ''), '', 'FROM FILES TO A FINISHED DEVICE', '',
+      let code = null; try { const w = wiring(); if (w && w.rows && w.rows.length && !w.problems.length) code = codeFor(w, summaryLine(), recipeFn(), CODEB(), TW()).text; } catch (e) { code = null; }
+      const wood = S.material === 'wood', start = ['NOCIV CASE ZERO: START HERE', plainTxt(summaryLine()), '', 'FROM FILES TO A FINISHED DEVICE', '',
         '1. PRINT', wood ? '   Print the .svg templates at 100 percent, tape them to the wood and cut them out.' : '   Print every .' + fmtOf() + ' file. In your slicer pick the standard profile for your printer and filament, then set', wood ? '' : '   ' + LAYER[S.layer] + ' mm layers, 4 walls, 15 percent infill, supports off. Print the deck face down and the tray open side up.', '',
         '2. BUY THE PARTS', '   casezero-parts.txt is the list. For prices and what to search for, open the builder: nociv.co/casezero/build, Brain, Shop.', '',
         '3. WIRE IT', '   In the builder: Brain, Wire it. It shows one wire at a time, with a test after each part. No breadboard.', '',
         '4. LOAD THE CODE', code ? '   ' + CFILE() + ' is in this zip. Its first lines tell you how to put it on the ' + bshort() + '.' : '   Your build has no starter code yet (no brain with parts wired to it). Add them in the builder and save again.', '',
         '5. CLOSE IT UP', '   Fit the electronics, screw the deck down. Done.', '', 'BUILD_GUIDE.html in this zip is your step-by-step guide: open it in a browser and print it, or save it as a PDF.', '', 'Your build is saved in the builder on the phone or computer you made it on.', ''].join('\n');
-      list.push({ name: 'START HERE.txt', text: start }); try { list.push({ name: 'BUILD_GUIDE.html', text: guideHtml() }); } catch (e) {} if (code) list.push({ name: CFILE(), text: code });
+      list.push({ name: 'START HERE.txt', text: start }); try { list.push({ name: 'BUILD_GUIDE.html', text: guideHtml() }); } catch (e) {} if (code) list.push({ name: CFILE(), text: code }); try { const rc = recipe(); if (rc && Array.isArray(rc.code)) rc.code.forEach(([n, t]) => { if (n && t && !list.some((x) => x.name === n)) list.push({ name: n, text: t }); }); } catch (e) {} /* the preset's own firmware (retrocam.ino, deskbot.ino, ...) */
       list.push({ name: 'shopping-list.txt', text: partsText() }); try { if (wiring().rows.length) list.push({ name: 'wiring.txt', text: wiringText() }); } catch (e) {}
-      if (gcodeOk()) { try { gcodeFiles().out.forEach((q) => list.push({ name: q.name, text: q.text })); } catch (e) {} } /* flat builds: ready-to-print G-code too */ try { const mm = micMain(wiring(), summaryLine().replace(/<[^>]+>/g, ''), BRDX()); if (mm) list.push({ name: 'main.py', text: mm }); } catch (e) {} /* the mic recorder, MicroPython */
+      if (gcodeOk()) { try { gcodeFiles().out.forEach((q) => list.push({ name: q.name, text: q.text })); } catch (e) {} } /* flat builds: ready-to-print G-code too */ try { const mm = micMain(wiring(), plainTxt(summaryLine()), CODEB()); if (mm) list.push({ name: 'main.py', text: mm }); } catch (e) {} /* the mic recorder, MicroPython */
       saveFile({ name: 'casezero-build.zip', blob: new Blob([zipFiles(list)], { type: 'application/zip' }) }); tag(pf.length ? 'Saved casezero-build.zip. Warning: ' + pf[0] : 'Saved casezero-build.zip'); });
     return; }
   const st = b.closest('[data-st]');
@@ -2180,7 +2181,7 @@ const BEH = [['synth', 'Synth'], ['macro', 'USB Macro Pad'], ['midi', 'MIDI'], [
 const SCN = { major: 'Major', penta: 'Pentatonic', minor: 'Minor' }, NN = ['C', 'C#', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'Ab', 'A', 'Bb', 'B'];
 function TW() { if (!S.tw) S.tw = {}; const t = S.tw; if (!SCALES[t.scale]) t.scale = 'major'; if (t.btn !== 'step') t.btn = 'hold'; if (!t.min) t.min = 25; return t; }
 const SCALEHZ = () => SCALES[TW().scale].map((x) => Math.round(261.63 * Math.pow(2, x / 12))), NOTEN = () => SCALES[TW().scale].map((x) => NN[x % 12]);
-const CFILE = () => (BRDX().ino ? 'casezero.ino' : BRDX().cp ? 'code.py' : 'pins.txt');
+const CFILE = () => (CODEB().ino ? 'casezero.ino' : BRDX().cp ? 'code.py' : 'pins.txt');
 const twNow = (k) => (k === 'mac' ? (TW().mac ? 1 : 0) : TW()[k]);
 const pillRow = (name, k, opts) => '<div class="selbar tw"><b>' + name + '</b>' + opts.map(([v, n]) => '<button type="button" data-tw="' + k + ':' + v + '" aria-pressed="' + (String(twNow(k)) === String(v)) + '">' + n + '</button>').join('') + '</div>';
 const BCAT = [['music', 'Music / FX', ['synth', 'midi', 'sound', 'sampler', 'djfx']], ['games', 'Games', ['macro', 'midi', 'test']], ['sensors', 'Sensors', ['timer', 'sound', 'test']], ['deskbot', 'Desk Bot', ['timer', 'macro', 'sound', 'test']], ['custom', 'Custom', null]];
@@ -2193,7 +2194,7 @@ function behHtml() { const cur = recipeFn() || 'test', tw = [], cc = customCode(
   if (cur === 'timer') tw.push(pillRow('Minutes', 'min', [[5, '5'], [25, '25'], [45, '45']]));
   return '<div class="trtop">' + soundPill() + '</div>' + cat + '<p class="h" style="margin-top:0">What should the code do?</p><div class="hrow beh" role="group" aria-label="What should the code do?">' + list.map(([k, n]) => '<button type="button" data-beh="' + k + '" aria-pressed="' + (k === cur) + '">' + n + '</button>').join('') + '</div>' + tw.join(''); }
 // Libraries You Need: the exact names for this board's language
-function libsBox() { const B = BRDX(); let c; try { c = codeFor(wiring(), summaryLine(), recipeFn(), B, TW()); } catch (e) { return ''; }
+function libsBox() { const B = CODEB(); let c; try { c = codeFor(wiring(), summaryLine(), recipeFn(), B, TW()); } catch (e) { return ''; }
   const a = (u, t) => '<a href="' + u + '" target="_blank" rel="noopener">' + t + '</a>';
   const zipBtn = '<button type="button" class="btn red" data-act="saveall" style="width:100%;margin:6px 0">Download Full Project (.zip)</button>';
   if (B.ino) { const L = (c.libs || []).slice(); libsFor(S.items.map((i) => i.type), B).forEach((l) => { if (!L.some((x) => x.n === l.n)) L.push(l); }); const need = L.filter((l) => !l.built);
@@ -2303,8 +2304,8 @@ function simTap(k) { const L = simList(k); if (!L.length) { tag('No ' + k.replac
   if (h.kind === 'pot') { TEST.val[h.i] = ((TEST.val[h.i] || 0) + 25) % 125 > 100 ? 0 : ((TEST.val[h.i] || 0) + 25) % 125; testAct(h, true); return; }
   if (h.kind === 'tof') TEST.dist[h.i] = (TEST.dist[h.i] || 300) >= 1000 ? 100 : (TEST.dist[h.i] || 300) + 300;
   testAct(h, true); }
-function codeNow() { const out = []; try { const c = codeFor(wiring(), summaryLine(), recipeFn(), BRDX(), TW()); out.push([c.file || 'code.py', c.text]); } catch (e) { out.push([CFILE(), '# Add parts in Parts and wire them to see your code.py']); }
-  try { const mm = micMain(wiring(), summaryLine().replace(/<[^>]+>/g, ''), BRDX()); if (mm) out.push(['main.py', mm]); } catch (e) {}
+function codeNow() { const out = []; try { const c = codeFor(wiring(), summaryLine(), recipeFn(), CODEB(), TW()); out.push([c.file || 'code.py', c.text]); } catch (e) { out.push([CFILE(), '# Add parts in Parts and wire them to see your code.py']); }
+  try { const mm = micMain(wiring(), plainTxt(summaryLine()), CODEB()); if (mm) out.push(['main.py', mm]); } catch (e) {}
   const r = recipe(); (r && r.code || []).forEach((c) => out.push([out.some((o) => o[0] === c[0]) ? r.id + '_' + c[0] : c[0], c[1]]));
   const U = S.ucode || {}; if (customCode()) out.forEach((o) => { if (typeof U[o[0]] === 'string') o[1] = U[o[0]]; }); /* your own edits win */ return out; }
 function codeCheck(t, ino) { const L = String(t).split('\n'), st = []; const pr = { ')': '(', ']': '[', '}': '{' };
@@ -2904,7 +2905,7 @@ function pcbOn() { return !!S.pcb && !isPanel() && !S.items.some((i) => i.of != 
 function pcbWhy() { // null when a board can be made, else the plain reason
   if (isPanel()) return 'A panel has no floor to hold a board.';
   if (S.items.some((i) => i.of != null)) return 'Your parts are already soldered on your own board, so a second board has nothing to do here.';
-  const b = S.items.find((i) => PP(i) && PP(i).cat === 'brain');
+  const b = S.items.find((i) => PP(i) && (PP(i).cat === 'brain' || PP(i).selfBrain)); /* the ESP32-CAM is its own brain */
   if (!b) return 'Add a brain first (Brain, Electronics). The board is made for a Pico, Pico W, Pico 2, Pro Micro, Arduino Nano or ESP32-C3 SuperMini.';
   if (DIPS.indexOf(b.type) < 0) return PP(b).screen || b.type === 'cyd' ? 'Your ' + PP(b).name + ' has its brain and screen on one board, so there is no carrier board to make. Wire the extras straight to its connectors: Wire it shows which.' : 'The carrier board is made for a Pico, Pico 2, Pro Micro, Arduino Nano or ESP32-C3 SuperMini. Your ' + PP(b).name + ' wires up with push-on wires instead: Wire it shows every one.';
   const w = wiring(); if (!w.rows.length) return 'Add buttons, knobs, screens or lights first: the board connects them to the brain.';
@@ -2962,7 +2963,11 @@ function boardBuild() {
   if (b.ok) { try { placeArt(b, pcbArtSegs()); } catch (e) { b.art = { side: null }; } }
   PCB = { key, b }; return b;
 }
-const FLASH3 = ['Plug USB-C into the new board (a data cable, not charge-only).', 'Hold BOOT, tap RST (or hold BOOT while you plug in), then let go: the ESP32-S3 waits for new firmware.', 'Drag-and-drop the UF2 onto the drive that opens (CircuitPython / TinyUF2), or press Upload in Arduino IDE / the ESP Web Flasher (board: ESP32S3 Dev Module, USB CDC On Boot: Enabled).'];
+// the board the code is written for: in Production the brain is the ESP32-S3-WROOM-1 on the board, so every pin is the module's own IOx (never a Pico GPx)
+function CODEB() { const B = BRDX(); if (!prodLive()) return B; let Bd = null; try { Bd = boardBuild(); } catch (e) { return B; } if (!Bd || !Bd.ok || !Bd.core) return B;
+  const io = {}; Object.keys(Bd.core.pin).forEach((k) => { io[Bd.core.pin[k]] = k; });
+  return Object.assign({}, B, { name: 'ESP32-S3-WROOM-1 (NOCIV Production board)', lab: (n) => io[B.lab(n)] || B.lab(n), cp: null, ino: true, s3: true, v5: '5V', v3: '3V3', pwm: (n) => n, prod: true }); }
+const FLASH3 = ['Plug USB-C into the new board (a data cable, not charge-only).', 'A blank ESP32-S3-WROOM-1 boots into its Serial Bootloader (ROM download mode), not a drag-and-drop UF2 drive: no drive opens. If it does not show up as a serial port, hold BOOT, tap RST, then let go.', 'Flash over USB-C with the ESP Web Tool (espressif.github.io/esptool-js, Chrome or Edge) or esptool (esptool.py --chip esp32s3 write_flash 0x0 firmware.bin), or press Upload in Arduino IDE (board: ESP32S3 Dev Module, USB CDC On Boot: Enabled) for casezero.ino.'];
 function prodReadme(b) {
   const pins = Object.keys(b.core.pin).map((k) => [b.core.pin[k], k]).sort();
   return ['NOCIV Case Zero SLIM board (Production, all-in-one)', 'Size: ' + b.box.w.toFixed(1) + ' x ' + b.box.h.toFixed(1) + ' mm. 2 layers, 1.6 mm FR4. ' + (b.box.w <= 100 && b.box.h <= 100 ? 'Under 100 x 100 mm: the cheapest size at most factories.' : 'Over 100 x 100 mm: factories charge more above that size.'), '',
@@ -2970,8 +2975,8 @@ function prodReadme(b) {
     'Parts with a blank LCSC # in BOM.csv: search their MPN in the factory parts search and pick the match. Check each part\'s rotation in the factory preview before you pay.', '',
     'ON THE BOARD', 'U1 ESP32-S3-WROOM-1-N8 (Wi-Fi + BLE, 8 MB flash), J1 USB-C (5.1k CC resistors R1 R2), U2 AMS1117-3.3 with C1 C2 10uF, C3 100nF, EN pull-up R3 10k + C4 1uF, SW1 BOOT, SW2 RESET.',
     'Footprints follow the KiCad library (RF_Module:ESP32-S3-WROOM-1, USB_C_Receptacle_HRO_TYPE-C-31-M-12, SOT-223-3_TabPin2, SW_SPST_TL3342, 0805). Keep the antenna end clear of metal.', '',
-    'NOT FACTORY TESTED YET', 'The app checked every gap and connection twice, but NOCIV has not ordered this board yet. Order one small batch and test it first.', '',
-    'YOUR PINS ON THE ESP32-S3 (your code used the left names; on this board use the right ones)'].concat(pins.map(([n, io]) => '  ' + n + ' -> ' + io + ' (GPIO' + io.slice(2) + ')'), ['',
+    (b.relaxed ? 'ROUTING: this layout was crowded, so the app routed it again with the antenna keep-out ending ' + b.relaxed.tail + ' mm past the module and the signals spread over every other module pin. Keep metal and other parts out of that ' + b.relaxed.tail + ' mm in front of the antenna.\n\n' : '') + 'NOT FACTORY TESTED YET', 'The app checked every gap and connection twice, but NOCIV has not ordered this board yet. Order one small batch and test it first.', '',
+    'YOUR PINS ON THE ESP32-S3 (left: the net printed by each part; right: the module pin. The exported code already uses the right ones)'].concat(pins.map(([n, io]) => '  ' + n + ' -> ' + io + ' (GPIO' + io.slice(2) + ')'), ['',
     'FLASH YOUR NEW BOARDS'], FLASH3.map((t, i) => (i + 1) + '. ' + t), ['', 'Screws: 4 x M3, 6 to 8 mm, through the 3.2 mm holes into the case standoffs (same X, Y as the holes).']).join('\n');
 }
 function boardReadme(b) {
@@ -3032,7 +3037,7 @@ const money = (n) => '$' + (n >= 100 ? Math.round(n) : n.toFixed(n % 1 ? 2 : 0))
 function shopRows() {
   // one row per kind of part. Parts already soldered on a photographed board are yours: nothing to buy. "Have it" takes a row off the bill.
   const P = PARTS(), m = {};
-  S.items.forEach((i) => { const p = P[i.type]; if (!p || p.cat === 'mine' || p.cat === 'hw') return; const r = m[i.type] || (m[i.type] = { t: i.type, p, n: 0, own: 0 }); r.n++; if (i.of != null) r.own++; });
+  S.items.forEach((i) => { const p = P[i.type]; if (!p || (p.cat === 'mine' && !p.selfBrain) || p.cat === 'hw') return; const r = m[i.type] || (m[i.type] = { t: i.type, p, n: 0, own: 0 }); r.n++; if (i.of != null) r.own++; });
   return Object.keys(m).map((t) => { const r = m[t]; r.have = !!S.have[t]; r.buy = r.have ? 0 : r.n - r.own; r.sum = r.buy * (r.p.price || 0); return r; });
 }
 function extraRows() {
@@ -3059,7 +3064,7 @@ function extraRows() {
 }
 function cost(light) {
   const rows = shopRows(), ex = extraRows(), parts = rows.reduce((a, r) => a + r.sum, 0), extras = ex.reduce((a, r) => a + r.sum, 0);
-  let plastic = 0; if (!light && S.items.length && S.material !== 'wood') { try { plastic = estimate().grams * 0.02; } catch (e) { plastic = 0; } }
+  let plastic = 0; if (!light && S.items.length && S.material !== 'wood') { try { plastic = estimate().grams * 0.025; } catch (e) { plastic = 0; } }
   return { rows, ex, parts, extras, plastic, total: parts + extras + plastic };
 }
 // How much power each part pulls, in mA. Rough, typical numbers: good enough to tell 3 hours from 30.
@@ -3194,9 +3199,9 @@ function bundleOf(c) { const k = kitInfo(c), co = checkout(c), L = [];
   if (k && !S.ownKit) L.push({ name: k.kit.name, q: k.kit.q, price: k.kit.price, what: 'Starter Kit' });
   co.packs.slice().sort((a, b) => b.cnt * b.m.price - a.cnt * a.m.price).forEach((x) => { if (L.length < 2) L.push({ name: (x.cnt > 1 ? x.cnt + ' x ' : '') + x.m.name, q: x.m.q, price: x.cnt * x.m.price, what: 'Multipack' }); });
   return (k && !S.ownKit) || co.packs.length >= 2 ? L : null; }
-function ledger(c) { const k = kitInfo(c), co = checkout(c), today = k && !S.ownKit ? Math.min(co.real, k.kit.price + k.rest) : co.real, g = Math.round(c.plastic / 0.02);
+function ledger(c) { const k = kitInfo(c), co = checkout(c), today = k && !S.ownKit ? Math.min(co.real, k.kit.price + k.rest) : co.real, g = Math.round(c.plastic / 0.025);
   const ln = (a, v, n) => '<div class="lgl"><span>' + a + (n ? '<small>' + n + '</small>' : '') + '</span><b>' + v + '</b></div>';
-  return '<div class="est lg">' + ln('Amazon Checkout Today', '~' + money(today), 'Small parts come in packs: this is what you pay.') + ln('Est. PLA Filament (~$0.02/g)', money(c.plastic), g ? 'About ' + g + ' g of plastic.' : 'No printed case yet.') + ln('Per-Device Value (after spares)', money(co.used + c.plastic), 'What goes into this one device. The rest are spares.') + '</div>'; }
+  return '<div class="est lg">' + ln('Amazon Checkout Today', '~' + money(today), 'Small parts come in packs: this is what you pay.') + ln('Est. PLA Filament (~$0.025/g)', money(c.plastic), g ? 'About ' + g + ' g of plastic.' : 'No printed case yet.') + ln('Per-Device Value (after spares)', money(co.used + c.plastic), 'What goes into this one device. The rest are spares.') + '</div>'; }
 function bundleHtml(c, amz) { const L = bundleOf(c), cp = '<button type="button" class="btn dark" data-act="copyparts" style="width:100%;margin-top:8px">Copy Parts List</button>';
   if (!L) return cp;
   return '<div class="it kitc bnd"><b>Best 2-Click Bundle ~' + money(L.reduce((a, x) => a + x.price, 0)) + '</b><span class="bndl">' + L.map((x) => '1 ' + x.what).join(' + ') + '</span>' +
@@ -3394,7 +3399,6 @@ $('sheetIn').addEventListener('click', (e) => {
 });
 
 // ---------- files ----------
-let FILES = [];
 // Print files: every piece is kept as its triangles, so it can be saved as STL or as 3MF (real millimetres, one indexed mesh, opens in Bambu Studio, Orca, Prusa and Cura)
 const fmtOf = () => (S.fmt === '3mf' ? '3mf' : 'stl'), fmtTag = (f) => (f.blob.tris ? ' (.' + fmtOf() + ')' : '');
 function meshBlob(tris, name) { const b = G.stl(tris, name); b.tris = tris; b.title = name; return b; }
@@ -3489,13 +3493,14 @@ function adjust(a) {
   else if (k === 'in') S.inset = Math.max(isPanel() ? -2.5 : -0.4, Math.min(6, (S.inset || 0) + v * 0.5));
   else if (it && k === 'fit') it.fit = Math.max(-1.2, Math.min(3, +((it.fit || 0) + v * 0.4).toFixed(1)));
   else if (it && (k === 'mx' || k === 'my')) { const f = k === 'mx' ? 'x' : 'y', was = it[f]; it[f] = +(it[f] + v * 0.5).toFixed(2); const pr = problems(it); if (pr.length) { it[f] = was; tag('Not moved: it would be ' + pr[0] + '.'); save(); render(); return; } }
-  save(); render(); const d = dims(), pr = allProblems(); tag((k === 'w' || k === 'h' ? 'Outer size ' + d.W.toFixed(1) + ' x ' + d.D.toFixed(1) + ' mm' : k === 'in' ? 'Screw holes ' + (S.inset || 0).toFixed(1) + ' mm in' : it ? PP(it).short + (k === 'fit' ? ' opening ' + ((it.fit || 0) > 0 ? '+' : '') + (it.fit || 0).toFixed(1) + ' mm' : ' at ' + it.x.toFixed(1) + ', ' + it.y.toFixed(1)) : '') + (pr.length ? '. Check Arrange: ' + pr.length + ' part' + (pr.length > 1 ? 's' : '') + ' marked !' : '. Saved in your build.')); }
+  FILES = []; save(); render(); const d = dims(), pr = allProblems(); tag((k === 'w' || k === 'h' ? 'Outer size ' + d.W.toFixed(1) + ' x ' + d.D.toFixed(1) + ' mm' : k === 'in' ? 'Screw holes ' + (S.inset || 0).toFixed(1) + ' mm in' : it ? PP(it).short + (k === 'fit' ? ' opening ' + ((it.fit || 0) > 0 ? '+' : '') + (it.fit || 0).toFixed(1) + ' mm' : ' at ' + it.x.toFixed(1) + ', ' + it.y.toFixed(1)) : '') + (pr.length ? '. Check Arrange: ' + pr.length + ' part' + (pr.length > 1 ? 's' : '') + ' marked !' : '. Saved in your build.')); }
 function faqHtml() { const q = (t, b) => '<div class="it"><b>' + t + '</b><br>' + b + '</div>'; /* plain answers to what people ask on this screen */
   return '<details style="margin-top:10px"><summary class="h" style="cursor:pointer;margin:0">Have questions?</summary><div class="list" style="margin-top:6px">' +
     q('Paper Test or Skeleton Test?', 'The <b>paper test</b> (SVG) prints on paper. Cut it out with scissors and lay your parts on it: in about 2 minutes you see if every hole is in the right place. The <b>skeleton test</b> prints a thin 0.6 mm plastic frame on your 3D printer, in about 10 to 50 minutes instead of 6 hours or more. It checks the real fit: screws, the rims round your screen and buttons, and the puzzle seams.') +
     q('STL, 3MF or .gcode?', '<b>.stl</b> is the 3D shape. <b>.3mf</b> is the same shape plus color information, for printers with more than one color. <b>.gcode</b> is the file your printer reads from its SD card or USB stick. To turn .stl into .gcode, open it in a slicer: <a href="https://grid.space/kiri/" target="_blank" rel="noopener" style="display:inline;padding:0;border:0;text-decoration:underline;font-weight:800">Kiri:Moto</a> is free in the browser, or use your printer\'s own slicer app.') +
     q('Why do the time and grams change?', 'They grow with your build and with how many pieces it splits into for your bed. A small box as a skeleton is about 10 minutes and 5 g; a big panel split in two is about 50 minutes and 16 g. The full print takes hours. Your slicer gives the exact number.') + '</div></details>'; }
-function sliceGuide() { const f = fmtOf().toUpperCase();
+function sliceGuide() { const g = sliceSteps(); return gcodeOk() && printerRow()[5] !== 'bambu' ? '<details class="fold slg" style="margin-top:8px"><summary>Or slice yourself?</summary>' + g + '</details>' : g; } /* the built-in .gcode button is shown: Kiri:Moto steps fold away */
+function sliceSteps() { const f = fmtOf().toUpperCase();
   return '<div class="list slg" style="margin-top:8px"><p class="h" style="margin:0">Next: slice to .gcode</p>' +
     '<div class="it"><b>1. Download</b> your .' + fmtOf() + ' files: Make my files, then Save everything in one zip.</div>' +
     '<div class="it"><b>2. Open <a href="https://grid.space/kiri/" target="_blank" rel="noopener" style="display:inline;padding:0;border:0;text-decoration:underline;font-weight:800">Kiri:Moto</a></b> (free, in the browser). Tap <b>File &rarr; New</b> to clear the sample cube, then <b>File &rarr; Import</b> and pick your .' + fmtOf() + ' file. Tap <b>Setup &rarr; Machine</b> and pick your printer (for example Creality Ender 3). A desktop slicer works too: Creality Print, PrusaSlicer, Cura, Bambu Studio.</div>' +
@@ -3607,7 +3612,7 @@ function guideHtml() {
       s4 = ol(['Hold <b>BOOTSEL</b> on the ' + e(bshort()) + ' while you plug it in. Drag the CircuitPython .uf2 for your board (circuitpython.org) onto the drive that opens; it comes back as <b>CIRCUITPY</b>.', L.length ? 'Get the Library Bundle (circuitpython.org/libraries), unzip it and copy into <code>CIRCUITPY/lib/</code>: ' + L.map((n) => '<code>' + e(n.split(' ')[0]) + '</code>').join(', ') + '.' : 'No libraries to copy: everything code.py uses is built into CircuitPython.', 'Drag <code>code.py</code> from your zip onto <b>CIRCUITPY</b> (replace the one there). It runs at once.']); }
     else s4 = ol(['Open <code>' + e(f) + '</code> from your zip: it lists every pin for the ' + e(B.name) + '.', 'Set up the board with its maker\'s tools (for a Raspberry Pi: Raspberry Pi Imager).', 'Write or load your program using the pins in the list.']); }
   const css = '*{box-sizing:border-box}body{font:14px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:#1a1a1a;background:#fff;margin:0;padding:24px;max-width:780px}h1{font-size:24px;margin:0 0 2px}.sub{color:#555;margin:0 0 18px}section{margin:0 0 20px;break-inside:auto}h2{font-size:18px;margin:0 0 8px;padding-bottom:4px;border-bottom:2px solid #1a1a1a;display:flex;gap:8px;align-items:center}h2 span{display:inline-flex;width:26px;height:26px;border-radius:50%;background:#c8412f;color:#fff;font-size:14px;align-items:center;justify-content:center;flex:none}h3{font-size:14px;margin:10px 0 4px}ul.cl{list-style:none;padding:0;margin:0}ul.cl li{display:flex;gap:8px;align-items:flex-start;padding:3px 0;break-inside:avoid}.ck{flex:none;width:14px;height:14px;border:1.5px solid #1a1a1a;border-radius:3px;margin-top:3px}small{color:#666}ol{padding-left:22px;margin:0}ol li{margin:0 0 6px;break-inside:avoid}table{width:100%;border-collapse:collapse;font-size:13px}th,td{border:1px solid #bbb;padding:4px 6px;text-align:left;vertical-align:top}th{background:#f1ede2}tr{break-inside:avoid}.warn,.v3n{border:2px solid #c8412f;background:#fdeeea;border-radius:8px;padding:8px 10px;margin:0 0 10px}.v3{color:#c8412f}code{font:12px ui-monospace,Menlo,monospace;background:#f1ede2;padding:0 3px;border-radius:3px}.foot{color:#777;font-size:12px;margin-top:24px}@page{margin:14mm}@media print{body{padding:0}}';
-  return '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Case Zero Build Guide</title><style>' + css + '</style></head><body><h1>Your Case Zero Build Guide</h1><p class="sub">' + e(summaryLine().replace(/<[^>]+>/g, '')) + '</p>' +
+  return '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Case Zero Build Guide</title><style>' + css + '</style></head><body><h1>Your Case Zero Build Guide</h1><p class="sub">' + e(plainTxt(summaryLine())) + '</p>' +
     sec(1, 'Your Parts &amp; Files', s1) + sec(2, 'Assemble the Case', ol(st)) + (brain ? sec(3, 'Wire Every Part', s3) + sec(4, 'Upload the Code', s4) : '') + (() => { let Bd = null; try { if (prodOn() && !pcbWhy()) Bd = boardBuild(); } catch (er) { Bd = null; } if (!Bd || !Bd.ok || !Bd.core) return ''; /* Production export: the click-and-play flash card */
       const pins = Object.keys(Bd.core.pin).map((k) => [Bd.core.pin[k], k]).sort();
       return sec(brain ? 5 : 3, 'Flash Your New Boards', '<p>Your slim board has an <b>ESP32-S3</b> built in. Three steps, no extra tools:</p>' + ol(FLASH3.map((t) => e(t))) + (pins.length ? '<p>On this board your pins are: ' + pins.map(([n, io]) => '<code>' + e(n) + '</code> &rarr; <code>' + io + '</code>').join(', ') + '. Change those names in your code before you upload.</p>' : '')); })() + '<p class="foot">Made by the NOCIV Case Zero builder from your build. Change the build and save the guide again to update it.</p></body></html>';
@@ -3926,9 +3931,9 @@ function tryWire() { const el = $('tryv'); if (!el || el.dataset.on) return; el.
   el.addEventListener('input', (e) => { const r = e.target.closest('[data-tknob]'); if (!r) return; const k = r.dataset.tknob, v = +r.value, o = r.parentNode.querySelector('output'); if (o) o.textContent = k === 'beat' ? BEATS[v] : v; tryKnob(k, v); }); }
 $('rlay').addEventListener('click', (e) => { e.stopPropagation(); resetLayout(); });
 // a read-only check of the build as it stands: parts that overlap or hang off the edge, pin clashes, the brain's wall port, and whether starter code comes out
-CZ.audit = () => { const w = wiring(), br = S.items.find((i) => PP(i) && PP(i).cat === 'brain'); let code = '', err = '', pf = [];
+CZ.audit = () => { const w = wiring(), br = S.items.find((i) => PP(i) && (PP(i).cat === 'brain' || PP(i).selfBrain)); let code = '', err = '', pf = [];
   try { pf = preflight(w, BRDX()); } catch (e) { pf = ['preflight: ' + e.message]; }
-  try { code = codeFor(w, summaryLine(), recipeFn(), BRDX(), TW()).text || ''; } catch (e) { err = e.message; }
+  try { code = codeFor(w, summaryLine(), recipeFn(), CODEB(), TW()).text || ''; } catch (e) { err = e.message; }
   return { recipe: S.recipe, style: S.style, items: S.items.map((i) => i.type), probs: allProblems().map((x) => label(x.it) + ': ' + x.list.join(', ')), pins: w.problems, preflight: pf, brain: br ? br.type : null, battery: hasBattery(), autoPorts: autoPorts().map((q) => q.kind + '@' + q.face).concat(S.ports.filter((p) => p.auto === 'usb' && !portBlocked(p)).map((p) => p.kind + '@' + p.face)), notes: copilot().map((c) => c.id + ': ' + c.title), legacyPort: !!(br && !hasBattery() && !autoPorts().length), ports: S.ports.map((p) => p.kind + '@' + p.face + (portBlocked(p) ? '!' + portBlocked(p) : '')), code: code.length, codeErr: err, board: pcbAudit() }; };
 function pcbAudit() { // 04 BOARD: does the board build, check clean, fit the sweet spot and write every file?
   if (pcbWhy()) return { ok: false, why: pcbWhy() };
