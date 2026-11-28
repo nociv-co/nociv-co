@@ -577,20 +577,25 @@ function sellf(x, P, bad) {
     '<ol class="help"><li>Enter title &amp; price</li><li>Turn on Shipping Address</li><li>Paste link here</li></ol><p class="help" id="glmsg" aria-live="polite"></p></div>';
   return h;
 }
-var SETUP_NOTE = '<b>One-time setup.</b> 1-Click links work on your live site (yoursite/admin.html) once you add <code>STRIPE_SECRET_KEY</code> in Cloudflare: your project, Settings, Variables and Secrets. Deploy with Connect to Git or Wrangler so the <code>functions</code> folder runs. Until then, use Create Stripe Link ↗.';
+var ENV_STEP = 'In Cloudflare: your project, <b>Settings → Environment variables</b>. Add <code>STRIPE_SECRET_KEY</code> (your Stripe secret key), save, then drag your .zip in again.';
+var STUDIO_NOTE = '<b>Two steps to turn on 1-Click Link.</b><ol class="help"><li>Download my site and drag-and-drop the .zip into Cloudflare Pages.</li><li>' + ENV_STEP + '</li></ol>Then use Generate 1-Click Link from yoursite/admin.html. Until then, Create Stripe Link ↗ works with no key.';
+var KEY_NOTE = '<b>Almost there.</b> ' + ENV_STEP + ' Until then, use Create Stripe Link ↗.';
 function genLink(x) {
   var m = $('#glmsg'), say = function (h) { if (m) m.innerHTML = h; };
   if (!x.title || !(parseFloat(x.price) > 0)) { say('<b class="warn">Add a name and a price first.</b>'); return; }
-  if (/\/scratch\/studio\.html$/.test(location.pathname)) { say(SETUP_NOTE); return; } /* the nociv.co studio has no Function: only the deployed site does */
+  if (/\/scratch\/(studio\.html)?$/.test(location.pathname) || location.protocol === 'file:') { say(STUDIO_NOTE); return; } /* the nociv.co studio has no worker: only the deployed site does */
+  var json = function (r) { return r.json().catch(function () { return {}; }).then(function (j) { j._s = r.status; return j; }); };
   say('Making your link…');
-  fetch('/api/create-payment-link', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ title: x.title, price: x.price, currency: (D.shop && D.shop.currency) || 'USD' }) })
-    .then(function (r) { return r.json().catch(function () { return { error: 'setup' }; }).then(function (j) { j._s = r.status; return j; }); })
-    .then(function (j) {
-      if (j.url) { x.buy = j.url; x.sell = 'stripe'; save(); draw(); var n = $('#glmsg'); if (n) n.textContent = 'Done. Your Stripe link is in Buy link.'; return; }
-      throw j;
-    }).catch(function (j) {
-      say(j && j.error && j.error !== 'setup' && j._s !== 404 ? '<b class="warn">' + esc(j.error) + '</b>' : SETUP_NOTE);
-    });
+  fetch('/api/health', { cache: 'no-store' }).then(json).then(function (h) {
+    if (!h.ok) throw { needsKey: true }; /* no worker yet: an older zip, or not on Cloudflare Pages */
+    if (!h.hasStripeKey) throw { needsKey: true };
+    return fetch('/api/create-payment-link', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ title: x.title, price: x.price, currency: (D.shop && D.shop.currency) || 'USD' }) }).then(json);
+  }).then(function (j) {
+    if (j.url) { x.buy = j.url; x.sell = 'stripe'; save(); draw(); var n = $('#glmsg'); if (n) n.textContent = 'Done. Your Stripe link is in Buy link.'; return; }
+    throw j;
+  }).catch(function (j) {
+    say(!j || j.needsKey || j._s === 404 || !j.error ? KEY_NOTE : '<b class="warn">' + esc(j.error) + '</b>');
+  });
 }
 
 function tagsf(t, x, P) {
@@ -683,8 +688,7 @@ function pPublish() {
     '<button type="button" class="sm wide" data-act="admintest" aria-expanded="' + adminOpen + '">' + (adminOpen ? 'Close the Admin test' : 'Test your Admin') + '</button>' + (adminOpen ? adminTest() : '') +
     '<div class="steps"><h3>Then put it online. Free.</h3><ol><li><a href="https://dash.cloudflare.com/sign-up" target="_blank" rel="noopener">Make a free Cloudflare account ↗</a></li><li>Workers and Pages, Create, Pages, Upload assets. Pick the zip. Deploy.</li><li>You get a free link like yourname.pages.dev. Done.</li><li>Optional: your own domain (about $11 a year), and Stripe buy links if you sell.</li></ol></div>' +
     '<details class="fine"><summary>Selling with Stripe</summary><ol class="help"><li><a href="https://dashboard.stripe.com/register" target="_blank" rel="noopener">Make a Stripe account ↗</a> and add your bank.</li><li><a href="https://dashboard.stripe.com/payment-links/create" target="_blank" rel="noopener">Payment Links, New ↗</a>. Add the product and price.</li><li>Turn on collecting the shipping address and add shipping rates.</li><li>Copy the link and paste it in the item\'s Buy link.</li></ol><p class="help">Stripe charges 2.9% + 30&cent; per US card and emails you and the buyer on every sale.</p></details>' +
-    '<details class="fine"><summary>Using GitHub instead</summary><ol class="help"><li>Unzip your site. You need the folder, not the zip.</li><li>On github.com tap New repository. Name it. Leave it Public.</li><li>Tap uploading an existing file. Drag in everything inside your folder. Commit changes.</li><li>Settings, Pages. Under Branch pick main and save. Your link is yourname.github.io/the-repo-name.</li></ol><p class="help">Free GitHub Pages needs a public repository. Want it private? Keep it private on GitHub and pick Connect to Git in Cloudflare instead of Upload assets. Pick this at the start: a project made from a zip cannot switch later.</p></details>' +
-    '<div class="steps"><h3>To change it later</h3><ol><li>Open your site address + /admin.html. Your live site loads in.</li><li>Edit.</li><li>Download my site again.</li><li>In Cloudflare: your project, Create deployment, pick the new zip.</li></ol><p class="help">Your live site only changes when you deploy. Using GitHub instead? See below.</p></div>' +
+    '<div class="steps"><h3>To change it later</h3><ol><li>Open your site address + /admin.html. Your live site loads in.</li><li>Edit.</li><li>Download my site again.</li><li>In Cloudflare: your project, Create deployment, pick the new zip.</li></ol><p class="help">Your live site only changes when you deploy.</p></div>' +
     '<h3>Share your look</h3><p class="help">A link with your colors, type, menu, motion and page layout. Never your words, photos, prices or email. Nothing is stored anywhere, it all rides in the link. Whoever opens it starts their own site from your look, and their footer credits you.</p><button type="button" class="sm wide" data-act="remix">Copy my remix link</button><p class="help" id="remixMsg"></p>' +
     '<h3>Site Backup File</h3><div class="ch"><button type="button" class="sm" data-act="backup">Save Site Backup File</button><label class="sm up">Open backup<input type="file" accept=".json,application/json" data-restore="1"></label><button type="button" class="sm" data-act="live">Load live site</button><button type="button" class="sm danger" data-act="reset">Start over</button></div>';
 }
@@ -824,7 +828,7 @@ function buildZip() {
   files.push({ name: 'index.html', data: enc.encode(html) }, { name: '404.html', data: enc.encode(html) },
     { name: 'site.json', data: enc.encode(JSON.stringify(json, null, 2)) }, { name: 'README.txt', data: enc.encode(README) },
     { name: 'LICENSE.txt', data: enc.encode(LICENSE) }, { name: 'robots.txt', data: enc.encode('User-agent: *\nDisallow: /admin.html\nDisallow: /preview.html\n') });
-  files.push({ name: 'functions/api/create-payment-link.js', data: enc.encode(PAYFN) });
+  files.push({ name: '_worker.js', data: enc.encode(WORKER) }); /* Pages Advanced Mode: runs from a drag-and-drop zip */
   if (!D.logo) files.push({ name: 'favicon.svg', data: enc.encode(faviconSvg()) });
   if (D.enablePwa) files.push({ name: 'manifest.webmanifest', data: enc.encode(manifest()) }, { name: 'sw.js', data: enc.encode(SW) });
   var kit = [['kit/site.js', 'kit/site.js'], ['kit/site.css', 'kit/site.css'], ['kit/studio.js', 'kit/studio.js'], ['kit/studio.css', 'kit/studio.css'], ['preview.html', 'preview.html'], ['admin.html', self]].concat(fontFiles());
@@ -834,32 +838,42 @@ function buildZip() {
   });
   return Promise.all(jobs).then(function () { return makeZip(files); });
 }
-var PAYFN = [
-'// Cloudflare Pages Function: POST /api/create-payment-link  { title, price, currency }',
-'// Add STRIPE_SECRET_KEY in Cloudflare: your project, Settings, Variables and Secrets.',
+var WORKER = [
+'// Cloudflare Pages Advanced Mode worker. Works with drag-and-drop .zip uploads.',
+'// POST /api/create-payment-link  { title, price, currency }  ->  { url }',
+'// GET  /api/health  ->  { ok, hasStripeKey }',
+'// Add STRIPE_SECRET_KEY in Cloudflare: your project, Settings, Environment variables. Then upload again.',
 '// Optional: SHIP_COUNTRIES (e.g. "US,CA,GB") and LINK_KEY (then send it as the X-Link-Key header).',
-'export async function onRequestPost({ request, env }) {',
-'  const out = (o, s) => new Response(JSON.stringify(o), { status: s || 200, headers: { "Content-Type": "application/json" } });',
-'  if (!env.STRIPE_SECRET_KEY) return out({ error: "setup" }, 501);',
-'  const origin = request.headers.get("Origin");',
-'  if (origin && new URL(origin).host !== new URL(request.url).host) return out({ error: "Not allowed from another site." }, 403);',
-'  if (env.LINK_KEY && request.headers.get("X-Link-Key") !== env.LINK_KEY) return out({ error: "Wrong link key." }, 401);',
-'  let b; try { b = await request.json(); } catch (e) { return out({ error: "Send JSON." }, 400); }',
-'  const title = String(b.title || "").trim().slice(0, 250), cents = Math.round(parseFloat(b.price) * 100), cur = String(b.currency || "USD").toLowerCase();',
-'  if (!title || !(cents > 0)) return out({ error: "Add a name and a price first." }, 400);',
-'  const stripe = async (path, form) => {',
-'    const r = await fetch("https://api.stripe.com/v1/" + path, { method: "POST", headers: { Authorization: "Bearer " + env.STRIPE_SECRET_KEY, "Content-Type": "application/x-www-form-urlencoded" }, body: new URLSearchParams(form) });',
-'    const j = await r.json(); if (!r.ok) throw new Error((j.error && j.error.message) || "Stripe said no."); return j;',
-'  };',
-'  try {',
-'    const product = await stripe("products", { name: title });',
-'    const price = await stripe("prices", { product: product.id, unit_amount: String(cents), currency: cur });',
-'    const form = { "line_items[0][price]": price.id, "line_items[0][quantity]": "1" };',
-'    String(env.SHIP_COUNTRIES || "US").split(",").map(c => c.trim().toUpperCase()).filter(Boolean).forEach((c, i) => { form["shipping_address_collection[allowed_countries][" + i + "]"] = c; });',
-'    const link = await stripe("payment_links", form);',
-'    return out({ url: link.url });',
-'  } catch (e) { return out({ error: e.message }, 502); }',
-'}',
+'export default {',
+'  async fetch(request, env) {',
+'    const u = new URL(request.url);',
+'    const out = (o, s) => new Response(JSON.stringify(o), { status: s || 200, headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } });',
+'    if (u.pathname === "/api/health" && request.method === "GET") return out({ ok: true, hasStripeKey: !!env.STRIPE_SECRET_KEY });',
+'    if (u.pathname === "/api/create-payment-link") {',
+'      if (request.method !== "POST") return out({ error: "Use POST." }, 405);',
+'      if (!env.STRIPE_SECRET_KEY) return out({ error: "Add STRIPE_SECRET_KEY in Cloudflare: your project, Settings, Environment variables. Then upload your zip again.", needsKey: true }, 501);',
+'      const origin = request.headers.get("Origin");',
+'      if (origin && new URL(origin).host !== u.host) return out({ error: "Not allowed from another site." }, 403);',
+'      if (env.LINK_KEY && request.headers.get("X-Link-Key") !== env.LINK_KEY) return out({ error: "Wrong link key." }, 401);',
+'      let b; try { b = await request.json(); } catch (e) { return out({ error: "Send JSON." }, 400); }',
+'      const title = String(b.title || "").trim().slice(0, 250), cents = Math.round(parseFloat(b.price) * 100), cur = String(b.currency || "USD").toLowerCase();',
+'      if (!title || !(cents > 0)) return out({ error: "Add a name and a price first." }, 400);',
+'      const stripe = async (path, form) => {',
+'        const r = await fetch("https://api.stripe.com/v1/" + path, { method: "POST", headers: { Authorization: "Bearer " + env.STRIPE_SECRET_KEY, "Content-Type": "application/x-www-form-urlencoded" }, body: new URLSearchParams(form) });',
+'        const j = await r.json(); if (!r.ok) throw new Error((j.error && j.error.message) || "Stripe said no."); return j;',
+'      };',
+'      try {',
+'        const product = await stripe("products", { name: title });',
+'        const price = await stripe("prices", { product: product.id, unit_amount: String(cents), currency: cur });',
+'        const form = { "line_items[0][price]": price.id, "line_items[0][quantity]": "1" };',
+'        String(env.SHIP_COUNTRIES || "US").split(",").map(c => c.trim().toUpperCase()).filter(Boolean).forEach((c, i) => { form["shipping_address_collection[allowed_countries][" + i + "]"] = c; });',
+'        const link = await stripe("payment_links", form);',
+'        return out({ url: link.url });',
+'      } catch (e) { return out({ error: e.message }, 502); }',
+'    }',
+'    return env.ASSETS.fetch(request);',
+'  }',
+'};',
 ''].join('\n');
 function download(blob, name) {
   var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
