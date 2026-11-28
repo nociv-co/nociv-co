@@ -6,7 +6,7 @@ import { OrbitControls } from 'three/addons/OrbitControls.js';
 import * as G from './geo.js?v=40';
 import { CARABINER_HOOK_OUTLINE_MM, CARABINER_DEFAULT_THICKNESS_MM } from './charm_carabiner_hook.js?v=1';
 import { openMeasure, GROUPS } from './capture.js?v=26';
-import { makeBoard, boardFiles, boardSvg, zip as zipFiles, dipOf } from './board.js?v=5';
+import { makeBoard, coreBoard, placeArt, textStrokes, CORE_PARTS, boardFiles, boardSvg, zip as zipFiles, dipOf } from './board.js?v=6';
 import { charParts, chSpec, charBuyList, CH_DEF, headDims, faceSpots, faceLimit, featPoly, flatParts, FEATS } from './char3d.js?v=5';
 import { powerPlan, POWER_MODES, micMain, planWiring, codeFor, PICO_LEFT, PICO_RIGHT, PICO_PINS, PICO_BRAINS, NEED, BOARDS, BOARD_OF, SCALES, LIBURL, preflight, DJFX, BEATS, DJMODE, libsFor, ACTS, ACTN, DJA, V33, BOARD_PROFILES } from './wiring.js?v=33';
 
@@ -120,7 +120,7 @@ function heights() { const h = heightsFree(); if (S.lockBox && !isPanel()) retur
 function heightsFree() {
   if (isPanel()) return { H: S.pt + (S.plift || 0), Hl: 0, recess: 0, recessL: 0 };
   // base: floor + deepest part or brain + deck, plus room for caps when the lid closes
-  const home = homePanel(), inside = S.items.filter((i) => i.panel === 'inside' && i.of == null).reduce((m, i) => Math.max(m, riserOf(i) + (PP(i) ? PP(i).depth : 0)), 0);
+  const home = homePanel(), inside = S.items.filter((i) => i.panel === 'inside' && i.of == null).reduce((m, i) => Math.max(m, riserOf(i) + (PP(i) ? bDepth(i) : 0)), 0); /* Production: the brain is a 3.3 mm module + USB-C on the board, so the base gets shallower */
   const recess = isClam() ? Math.ceil(upOf(home) + 1) : 0, pcb = pcbOn(); /* with the carrier board: it lies on 5 mm posts and is 1.6 mm thick, so the brain rides 1.6 higher and every part on top has to clear the board */
   const H = Math.max(isClam() ? 18 : 20, Math.ceil(R.F + Math.max(depthOf(home) + (pcb ? 6.6 : 0), inside + (pcb ? 1.6 : 0)) + 3 + R.LT + recess)) + S.add;
   const Hl = isClam() ? Math.max(12, Math.ceil(R.F + depthOf('lid') + 2 + R.LT + Math.ceil(upOf('lid')))) + (S.addL || 0) : 0; /* addL: the lid deeper on its own */
@@ -156,7 +156,7 @@ function problems(it) {
     else if ((it.panel === 'inside' && q.panel === homePanel()) || (q.panel === 'inside' && it.panel === homePanel())) {
       const deck = it.panel === 'inside' ? q : it, brain = it.panel === 'inside' ? it : q, h = heights();
       const bottom = h.H - R.LT - h.recess - PP(deck).depth;
-      if (bottom < R.F + riserOf(brain) + PP(brain).depth + (pcbOn() ? 1.6 : 0)) out.push(it === deck ? 'too deep, it hits ' + label(brain) : 'under ' + label(deck) + ', not enough room');
+      if (bottom < R.F + riserOf(brain) + bDepth(brain) + (pcbOn() ? 1.6 : 0)) out.push(it === deck ? 'too deep, it hits ' + label(brain) : 'under ' + label(deck) + ', not enough room');
     }
   });
   return out;
@@ -351,7 +351,7 @@ function halfFor(panel, h) {
   const parts = itemsOn(panel).filter((i) => PP(i)).map((i) => Object.assign(flip(i), { spring: S.spring && i.type === 'tact12' })); let inside = lid ? [] : S.items.filter((i) => i.panel === 'inside' && PP(i) && i.of == null).map(flip);
   if (!lid && pcbOn()) { const Bd = boardBuild(); if (Bd.ok) { /* the Pico is soldered to the board: no posts for it. The board gets four posts for M2 screws. */
     inside = inside.map((q) => (q.P.cat === 'brain' ? Object.assign({}, q, { P: Object.assign({}, q.P, { holes: null }) }) : q));
-    const bx = Bd.box; inside.push({ P: { w: bx.w, h: bx.h, cat: 'pcb', holes: Bd.mounts.map((m) => [m.x - bx.x0, m.y - bx.y0]), hole: 2.1 }, x: (bx.x0 + bx.x1) / 2, y: (bx.y0 + bx.y1) / 2, r: 0 }); } }
+    const bx = Bd.box; inside.push({ P: { w: bx.w, h: bx.h, cat: 'pcb', holes: Bd.mounts.map((m) => [m.x - bx.x0, m.y - bx.y0]), hole: Bd.mountD > 3 ? 3.1 : 2.1 } /* the standoffs ARE the board's holes: same x, y. M3 in Production (2.5 mm pilot) */, x: (bx.x0 + bx.x1) / 2, y: (bx.y0 + bx.y1) / 2, r: 0 }); } }
   let port = null, port2 = null;
   const onBoard = lid ? null : S.items.find((i) => i.of != null && PP(i) && PP(i).cat === 'brain'), bp = onBoard && boardOf(onBoard) && PP(boardOf(onBoard));
   if (!lid) {
@@ -1096,6 +1096,7 @@ $('pane').addEventListener('input', (e) => {
   const t = e.target;
   if (t.id === 'prSearch') { S.prq = t.value; const gr = $('prGrid'); if (gr) gr.innerHTML = printerGrid(S.brand || printerRow()[5]); save(); return; } /* the list follows each letter, the box keeps the keyboard */
   if (t.id === 'pw' || t.id === 'pd') { const v = parseFloat(t.value); if (v >= 30 && v <= 600) { S[t.id] = Math.round(v * 2) / 2; save(); draw(); } return; }
+  if (t.id === 'pcbTxt') { S.pcbText = t.value.slice(0, 24); save(); const el = document.querySelector('[data-pcbsvg]'), Bd = boardBuild(); if (el && Bd.ok) el.innerHTML = boardSvg(Bd, null, S.pcbColor); return; }
   if (t.id === 'lgText') { LG().text = t.value; markCache = {}; save(); if (WALLF[logoFace()]) render(); else draw(); }
   if (t.dataset.lbl) { S.look.labels.text[t.dataset.lbl] = t.value; markCache = {}; save(); draw(); }
   if (t.id === 'c1') { S.look.c1 = t.value; save(); if (T3) T3.key = ''; draw(); }
@@ -1309,6 +1310,7 @@ $('pane').addEventListener('click', (e) => {
     if (k === 'fil') { S.fil = v; save(); render(); return; } if (k === 'pq') { S.pq = v; S.psOpen = true; save(); render(); return; }
     { const X = xp(); if (k.indexOf('xatt_') === 0) { const id = k.slice(5); X[id].box = v === 'box'; save(); render(); tag(v === 'box' ? 'For a box you already have: countersunk holes for #4 wood screws' : 'For your Case Zero'); return; } if (k === 'xkview') { X.keys.view = v; save(); render(); return; } if (k === 'xkf') { X.keys.f = +v; save(); render(); return; } if (k === 'xksp') { X.keys.sp = v === '1' ? 1 : 0; save(); render(); return; } if (k === 'xkp') { X.keys.preset = v === '60' ? '60' : 'custom'; KBC = null; save(); render(); return; } if (k === 'xs_a') { X.stand.a = +v; save(); render(); return; } if (k === 'xsh_f') { const was = !!shroudOn(); let why = ''; if (shroudFace() !== v) { snapU(); shroudRemove(); xp().shroud.face = v; why = was ? shroudPlace() : ''; } else xp().shroud.face = v; save(); render(); if (why) tag('No room on the back wall: ' + why + '. It is off until you move or resize it.'); return; } if (k === 'xds_m') { xp().dstand.m = v; save(); render(); return; } if (k === 'xds_a') { xp().dstand.a = +v; save(); render(); return; } if (k === 'xch_s' || k === 'xch_h') { X.charm[k === 'xch_s' ? 'size' : 'hook'] = v; if (k === 'xch_h') S.attachedParts.forEach((m) => { if (m.partId === 'charm' && m.charm) m.charm.hook = v; }); MPC = {}; save(); render(); return; } if (k === 'xf_hole') { X.feet.hole = v === '1'; save(); render(); return; } if (k === 'xo_s') { X.standoff.s = v; save(); render(); return; } }
     if (k === 'brand') { S.brand = v; save(); render(); return; }
+    if (k === 'pcbMode') { snapU(); S.pcbMode = v; LAST = null; save(); render(); tag(v === 'prod' ? 'Production: the brain is built into the board' : 'Prototype: plug-in dev board'); return; }
     if (k === 'walls') { S.walls = v; S.wallT = null; applyWalls(); reflow(); save(); render(); return; }
     if (k === 'wpass') { S.wpass = v; save(); render(); return; }
     if (k === 'swapOn') { S.swap = Object.assign({ mount: 'screws', inserts: null, cur: 0 }, S.swap || {}, { on: v === '1' }); if (S.swap.on) swapList(); save(); render(); return; }
@@ -2624,7 +2626,7 @@ function setPower(mode) { snapU();
 }
 function zNeed() { // vertical room: a battery on the floor and a part hanging under the deck above it
   if (isPanel()) return 0; const h = heights(), dz = h.H - R.LT - h.recess; let need = 0;
-  S.items.filter((b) => b.panel === 'inside' && PP(b) && (PP(b).mah || PP(b).cat === 'brain')).forEach((b) => { const f = fp(b), top = R.F + riserOf(b) + PP(b).depth + (pcbOn() ? 1.6 : 0);
+  S.items.filter((b) => b.panel === 'inside' && PP(b) && (PP(b).mah || PP(b).cat === 'brain')).forEach((b) => { const f = fp(b), top = R.F + riserOf(b) + bDepth(b) + (pcbOn() ? 1.6 : 0);
     itemsOn(homePanel()).forEach((q) => { if (!PP(q)) return; const g = fp(q); if (!(f.x0 < g.x1 - 0.1 && f.x1 > g.x0 + 0.1 && f.y0 < g.y1 - 0.1 && f.y1 > g.y0 + 0.1)) return; need = Math.max(need, top + (PP(q).depth || 0) + 1 - dz); }); });
   return Math.ceil(Math.max(0, need));
 }
@@ -2921,10 +2923,27 @@ function padsFor(row) { // the pads one part gets, in the order its own pins usu
   if (row.power) out.push([row.power === 'VBUS' ? '5V' : '3V3', row.power]);
   out.push(['GND', 'GND']); return out.map(([l, n]) => [l, n === '3V3' || n === 'VBUS' ? netName(n) : n]); /* power on this brain's own pin names: 5V, VCC, 3V3 */
 }
+// ---------- 04 BOARD: Prototype (plug-in brain) or Production (slim all-in-one: ESP32-S3 module, USB-C, 3.3 V LDO, BOOT/RESET on the board) ----------
+const PROD_OK = ['pico', 'picow', 'pico2', 'esp32c3'], PCB_COLORS = [['green', 'Green'], ['black', 'Matte Black'], ['red', 'Red'], ['white', 'White'], ['blue', 'Blue']];
+function prodWhy() { const b = S.items.find((i) => PP(i) && PP(i).cat === 'brain'); return b && PROD_OK.indexOf(b.type) < 0 ? 'Production builds a 3.3 V brain into the board. It works when your build uses a Pico, Pico W, Pico 2 or ESP32-C3; your ' + PP(b).name + ' stays on Prototype.' : null; }
+const prodOn = () => S.pcbMode === 'prod' && !prodWhy(), prodLive = () => prodOn() && pcbOn(); /* prodLive: the case is shaped for the slim board */
+const bDepth = (it) => (PP(it).cat === 'brain' && prodLive() ? 3.3 : PP(it).depth); /* ESP32-S3-WROOM-1 is 3.1 mm tall, the USB-C 3.3 mm */
+function pcbArtSegs() { // the user's words or logo as silkscreen line pieces, lower left at 0, 0
+  const a = S.pcbArt || 'off'; if (a === 'off') return null;
+  if (a === 'text') { const t = String(S.pcbText || '').replace(/[^A-Za-z0-9 +\-./]/g, ' ').trim().slice(0, 24); return t ? textStrokes(t, 0, 0, 6, 0) : null; }
+  const lg = S.look.logos || {}, f = Object.keys(lg).find((k) => lg[k].on) || null; if (!f) return null; const L = LG(f);
+  if (L.src === 'text') { const t = String(L.text || '').replace(/[^A-Za-z0-9 +\-./]/g, ' ').trim().slice(0, 24); return t ? textStrokes(t, 0, 0, 6, 0) : null; }
+  const P = logoShape(f); if (!P || !P.length) return null; let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; P.forEach((poly) => poly.forEach(([x, y]) => { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); }));
+  const k = 8 / Math.max(1e-6, y1 - y0), out = []; /* fill the shape with 0.12 mm lines at 8 mm tall (placing only shrinks it, so the lines only get closer) */
+  for (let y = y0 + 0.06 / k; y < y1; y += 0.12 / k) { const xs = []; P.forEach((poly) => { for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) { const a1 = poly[j], b1 = poly[i]; if ((a1[1] > y) !== (b1[1] > y)) xs.push(a1[0] + (y - a1[1]) * (b1[0] - a1[0]) / (b1[1] - a1[1])); } });
+    xs.sort((p1, p2) => p1 - p2); for (let i = 0; i + 1 < xs.length; i += 2) if (xs[i + 1] - xs[i] > 0.02 / k) out.push([(xs[i] - x0) * k, (y - y0) * k, (xs[i + 1] - x0) * k, (y - y0) * k]); }
+  return out.length ? out : null;
+}
+const pcbArtKey = () => { const a = S.pcbArt || 'off', lg = S.look.logos || {}, f = Object.keys(lg).find((k) => lg[k].on); return a === 'text' ? 't:' + (S.pcbText || '') : a === 'style' && f ? 's:' + f + ':' + LG(f).src + ':' + LG(f).text + ':' + (LOGOIMGS[f] ? LOGOIMGS[f].src.length : 0) : 'off'; };
 let PCB = null;
 function boardBuild() {
   const why = pcbWhy(); if (why) return { ok: false, errors: [why] };
-  const key = JSON.stringify([BRDX().name, S.style, S.cols, S.rows, S.magnets, S.items.map((i) => [i.id, i.type, i.panel, Math.round(i.x * 10), Math.round(i.y * 10), i.r || 0]), S.pins]);
+  const prod = prodOn(), key = JSON.stringify([BRDX().name, S.style, S.cols, S.rows, S.magnets, S.items.map((i) => [i.id, i.type, i.panel, Math.round(i.x * 10), Math.round(i.y * 10), i.r || 0]), S.pins, prod, pcbArtKey()]);
   if (PCB && PCB.key === key) return PCB.b;
   const d = dims(), br = S.items.find((i) => PP(i) && PP(i).cat === 'brain'), w = wiring(), big = (polys) => polys.slice().sort((a, b) => Math.abs(G.area([b])) - Math.abs(G.area([a])));
   // the board stays 0.8 mm off the inside of the wall. Magnet lids have bosses on the wall, so stay well clear of those.
@@ -2932,11 +2951,31 @@ function boardBuild() {
   if (!keepPolys.length) return { ok: false, errors: ['This body is too small for a board.'] };
   const zones = S.items.filter((i) => i.panel === 'inside' && PP(i) && PP(i).cat !== 'brain').map((i) => { const P = PP(i), odd = (i.r || 0) % 2, hw = (odd ? P.h : P.w) / 2, hh = (odd ? P.w : P.h) / 2; return { x0: i.x - hw, y0: i.y - hh, x1: i.x + hw, y1: i.y + hh }; });
   const legend = w.rows.map((row) => String(row.it.label).toUpperCase().replace(/[^A-Z0-9 +\-./]/g, ' ')); const groups = w.rows.map((row) => { const it = S.items.find((i) => String(i.id) === String(row.it.key)); if (!it) return null; return { title: String(row.it.label).split(' ')[0].toUpperCase(), /* just T3: the legend on the back says what it is */ x: it.x, y: it.panel === 'lid' ? d.D - 12 : it.y, pads: padsFor(row).map(([label, net]) => ({ label, net })) }; }).filter(Boolean);
-  const pw = powerInfo(), b = makeBoard({ legend, keepin: keepPolys[0], posts: ps, pico: { x: br.x, y: br.y, r: br.r || 0 }, brd: dipOf(BRDX(), BOARD_OF[br.type], PP(br).w, PP(br).h), zones, groups, diode: PICOS.indexOf(br.type) > -1 && !!pw.mah && !S.items.some((i) => i.type === 'liposhim'), name: 'NOCIV CASE ZERO ' + bshort().toUpperCase().replace(/[^A-Z0-9 ]/g, ''),
-    finalize: (r) => { const rc = [G.rect(r.x0, r.y0, r.x1, r.y1)], cut = G.diff(G.diff(keepPolys.slice(0, 1), G.diff(keepPolys.slice(0, 1), rc)), ps.map((q) => G.circle(q.x, q.y, q.r, 32))); return big(cut).filter((p) => Math.abs(G.area([p])) > 4); } });
+  const pw = powerInfo(), spec = { legend, keepin: keepPolys[0], posts: ps, pico: { x: br.x, y: br.y, r: br.r || 0 }, brd: dipOf(BRDX(), BOARD_OF[br.type], PP(br).w, PP(br).h), zones, groups, diode: PICOS.indexOf(br.type) > -1 && !!pw.mah && !S.items.some((i) => i.type === 'liposhim'), name: 'NOCIV CASE ZERO ' + bshort().toUpperCase().replace(/[^A-Z0-9 ]/g, ''),
+    finalize: (r) => { const rc = [G.rect(r.x0, r.y0, r.x1, r.y1)], cut = G.diff(G.diff(keepPolys.slice(0, 1), G.diff(keepPolys.slice(0, 1), rc)), ps.map((q) => G.circle(q.x, q.y, q.r, 32))); return big(cut).filter((p) => Math.abs(G.area([p])) > 4); } };
+  let b;
+  if (prod) { // the brain goes on the board: each signal gets a module pin near its part (analog ones on ADC1 pins)
+    const B = BRDX(), v3 = netName('3V3'), v5 = netName('VBUS'), adc = new Set((B.adc || []).map((n) => B.lab(n))), want = [], seen = {};
+    groups.forEach((g) => g.pads.forEach((q) => { if (q.net === 'GND' || q.net === v3 || q.net === v5 || seen[q.net]) return; seen[q.net] = 1; want.push({ net: q.net, x: g.x, y: g.y, adc: adc.has(q.net) }); }));
+    b = coreBoard(Object.assign(spec, { core: { x: br.x, y: br.y, r: br.r || 0, v3, v5 }, mountD: 3.2, diodeNet: v5, name: 'NOCIV CASE ZERO SLIM' }), want);
+  } else b = makeBoard(spec);
+  if (b.ok) { try { placeArt(b, pcbArtSegs()); } catch (e) { b.art = { side: null }; } }
   PCB = { key, b }; return b;
 }
+const FLASH3 = ['Plug USB-C into the new board (a data cable, not charge-only).', 'Hold BOOT, tap RST (or hold BOOT while you plug in), then let go: the ESP32-S3 waits for new firmware.', 'Drag-and-drop the UF2 onto the drive that opens (CircuitPython / TinyUF2), or press Upload in Arduino IDE / the ESP Web Flasher (board: ESP32S3 Dev Module, USB CDC On Boot: Enabled).'];
+function prodReadme(b) {
+  const pins = Object.keys(b.core.pin).map((k) => [b.core.pin[k], k]).sort();
+  return ['NOCIV Case Zero SLIM board (Production, all-in-one)', 'Size: ' + b.box.w.toFixed(1) + ' x ' + b.box.h.toFixed(1) + ' mm. 2 layers, 1.6 mm FR4. ' + (b.box.w <= 100 && b.box.h <= 100 ? 'Under 100 x 100 mm: the cheapest size at most factories.' : 'Over 100 x 100 mm: factories charge more above that size.'), '',
+    'ORDER', 'Upload this zip at JLCPCB or PCBWay: 2 layers, 1.6 mm, solder mask colour ' + (PCB_COLORS.find((c) => c[0] === (S.pcbColor || 'green')) || PCB_COLORS[0])[1] + '. Turn on SMT assembly (top side) and upload BOM.csv and CPL.csv from this zip.',
+    'Parts with a blank LCSC # in BOM.csv: search their MPN in the factory parts search and pick the match. Check each part\'s rotation in the factory preview before you pay.', '',
+    'ON THE BOARD', 'U1 ESP32-S3-WROOM-1-N8 (Wi-Fi + BLE, 8 MB flash), J1 USB-C (5.1k CC resistors R1 R2), U2 AMS1117-3.3 with C1 C2 10uF, C3 100nF, EN pull-up R3 10k + C4 1uF, SW1 BOOT, SW2 RESET.',
+    'Footprints follow the KiCad library (RF_Module:ESP32-S3-WROOM-1, USB_C_Receptacle_HRO_TYPE-C-31-M-12, SOT-223-3_TabPin2, SW_SPST_TL3342, 0805). Keep the antenna end clear of metal.', '',
+    'NOT FACTORY TESTED YET', 'The app checked every gap and connection twice, but NOCIV has not ordered this board yet. Order one small batch and test it first.', '',
+    'YOUR PINS ON THE ESP32-S3 (your code used the left names; on this board use the right ones)'].concat(pins.map(([n, io]) => '  ' + n + ' -> ' + io + ' (GPIO' + io.slice(2) + ')'), ['',
+    'FLASH YOUR NEW BOARDS'], FLASH3.map((t, i) => (i + 1) + '. ' + t), ['', 'Screws: 4 x M3, 6 to 8 mm, through the 3.2 mm holes into the case standoffs (same X, Y as the holes).']).join('\n');
+}
 function boardReadme(b) {
+  if (b.core) return prodReadme(b);
   const L = ['NOCIV Case Zero carrier board', 'Size: ' + b.box.w.toFixed(1) + ' x ' + b.box.h.toFixed(1) + ' mm. 2 layers.', '',
     'ORDER', 'Upload this zip at a board factory (JLCPCB, PCBWay and others). Pick: 2 layers, 1.6 mm thick, any colour. Leave the rest as it is. They make 5 or more at a time.', 'The price you see there is the real one. Shipping often costs more than the boards.', '',
     'NOT FACTORY TESTED YET', 'The app checked these files twice (every gap, every connection), but NOCIV has not ordered and built this board yet. Order one small batch and test it before you count on it.', '',
@@ -2950,9 +2989,12 @@ function boardReadme(b) {
 // BOM.csv + CPL.csv (JLCPCB / PCBWay format): what sits on the board and where. X/Y in mm from the board's lower left corner, the same origin as the Gerbers.
 function bomCpl(b) { const br = S.items.find((i) => PP(i) && PP(i).cat === 'brain'), BP = PP(br), PC = CZ.PCB || {}, ox = b.box.x0, oy = b.box.y0, q = (v) => (/[",\n]/.test(String(v)) ? '"' + String(v).replace(/"/g, '""') + '"' : String(v)), mm = (v) => v.toFixed(2) + 'mm';
   const bom = [['Comment', 'Designator', 'Footprint', 'LCSC Part #', 'MPN', 'Qty', 'Note']], cpl = [['Designator', 'Mid X', 'Mid Y', 'Layer', 'Rotation']], B = BRDX(), hn = String(Math.max(B.left.length, B.right.length)).padStart(2, '0');
-  bom.push([BP.name, 'U1', BP.fp || '', BP.lcsc || '', BP.mpn || '', 1, 'Brain module: hand-solder']); cpl.push(['U1', mm(br.x - ox), mm(br.y - oy), 'Top', ((br.r || 0) * 90) % 360]);
-  const H = PC._hdr || { fp: '', mpn: '' }; bom.push(['Female header 1x' + hn, 'J1,J2', H.fp.replace('{n}', hn), '', H.mpn.replace('{n}', hn), 2, 'Optional: lets the brain unplug']);
-  if (b.diode) { const r = b.rows.find((x) => x.g.isDiode), pd = b.pads.filter((p) => p.group === (r && r.g) && /^D1/.test(p.label)), D = PC._diode || {}; bom.push(['1N5817', 'D1', D.fp || '', D.lcsc || '', D.mpn || '1N5817', 1, 'Stripe to the bar']); if (pd.length) cpl.push(['D1', mm(pd.reduce((a, p) => a + p.x, 0) / pd.length - ox), mm(pd.reduce((a, p) => a + p.y, 0) / pd.length - oy), 'Top', r.v ? 90 : 0]); }
+  if (b.core) { const rows = {}; Object.keys(CORE_PARTS).forEach((ref) => { const P = CORE_PARTS[ref], q = b.core.parts.find((x) => x.ref === ref), k = P[2] + '|' + P[1]; /* one BOM row per part number, designators joined */
+      if (!rows[k]) { rows[k] = [/^SW/.test(ref) ? 'Tactile switch 6x3.5 SMD' : P[0], [], P[1], P[3], P[2], 0, P[4]]; bom.push(rows[k]); } rows[k][1].push(ref); rows[k][5]++; if (/^SW/.test(ref)) rows[k][6] = 'SW1 BOOT, SW2 RESET';
+      if (q) cpl.push([ref, mm(q.x - ox), mm(q.y - oy), 'Top', q.rot]); }); Object.values(rows).forEach((r) => { r[1] = r[1].join(','); }); }
+  else { bom.push([BP.name, 'U1', BP.fp || '', BP.lcsc || '', BP.mpn || '', 1, 'Brain module: hand-solder']); cpl.push(['U1', mm(br.x - ox), mm(br.y - oy), 'Top', ((br.r || 0) * 90) % 360]);
+    const H = PC._hdr || { fp: '', mpn: '' }; bom.push(['Female header 1x' + hn, 'J1,J2', H.fp.replace('{n}', hn), '', H.mpn.replace('{n}', hn), 2, 'Optional: lets the brain unplug']); }
+  if (b.diode) { const r = b.rows.find((x) => x.g.isDiode), pd = b.pads.filter((p) => p.group === (r && r.g) && /^D1/.test(p.label)), D = PC._diode || {}; bom.push(['1N5817', b.core ? 'D9' : 'D1', D.fp || '', D.lcsc || '', D.mpn || '1N5817', 1, 'Stripe to the bar']); if (pd.length) cpl.push([b.core ? 'D9' : 'D1', mm(pd.reduce((a, p) => a + p.x, 0) / pd.length - ox), mm(pd.reduce((a, p) => a + p.y, 0) / pd.length - oy), 'Top', r.v ? 90 : 0]); }
   b.rows.forEach((r) => { if (r.g.isDiode) return; const pd = b.pads.filter((p) => p.group === r.g); if (!pd.length) return; const it = S.items.find((i) => String(numbers()[i.id]) === r.g.title || String(numbers()[i.id]).toUpperCase() === r.g.title), P = it ? PP(it) : null;
     bom.push([P ? P.name : r.g.title, r.g.title, P && P.fp || 'Wire pads 1x' + pd.length + ' P2.54mm', P && P.lcsc || '', P && P.mpn || '', 1, 'Wired to pads ' + r.g.title + ' (' + pd.map((p) => p.label).join(' ') + ')']);
     cpl.push([r.g.title, mm(pd.reduce((a, p) => a + p.x, 0) / pd.length - ox), mm(pd.reduce((a, p) => a + p.y, 0) / pd.length - oy), 'Top', r.v ? 90 : 0]); });
@@ -2960,15 +3002,27 @@ function bomCpl(b) { const br = S.items.find((i) => PP(i) && PP(i).cat === 'brai
   return [{ name: 'BOM.csv', text: csv(bom) }, { name: 'CPL.csv', text: csv(cpl) }]; }
 function pcbHtml() {
   let h = '<p class="h" style="margin-top:0">Clean it: one board, no nest of wires</p>';
+  const prod = prodOn(), pw = prodWhy();
+  h += '<div class="row"><b>Board Mode</b>' + seg('pcbMode', [['proto', 'Prototype (Plug-in)'], ['prod', 'Production (Slim All-in-One)']], S.pcbMode === 'prod' && !pw ? 'prod' : 'proto') + '</div>';
+  h += '<p class="note">' + (S.pcbMode === 'prod' && pw ? '<span class="bad">' + esc(pw) + '</span>' : prod ? 'Production: the brain is built into the board. ESP32-S3-WROOM-1 module, USB-C, 3.3 V regulator, BOOT and RESET buttons, all surface mount, ready for factory assembly. 4 x M3 holes.' : 'Prototype: your dev board plugs into two rows of holes. Easy to hand-solder and swap.') + '</p>';
   const b = boardBuild();
-  if (!b.ok) return h + '<p class="note"><span class="bad">' + esc(b.errors[0]) + '</span></p><p class="note">The board is one flat piece the Pico solders onto, with labelled holes right under every part. The app lays it out from your Arrange and your pins, then writes the files a board factory needs.</p>';
+  if (!b.ok) return h + '<p class="note"><span class="bad">' + esc(b.errors[0]) + '</span></p><p class="note">The board is one flat piece ' + (prod ? 'with the brain built in' : 'the Pico solders onto') + ', with labelled holes right under every part. The app lays it out from your Arrange and your pins, then writes the files a board factory needs.</p>';
+  const sweet = b.box.w <= 100 && b.box.h <= 100;
   const tall = (() => { const was = S.pcb; S.pcb = false; const a = heights().H; S.pcb = true; const c = heights().H; S.pcb = was; return c - a; })();
-  h += boardSvg(b) + '<p class="note"><span class="ok">All ' + b.check.connected + ' pads connected and checked.</span> ' + b.box.w.toFixed(0) + ' x ' + b.box.h.toFixed(0) + ' mm. Yellow lines run on top, blue underneath. Smallest gap between two pieces of copper: ' + b.check.minGap.toFixed(2) + ' mm (factories need 0.13 to 0.2).</p>';
-  h += '<button class="btn dark" data-act="saveboard" style="width:100%;margin-top:8px">Save the board files</button>';
+  h += '<p class="note" style="margin:0 0 6px">' + (sweet ? '<span class="ok" style="display:inline-block;padding:3px 10px;border:1.5px solid currentColor;border-radius:999px;font-weight:700">Under 100&times;100 mm Sweet Spot &#10003;</span>' : '<span class="bad"><b>' + b.box.w.toFixed(0) + ' &times; ' + b.box.h.toFixed(0) + ' mm is over 100 mm</b>: most factories charge more above 100 &times; 100 mm. Move parts closer together in Arrange, or pick a smaller body.</span>') + '</p>';
+  h += '<div data-pcbsvg>' + boardSvg(b, null, S.pcbColor) + '</div><p class="note"><span class="ok">All ' + b.check.connected + ' pads connected and checked.</span> ' + b.box.w.toFixed(1) + ' x ' + b.box.h.toFixed(1) + ' mm, 2 layers, 1.6 mm FR4. Yellow lines run on top, blue underneath. Smallest gap between two pieces of copper: ' + b.check.minGap.toFixed(2) + ' mm (factories need 0.13 to 0.2).</p>';
+  h += '<div class="row"><b>PCB Color</b>' + seg('pcbColor', PCB_COLORS, S.pcbColor || 'green') + '</div>';
+  h += '<div class="row"><b>Logo / Words on PCB</b>' + seg('pcbArt', [['off', 'None'], ['style', 'From 3. Style'], ['text', 'Type it']], S.pcbArt || 'off') + '</div>' + (S.pcbArt === 'text' ? '<div class="row"><b>PCB text</b><input class="txt" id="pcbTxt" maxlength="24" value="' + esc(S.pcbText || '') + '" placeholder="MY GADGET V1" style="flex:1;min-width:0;height:38px;border:1.5px solid #1a1a1a;border-radius:10px;padding:0 10px;font:700 16px var(--sys)"></div>' : '');
+  if ((S.pcbArt || 'off') !== 'off') h += '<p class="note">' + (!b.art || b.art.side === undefined ? (S.pcbArt === 'style' ? 'Turn on Words or My PNG in DESIGN, 3. Style, Logo first.' : 'Type the words above.') : b.art.side ? 'Printed on the ' + (b.art.side === 'top' ? 'front' : 'back') + ' silkscreen (' + (b.art.side === 'top' ? '.GTO' : '.GBO') + '), ' + b.art.w.toFixed(0) + ' x ' + b.art.h.toFixed(1) + ' mm, in the clearest spot.' : '<span class="bad">No clear spot big enough on either side. Shorter words, or a bigger board.</span>') + '</p>';
+  if (b.core) { const pins = Object.keys(b.core.pin).map((k) => [b.core.pin[k], k]).sort();
+    h += '<details class="fold" open><summary>Production pins and screw holes</summary><div class="list"><div class="it"><b>Your pins on the ESP32-S3</b>' + (pins.length ? pins.map(([n, io]) => esc(n) + ' &rarr; ' + io).join(', ') : 'none yet') + '. Use the right-hand names in your code on this board (README.txt lists them).</div>' +
+      '<div class="it"><b>4 x M3 holes = case standoffs</b>' + b.mounts.map((m, i) => 'H' + (i + 1) + ' (' + m.x.toFixed(2) + ', ' + m.y.toFixed(2) + ')').join(', ') + ' mm. ' + (pcbOn() ? '<span class="ok">Locked: the case standoffs are made at these exact X, Y.</span>' : 'Turn on Make my case fit it below and the case standoffs are made at these exact X, Y.') + '</div>' +
+      '<div class="it"><b>Flash Your New Boards</b>' + FLASH3.map((t, i) => (i + 1) + '. ' + esc(t)).join(' ') + '</div></div></details>'; }
+  h += '<button class="btn dark" data-act="saveboard" style="width:100%;margin-top:8px">Save the board files' + (b.core ? ' (Gerbers + BOM.csv + CPL.csv)' : '') + '</button>';
   h += '<div class="order5"><b>Order 5 Boards (JLCPCB / PCBWay)</b><ol><li>Open <a href="https://jlcpcb.com/quote" target="_blank" rel="noopener">jlcpcb.com/quote</a> or <a href="https://www.pcbway.com/orderonline.aspx" target="_blank" rel="noopener">pcbway.com</a> and upload <b>casezero-board.zip</b> as it is. It reads the Gerbers by itself.</li><li>Keep 2 layers, 1.6 mm, quantity <b>5</b>. Want them assembled? Turn on assembly and upload <b>BOM.csv</b> and <b>CPL.csv</b> from the same zip.</li><li>Check the board picture they show, then pay. Most arrive in 1 to 2 weeks.</li></ol><p>BOM.csv lists each part with its footprint and maker part number (MPN). Brains, screens and sensor boards are modules you solder yourself, so their LCSC # is blank: search the MPN in the factory parts search before you turn assembly on.</p></div>';
   h += '<p class="note"><span class="bad">Not factory tested yet.</span> The app checks every gap and connection, but NOCIV has not ordered one of these yet. Order one small batch first.</p>';
   h += '<div class="selbar" style="margin-top:8px"><b>Make my case fit it</b>' + [['1', 'Yes'], ['0', 'No']].map((m) => '<button data-pcb="' + m[0] + '"' + ((S.pcb ? '1' : '0') === m[0] ? ' style="background:#1a1a1a;color:#fff"' : '') + '>' + m[1] + '</button>').join('') + '</div>';
-  h += '<p class="note">' + (S.pcb ? 'On. The case floor has 4 posts for the board (M2 screws) and no posts for the Pico. ' + (tall > 0 ? 'The case is ' + tall + ' mm taller so the electronics clear the board. ' : '') + 'Make your print files again in Body, Finish.' : 'Off. Turn it on and the case gets 4 posts for the board' + (tall > 0 ? ' and grows ' + tall + ' mm taller so the electronics clear it' : '') + '.') + '</p>';
+  h += '<p class="note">' + (S.pcb ? 'On. The case floor has 4 posts for the board (' + (b.core ? 'M3' : 'M2') + ' screws) and no posts for the ' + (b.core ? 'dev board' : 'Pico') + '. ' + (tall > 0 ? 'The case is ' + tall + ' mm taller so the electronics clear the board. ' : tall < 0 ? 'The slim board lets the base be ' + (-tall) + ' mm shallower. ' : '') + 'Make your print files again in Body, Finish.' : 'Off. Turn it on and the case gets 4 posts for the board' + (tall > 0 ? ' and grows ' + tall + ' mm taller so the electronics clear it' : '') + '.') + '</p>';
   h += '<details class="fold"><summary>How to order and solder it</summary><div class="list"><div class="it"><b>Order</b>Upload the zip at a board factory (JLCPCB, PCBWay). Pick 2 layers, 1.6 mm thick, leave the rest. They make 5 at a time. ' + (b.box.w > 100 || b.box.h > 100 ? 'This board is bigger than 100 x 100 mm, which costs more: a smaller body or parts closer together makes it cheaper.' : 'Boards under 100 x 100 mm like this one are the cheap size.') + ' The price on their page is the real one, and shipping often costs more than the boards.</div>' +
     '<div class="it"><b>Solder</b>The Pico into the two long rows (the square is pin 1, USB end is marked). Then a short wire from each part straight down to the holes with its name.' + (b.diode ? ' D1 is a 1N5817 diode: stripe to the bar. The battery side goes to BAT+ and the GND next to it.' : '') + '</div></div></details>';
   return h;
@@ -2999,7 +3053,7 @@ function extraRows() {
   if (hatchZ() && hatchKind() === 'screw') out.push({ t: 'x_hatch', name: 'M3 x 6 screws for the hatch, 2', each: 1 });
   if (isClam() && S.hinge === 'metal') out.push({ t: 'x_hinge', name: '25 mm butt hinges, 2', each: 3 });
   const pw = powerInfo(); if (pw.mah && !loose.some((i) => i.type === 'liposhim')) out.push({ t: 'x_d1', name: 'Schottky diode 1N5817 (keeps USB power out of the battery)', each: 0.5 });
-  if (pcbOn()) { const Bd = boardBuild(); if (Bd.ok) { out.push({ t: 'x_pcb', name: 'Carrier boards, 5 from a board factory (rough price, shipping extra)', each: Bd.box.w > 100 || Bd.box.h > 100 ? 15 : 4 }); out.push({ t: 'x_m2', name: 'M2 screws, 6 mm, 4 for the board', each: 2 }); } }
+  if (pcbOn()) { const Bd = boardBuild(); if (Bd.ok) { out.push({ t: 'x_pcb', name: 'Carrier boards, 5 from a board factory (rough price, shipping extra)', each: Bd.box.w > 100 || Bd.box.h > 100 ? 15 : 4 }); out.push(Bd.core ? { t: 'x_m3', name: 'M3 screws, 6 to 8 mm, 4 for the board', each: 2 } : { t: 'x_m2', name: 'M2 screws, 6 mm, 4 for the board', each: 2 }); } }
   out.forEach((r) => { r.have = !!S.have[r.t]; r.sum = r.have ? 0 : r.each; });
   return out;
 }
@@ -3554,7 +3608,9 @@ function guideHtml() {
     else s4 = ol(['Open <code>' + e(f) + '</code> from your zip: it lists every pin for the ' + e(B.name) + '.', 'Set up the board with its maker\'s tools (for a Raspberry Pi: Raspberry Pi Imager).', 'Write or load your program using the pins in the list.']); }
   const css = '*{box-sizing:border-box}body{font:14px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:#1a1a1a;background:#fff;margin:0;padding:24px;max-width:780px}h1{font-size:24px;margin:0 0 2px}.sub{color:#555;margin:0 0 18px}section{margin:0 0 20px;break-inside:auto}h2{font-size:18px;margin:0 0 8px;padding-bottom:4px;border-bottom:2px solid #1a1a1a;display:flex;gap:8px;align-items:center}h2 span{display:inline-flex;width:26px;height:26px;border-radius:50%;background:#c8412f;color:#fff;font-size:14px;align-items:center;justify-content:center;flex:none}h3{font-size:14px;margin:10px 0 4px}ul.cl{list-style:none;padding:0;margin:0}ul.cl li{display:flex;gap:8px;align-items:flex-start;padding:3px 0;break-inside:avoid}.ck{flex:none;width:14px;height:14px;border:1.5px solid #1a1a1a;border-radius:3px;margin-top:3px}small{color:#666}ol{padding-left:22px;margin:0}ol li{margin:0 0 6px;break-inside:avoid}table{width:100%;border-collapse:collapse;font-size:13px}th,td{border:1px solid #bbb;padding:4px 6px;text-align:left;vertical-align:top}th{background:#f1ede2}tr{break-inside:avoid}.warn,.v3n{border:2px solid #c8412f;background:#fdeeea;border-radius:8px;padding:8px 10px;margin:0 0 10px}.v3{color:#c8412f}code{font:12px ui-monospace,Menlo,monospace;background:#f1ede2;padding:0 3px;border-radius:3px}.foot{color:#777;font-size:12px;margin-top:24px}@page{margin:14mm}@media print{body{padding:0}}';
   return '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Case Zero Build Guide</title><style>' + css + '</style></head><body><h1>Your Case Zero Build Guide</h1><p class="sub">' + e(summaryLine().replace(/<[^>]+>/g, '')) + '</p>' +
-    sec(1, 'Your Parts &amp; Files', s1) + sec(2, 'Assemble the Case', ol(st)) + (brain ? sec(3, 'Wire Every Part', s3) + sec(4, 'Upload the Code', s4) : '') + '<p class="foot">Made by the NOCIV Case Zero builder from your build. Change the build and save the guide again to update it.</p></body></html>';
+    sec(1, 'Your Parts &amp; Files', s1) + sec(2, 'Assemble the Case', ol(st)) + (brain ? sec(3, 'Wire Every Part', s3) + sec(4, 'Upload the Code', s4) : '') + (() => { let Bd = null; try { if (prodOn() && !pcbWhy()) Bd = boardBuild(); } catch (er) { Bd = null; } if (!Bd || !Bd.ok || !Bd.core) return ''; /* Production export: the click-and-play flash card */
+      const pins = Object.keys(Bd.core.pin).map((k) => [Bd.core.pin[k], k]).sort();
+      return sec(brain ? 5 : 3, 'Flash Your New Boards', '<p>Your slim board has an <b>ESP32-S3</b> built in. Three steps, no extra tools:</p>' + ol(FLASH3.map((t) => e(t))) + (pins.length ? '<p>On this board your pins are: ' + pins.map(([n, io]) => '<code>' + e(n) + '</code> &rarr; <code>' + io + '</code>').join(', ') + '. Change those names in your code before you upload.</p>' : '')); })() + '<p class="foot">Made by the NOCIV Case Zero builder from your build. Change the build and save the guide again to update it.</p></body></html>';
 }
 const profileOf_ = (B) => { const p = Object.values(BOARD_PROFILES).find((q) => q.board === B); return p ? p.logic : null; };
 function printGuide() { let html; try { html = guideHtml(); } catch (er) { tag('The guide could not be made.'); return; }
@@ -3571,7 +3627,7 @@ function partsText() {
   if (isClam() && S.hinge === 'metal') lines.push('2 x 25 mm butt hinges + short wood screws');
   if (S.items.some((i) => P[i.type] && P[i.type].inside)) lines.push('4 x M2 screws, 5 mm (brain to its posts)');
   { const c = cost(), r = recipe(); lines.push('', 'SHOPPING (typical prices, not live. Shipping is extra)'); c.rows.forEach((x) => lines.push((x.buy ? x.buy + ' x ' : 'have  ') + x.p.name + (x.buy ? '  ' + money(x.sum) : '') + (x.p.url ? '  ' + x.p.url : '') + '  https://www.amazon.com/s?k=' + encodeURIComponent(x.p.searchQuery || CZ.cleanQuery(x.p.find || x.p.name)))); c.ex.forEach((x) => lines.push((x.have ? 'have  ' : '1 x ') + x.name + (x.have ? '' : '  about ' + money(x.each)))); lines.push('Plastic: about ' + money(c.plastic), 'TOTAL: about ' + money(c.total)); const pw = powerInfo(); if (pw.mah) lines.push('Battery: about ' + hrs(pw.hours) + ' on a charge (rough guess)'); if (r) lines.push('', 'CODE AND CREDIT', r.name + ': ' + r.credit.project + ' by ' + r.credit.by + '. License: ' + r.credit.license + '.', r.credit.url, r.note); }
-  if (pcbOn()) { const Bd = boardBuild(); if (Bd.ok) lines.push('', 'BOARD (Clean it)', 'Carrier board ' + Bd.box.w.toFixed(0) + ' x ' + Bd.box.h.toFixed(0) + ' mm, 2 layers. Save its files in Brain, Board. 4 x M2 screws hold it on the floor posts.'); }
+  if (pcbOn()) { const Bd = boardBuild(); if (Bd.ok) lines.push('', 'BOARD (Clean it)', (Bd.core ? 'Slim all-in-one board ' : 'Carrier board ') + Bd.box.w.toFixed(0) + ' x ' + Bd.box.h.toFixed(0) + ' mm, 2 layers. Save its files in Brain, Board. 4 x ' + (Bd.core ? 'M3' : 'M2') + ' screws hold it on the floor posts.'); }
   lines.push('', 'PRINTING', 'Material: ' + S.material.toUpperCase() + '. Join: ' + CZ.JOINS[S.join][0] + '. Bed: ' + S.bed[0] + ' x ' + S.bed[1] + ' mm.', (isPanel() ? 'Panel: flat, front face up, no supports' : 'Box: open side up, no supports') + (isClam() && S.hinge === 'printed' ? ' (turn on supports for the hinge barrels only)' : '') + '. Deck: face down, no supports. ' + LAYER[S.layer] + ' mm layers, 4 walls, 15 percent infill. Walls: ' + R.T + ' mm. Clearance: ' + tolOf() + ' mm.', (S.material === 'wood' ? '' : 'Time on ' + printerRow()[1] + ': about ' + hm(estimate().sec) + ', ' + Math.round(estimate().grams) + ' g. Your slicer has the exact time.'), 'Print the deck first and check every part fits its hole.');
   return lines.join('\n');
 }
@@ -3873,7 +3929,14 @@ $('rlay').addEventListener('click', (e) => { e.stopPropagation(); resetLayout();
 CZ.audit = () => { const w = wiring(), br = S.items.find((i) => PP(i) && PP(i).cat === 'brain'); let code = '', err = '', pf = [];
   try { pf = preflight(w, BRDX()); } catch (e) { pf = ['preflight: ' + e.message]; }
   try { code = codeFor(w, summaryLine(), recipeFn(), BRDX(), TW()).text || ''; } catch (e) { err = e.message; }
-  return { recipe: S.recipe, style: S.style, items: S.items.map((i) => i.type), probs: allProblems().map((x) => label(x.it) + ': ' + x.list.join(', ')), pins: w.problems, preflight: pf, brain: br ? br.type : null, battery: hasBattery(), autoPorts: autoPorts().map((q) => q.kind + '@' + q.face).concat(S.ports.filter((p) => p.auto === 'usb' && !portBlocked(p)).map((p) => p.kind + '@' + p.face)), notes: copilot().map((c) => c.id + ': ' + c.title), legacyPort: !!(br && !hasBattery() && !autoPorts().length), ports: S.ports.map((p) => p.kind + '@' + p.face + (portBlocked(p) ? '!' + portBlocked(p) : '')), code: code.length, codeErr: err }; };
+  return { recipe: S.recipe, style: S.style, items: S.items.map((i) => i.type), probs: allProblems().map((x) => label(x.it) + ': ' + x.list.join(', ')), pins: w.problems, preflight: pf, brain: br ? br.type : null, battery: hasBattery(), autoPorts: autoPorts().map((q) => q.kind + '@' + q.face).concat(S.ports.filter((p) => p.auto === 'usb' && !portBlocked(p)).map((p) => p.kind + '@' + p.face)), notes: copilot().map((c) => c.id + ': ' + c.title), legacyPort: !!(br && !hasBattery() && !autoPorts().length), ports: S.ports.map((p) => p.kind + '@' + p.face + (portBlocked(p) ? '!' + portBlocked(p) : '')), code: code.length, codeErr: err, board: pcbAudit() }; };
+function pcbAudit() { // 04 BOARD: does the board build, check clean, fit the sweet spot and write every file?
+  if (pcbWhy()) return { ok: false, why: pcbWhy() };
+  try { const Bd = boardBuild(); if (!Bd.ok) return { ok: false, mode: prodOn() ? 'prod' : 'proto', why: Bd.errors[0] };
+    const f = boardFiles(Bd, 'casezero-board').concat(bomCpl(Bd)), gb = f.filter((x) => /\.(gtl|gbl|gts|gbs|gto|gbo|gm1|gtp)$/.test(x.name)), bom = f.find((x) => x.name === 'BOM.csv').text.trim().split('\r\n'), cpl = f.find((x) => x.name === 'CPL.csv').text.trim().split('\r\n');
+    const st = Bd.mounts.map((m) => [m.x - Bd.box.x0, m.y - Bd.box.y0]).map(([hx, hy]) => [Bd.box.x0 + Bd.box.w / 2 - Bd.box.w / 2 + hx, Bd.box.y0 + Bd.box.h / 2 - Bd.box.h / 2 + hy]); /* the case standoffs, as heights/geo place them */
+    return { ok: Bd.check.ok && gb.every((x) => /M02\*\s*$/.test(x.text)), mode: Bd.core ? 'prod' : 'proto', w: +Bd.box.w.toFixed(1), h: +Bd.box.h.toFixed(1), sweet: Bd.box.w <= 100 && Bd.box.h <= 100, minGap: Bd.check.minGap, gerbers: gb.length, drills: f.filter((x) => /\.drl$/.test(x.name)).length, bomRows: bom.length - 1, cplRows: cpl.length - 1,
+      mountD: Bd.mountD, holesLocked: st.every(([x, y], i) => Math.hypot(x - Bd.mounts[i].x, y - Bd.mounts[i].y) < 1e-6), art: Bd.art ? Bd.art.side : null, pins: Bd.core ? Bd.core.pin : null, baseH: heights().H }; } catch (e) { return { ok: false, err: e.message }; } }
 $('pane').addEventListener('click', (e) => { const p = e.target.closest('[data-spre]'); if (p) { showRecipe(p.dataset.spre); $('sheet').hidden = false; } });
 $('pane').addEventListener('click', (e) => { const b = e.target.closest('[data-snd],[data-tpre],[data-tpack],[data-tup],[data-tmake]'); if (!b) return; const d = b.dataset;
   if (d.snd != null) { auSet(d.snd === '1'); if (!AU.on) djStop(); else if (playSim()) djSync(TRYS.dj); render(); return; }
