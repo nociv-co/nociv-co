@@ -61,21 +61,96 @@ export function textStrokes(str, x, y, h, up, mirror) {
 }
 export const textLen = (str, h) => Math.max(0, String(str).length * 5.6 - 1.6) * h / 6;
 
+// ---------- Production (Slim All-in-One): the brain is built into the board ----------
+// ESP32-S3-WROOM-1-N8 module (flash and crystal inside) + USB-C receptacle + AMS1117-3.3 LDO + decoupling + BOOT / RESET buttons, all surface mount.
+// Pad sizes and spots copy the KiCad library footprints: RF_Module:ESP32-S3-WROOM-1, Connector_USB:USB_C_Receptacle_HRO_TYPE-C-31-M-12,
+// Package_TO_SOT_SMD:SOT-223-3_TabPin2, Button_Switch_SMD:SW_SPST_TL3342, Capacitor_SMD / Resistor_SMD 0805. KiCad numbers are y-down; kc() turns them y-up.
+// Every pad gets a short 0.2 mm stub to a free point on the 1.27 mm grid (its anchor); the grid router joins the anchors. check() then measures the real pads and stubs.
+export const S3_PIN = ['GND', '3V3', 'EN', 'IO4', 'IO5', 'IO6', 'IO7', 'IO15', 'IO16', 'IO17', 'IO18', 'IO8', 'IO19', 'IO20', 'IO3', 'IO46', 'IO9', 'IO10', 'IO11', 'IO12', 'IO13', 'IO14', 'IO21', 'IO47', 'IO48', 'IO45', 'IO0', 'IO35', 'IO36', 'IO37', 'IO38', 'IO39', 'IO40', 'IO41', 'IO42', 'RXD0', 'TXD0', 'IO2', 'IO1', 'GND'];
+export const S3_ADC = ['IO1', 'IO2', 'IO4', 'IO5', 'IO6', 'IO7', 'IO8', 'IO9', 'IO10']; /* ADC1: works with Wi-Fi on */
+export const S3_FREE = S3_ADC.concat(['IO11', 'IO12', 'IO13', 'IO14', 'IO15', 'IO16', 'IO17', 'IO18', 'IO21', 'IO38', 'IO39', 'IO40', 'IO41', 'IO42', 'IO47', 'IO48', 'IO35', 'IO36', 'IO37']); /* no strapping (0 3 45 46), USB (19 20) or UART0 pins */
+const STUB = 0.2, ANCH = 0.5, MV = 0.6, MVD = 0.3, USB_EDGE = 24.9; /* the board edge sits 0.5 mm behind the USB-C mouth */
+export const CORE_PARTS = { /* BOM rows: comment, footprint, MPN, LCSC (only where the number is the well known one), note */
+  U1: ['ESP32-S3-WROOM-1-N8', 'RF_Module:ESP32-S3-WROOM-1', 'ESP32-S3-WROOM-1-N8', '', 'MCU module, Wi-Fi + BLE, 8 MB flash. Antenna end at the board edge'],
+  J1: ['USB-C receptacle 16P', 'Connector_USB:USB_C_Receptacle_HRO_TYPE-C-31-M-12', 'TYPE-C-31-M-12', 'C165948', 'Power + USB data (D+ IO20, D- IO19)'],
+  U2: ['AMS1117-3.3', 'Package_TO_SOT_SMD:SOT-223-3_TabPin2', 'AMS1117-3.3', 'C6186', '3.3 V LDO, 1 A'],
+  C1: ['10uF', 'Capacitor_SMD:C_0805_2012Metric', 'CL21A106KAYNNNE', '', 'LDO input'], C2: ['10uF', 'Capacitor_SMD:C_0805_2012Metric', 'CL21A106KAYNNNE', '', 'LDO output'],
+  C3: ['100nF', 'Capacitor_SMD:C_0805_2012Metric', 'CL21B104KBCNNNC', '', 'Module decoupling'], C4: ['1uF', 'Capacitor_SMD:C_0805_2012Metric', 'CL21B105KBFNNNE', '', 'EN delay'],
+  R1: ['5.1k', 'Resistor_SMD:R_0805_2012Metric', '0805W8F5101T5E', '', 'USB-C CC1 to GND'], R2: ['5.1k', 'Resistor_SMD:R_0805_2012Metric', '0805W8F5101T5E', '', 'USB-C CC2 to GND'],
+  R3: ['10k', 'Resistor_SMD:R_0805_2012Metric', '0805W8F1002T5E', '', 'EN pull-up'],
+  SW1: ['BOOT', 'Button_Switch_SMD:SW_SPST_TL3342', 'TL3342F160QG', '', 'Hold while plugging in USB to flash'], SW2: ['RESET', 'Button_Switch_SMD:SW_SPST_TL3342', 'TL3342F160QG', '', 'Restarts the board']
+};
+const R0805 = (n1, n2) => [[-0.9125, 0, 1.025, 1.4, n1, [-1, 0]], [0.9125, 0, 1.025, 1.4, n2, [1, 0]]];
+const TACT = (n1, n2) => [[-3.15, -1.9, 1.7, 1, n1, [-1, 0]], [3.15, -1.9, 1.7, 1, n1, [1, 0]], [-3.15, 1.9, 1.7, 1, n2, [-1, 0]], [3.15, 1.9, 1.7, 1, n2, [1, 0]]];
+// the core, in its own frame: USB mouth at -x (like a Pico's USB end), antenna at +x. at: centre, q: quarter turns of the KiCad footprint. pad: [x, y, w, h, net, outward (KiCad frame), drill slot [w, h]]
+function coreList(pin) {
+  const U1 = []; for (let n = 1; n <= 40; n++) { const k = n <= 14 ? [-8.75, -5.26 + (n - 1) * 1.27, 1.5, 0.9, [-1, 0]] : n <= 26 ? [-6.985 + (n - 15) * 1.27, 12.5, 0.9, 1.5, [0, 1]] : [8.75, 11.25 - (n - 27) * 1.27, 1.5, 0.9, [1, 0]];
+    const nm = S3_PIN[n - 1], net = nm === 'GND' ? 'GND' : nm === '3V3' ? 'V3' : nm === 'EN' ? 'EN' : nm === 'IO0' ? 'BOOT' : nm === 'IO19' ? 'USB_DM' : nm === 'IO20' ? 'USB_DP' : pin[nm] || null; U1.push([k[0], k[1], k[2], k[3], net, k[4], null, nm]); }
+  /* USB-C: a hand-made fan. Each signal pad runs straight back, then out to its own grid point 1.27 mm apart (x -13.97 in the core frame). Rear shell legs join the GND pads. */
+  const J1 = [[-3.25, 'GND', .6, 6.35], [-2.45, 'V5', .6, 5.08], [-1.75, null, .3], [-1.25, 'CC1', .3, 3.81], [-0.75, 'USB_DM', .3, 2.54], [-0.25, 'USB_DP', .3, 1.27], [0.25, 'USB_DM', .3, null], [0.75, 'USB_DP', .3, -1.27], [1.25, null, .3], [1.75, 'CC2', .3, -2.54], [2.45, 'V5', .6, -3.81], [3.25, 'GND', .6, -5.08]]
+    .map(([x, n, w, a], i) => [x, -4.045, w, 1.45, n, [0, -1], null, ['GND', 'VBUS', 'SBU2', 'CC1', 'D-', 'D+', 'D-', 'D+', 'SBU1', 'CC2', 'VBUS', 'GND'][i], a == null ? null : [-13.97, a]]);
+  J1[6][10] = [[-15.9, -0.18], [-15.0, 1.86]]; /* D- A7 dives under D+ through two 0.3 mm vias and joins D- B7's stub: the pair never crosses on top */
+  [-4.32, 4.32].forEach((x) => { J1.push([x, -3.13, 1, 2.1, 'GND', [Math.sign(x), 0], [0.6, 1.7], 'SH', null, x < 0 ? 0 : 11], [x, 1.05, 1, 1.6, null, [Math.sign(x), 0], [0.6, 1.2], 'SH']); });
+  return [
+    { ref: 'U1', at: [12.7, 0], q: 3, pads: U1, body: [-9.9, -12.75, 9.9, 13.6], label: 'ESP32-S3' },
+    { ref: 'J1', at: [-21.75, 0], q: 3, pads: J1, npth: [[-2.89, -2.6, 0.65], [2.89, -2.6, 0.65]], body: [-4.47, -3.65, 4.47, 3.65], label: 'USB-C' },
+    { ref: 'U2', at: [-6.5, -10], q: 0, pads: [[-3.15, -2.3, 2, 1.5, 'GND', [-1, 0]], [-3.15, 0, 2, 1.5, 'V3', [-1, 0]], [-3.15, 2.3, 2, 1.5, 'V5', [-1, 0]], [3.15, 0, 2, 3.8, 'V3', [1, 0]]], body: [-1.75, -3.25, 1.75, 3.25], label: '3V3' },
+    { ref: 'C1', at: [-10.8, 6.35], q: 0, pads: R0805('V5', 'GND') }, { ref: 'C2', at: [-6.5, -14.5], q: 0, pads: R0805('V3', 'GND') }, { ref: 'C3', at: [16.5, 15.3], q: 0, pads: R0805('V3', 'GND') },
+    { ref: 'R1', at: [-10.8, 3.81], q: 0, pads: R0805('CC1', 'GND') }, { ref: 'R2', at: [-10.8, -2.54], q: 0, pads: R0805('CC2', 'GND') },
+    { ref: 'R3', at: [8, 15.3], q: 0, pads: R0805('V3', 'EN') }, { ref: 'C4', at: [11.5, 15.3], q: 0, pads: R0805('EN', 'GND') },
+    { ref: 'SW1', at: [-5.5, 0.5], q: 1, pads: TACT('BOOT', 'GND'), body: [-2.6, -2.6, 2.6, 2.6], label: 'BOOT' }, { ref: 'SW2', at: [1.5, 16.9], q: 0, pads: TACT('EN', 'GND'), body: [-2.6, -2.6, 2.6, 2.6], label: 'RST' }
+  ];
+}
+// which module pin each of your signals gets: ADC signals on ADC1 pins, then the free pin nearest the part
+export function corePins(core, want, bad) { // want: [{ net, x, y, adc }]; bad: pins that boxed a signal in last time
+  const pin = {}, taken = {}, errs = [], cs = coreList({}), U = cs[0], at = (nm) => { const n = S3_PIN.indexOf(nm) + 1, p = U.pads[n - 1], q = rotv(p[0], -p[1], U.q), w = rotv(U.at[0] + q[0], U.at[1] + q[1], core.r || 0); return [core.x + w[0], core.y + w[1]]; };
+  want.slice().sort((a, b) => (b.adc ? 1 : 0) - (a.adc ? 1 : 0)).forEach((s) => { let best = null, bd = 1e9; (s.adc ? S3_ADC : S3_FREE).forEach((nm) => { if (taken[nm]) return; const p = at(nm), d = Math.hypot(p[0] - s.x, p[1] - s.y) + 30 * ((bad || {})[nm] || 0) + (nm === 'IO4' || nm === 'IO5' ? 12 : 0); /* IO4 / IO5 sit beside EN and 3V3: use them last */ if (d < bd) { bd = d; best = nm; } });
+    if (!best) errs.push('The module has no free ' + (s.adc ? 'analog (ADC1) ' : '') + 'pin left for ' + s.net + '.'); else { taken[best] = 1; pin[best] = s.net; } });
+  return { pin, errs, map: Object.keys(pin).map((k) => [pin[k], k]) };
+}
+// make a Production board, moving a signal to another module pin when its first pick gets boxed in
+export function coreBoard(spec, want) {
+  const bad = {}; let b = null;
+  for (let t = 0; t < 5; t++) { const cp = corePins(spec.core, want, bad); if (cp.errs.length) return { ok: false, errors: cp.errs };
+    spec.core.pin = cp.pin; b = makeBoard(spec); if (b.ok) return b;
+    const m = /Could not connect (\S+) to/.exec(b.errors[0] || ''), pn = m && (Object.keys(cp.pin).find((k) => cp.pin[k] === m[1]) || /* a net of the brain itself got boxed in: move a signal off the busy EN / 3V3 side */
+      ['IO4', 'IO5', 'IO6', 'IO7', 'IO15', 'IO16', 'IO17', 'IO18', 'IO8'].find((k) => cp.pin[k] && !bad[k])); if (!pn) return b; bad[pn] = (bad[pn] || 0) + 1; }
+  return b;
+}
+// the core in board millimetres: pads (with outward direction), plain holes, keep-out boxes, silk, part centres
+function coreGeom(core, pin) {
+  const r = core.r || 0, B = (x, y) => { const q = rotv(x, y, r); return [core.x + q[0], core.y + q[1]]; }, sw = (w, h, t) => (t % 2 ? [h, w] : [w, h]);
+  const out = { pads: [], holes: [], parts: [], silk: [] };
+  coreList(pin).forEach((c) => {
+    const L = (x, y) => { const q = rotv(x, -y, c.q); return B(c.at[0] + q[0], c.at[1] + q[1]); }, ctr = B(c.at[0], c.at[1]);
+    out.parts.push({ ref: c.ref, x: ctr[0], y: ctr[1], rot: ((c.q + r) % 4) * 90 });
+    const mine = c.pads.map((p) => { const [x, y] = L(p[0], p[1]), [w, h] = sw(p[2], p[3], c.q + r), o0 = rotv(p[5][0], -p[5][1], c.q), o = rotv(o0[0], o0[1], r);
+      return { x, y, w, h, net: p[4], o, ref: c.ref, label: p[7] || '', slot: p[6] ? sw(p[6][0], p[6][1], c.q + r) : null, an: p[8] ? B(p[8][0], p[8][1]) : null, link: p[9], bridge: p[10] ? p[10].map((q) => B(q[0], q[1])) : null }; });
+    mine.forEach((p) => { if (p.link != null) p.link = mine[p.link]; out.pads.push(p); });
+    (c.npth || []).forEach((h) => { const [x, y] = L(h[0], h[1]); out.holes.push({ x, y, d: h[2] }); });
+    if (c.body) { const b = c.body, cs = [[b[0], b[1]], [b[2], b[1]], [b[2], b[3]], [b[0], b[3]]].map(([x, y]) => L(x, y)); for (let i = 0; i < 4; i++) out.silk.push([cs[i][0], cs[i][1], cs[(i + 1) % 4][0], cs[(i + 1) % 4][1]]); }
+  });
+  return out;
+}
+// a pad as a capsule (the Gerber pads are obround, so this is exact): [x1, y1, x2, y2], radius
+const capsule = (p) => { const r = Math.min(p.w, p.h) / 2, a = (Math.max(p.w, p.h) - 2 * r) / 2; return p.w >= p.h ? [[p.x - a, p.y, p.x + a, p.y], r] : [[p.x, p.y - a, p.x, p.y + a], r]; };
+
 // ---------- the board ----------
 // spec: { keepin: [[x,y],...] one polygon the board must stay inside, posts: [{x,y,r}] round keep-outs (case screw posts),
 //   pico: {x,y,r}  (r = quarter turns; r 0 means the USB plug points to -x),
 //   zones: [{x0,y0,x1,y1}] no pads here (battery and charger lie on the board), groups: [{ title, x, y, pads: [{ label, net }] }],
-//   diode: true to add BAT+ / GND pads and a diode D1 into VSYS, finalize(rect) -> list of closed outlines (outer first), name }
+//   diode: true to add BAT+ / GND pads and a diode D1 into VSYS, finalize(rect) -> list of closed outlines (outer first), name,
+//   core: { x, y, r, v3, v5, pin: { IO4: 'GP2', ... } } builds the brain into the board (Production) instead of a plug-in brain on two rows of pins, mountD: screw hole size }
 export function makeBoard(spec) {
   const P = BR.P, keep = spec.keepin, errors = [], warnings = [];
   if (!keep || keep.length < 3) return { ok: false, errors: ['No room for a board in this body.'] };
   // grid lined up with the Pico pins
   const pp = spec.pico, picoPads = [], BD = spec.brd || PICO_DIP, nL = BD.L.length, nT = nL + BD.R.length, x0p = -(nL - 1) * 1.27;
   const fl = pp.flip ? -1 : 1; /* flip: the brain sits on the back of the board, so its two rows trade places */
-  BD.L.forEach((n, i) => { const [dx, dy] = rotv(x0p + i * 2.54, -BD.half * fl, pp.r || 0); picoPads.push({ name: n, pin: i + 1, x: pp.x + dx, y: pp.y + dy }); });
-  BD.R.forEach((n, j) => { const [dx, dy] = rotv(x0p + j * 2.54, BD.half * fl, pp.r || 0); picoPads.push({ name: n, pin: nT - j, x: pp.x + dx, y: pp.y + dy }); });
+  if (!spec.core) BD.L.forEach((n, i) => { const [dx, dy] = rotv(x0p + i * 2.54, -BD.half * fl, pp.r || 0); picoPads.push({ name: n, pin: i + 1, x: pp.x + dx, y: pp.y + dy }); });
+  if (!spec.core) BD.R.forEach((n, j) => { const [dx, dy] = rotv(x0p + j * 2.54, BD.half * fl, pp.r || 0); picoPads.push({ name: n, pin: nT - j, x: pp.x + dx, y: pp.y + dy }); });
   let bx0 = 1e9, by0 = 1e9, bx1 = -1e9, by1 = -1e9; keep.forEach(([x, y]) => { bx0 = Math.min(bx0, x); by0 = Math.min(by0, y); bx1 = Math.max(bx1, x); by1 = Math.max(by1, y); });
-  const ox = picoPads[0].x - Math.floor((picoPads[0].x - bx0) / P) * P, oy = picoPads[0].y - Math.floor((picoPads[0].y - by0) / P) * P;
+  const g0 = picoPads[0] || pp, ox = g0.x - Math.floor((g0.x - bx0) / P) * P, oy = g0.y - Math.floor((g0.y - by0) / P) * P; /* the grid lines up with the brain's pins, or the built-in brain's centre */
   const nx = Math.floor((bx1 - ox) / P) + 1, ny = Math.floor((by1 - oy) / P) + 1, N = nx * ny;
   if (nx < 8 || ny < 8) return { ok: false, errors: ['This body is too small for a board.'] };
   const X = (i) => ox + i * P, Y = (j) => oy + j * P, I = (x) => Math.round((x - ox) / P), J = (y) => Math.round((y - oy) / P), id = (i, j) => j * nx + i;
@@ -84,22 +159,25 @@ export function makeBoard(spec) {
   for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { const x = X(i), y = Y(j); if (!pip(keep, x, y) || edgeDist(keep, x, y) < BR.EDGE) continue; if (posts.some((q) => Math.hypot(q.x - x, q.y - y) < q.r + BR.EDGE)) continue; okCell[id(i, j)] = 1; }
   // owner of every cell on both layers: 0 free, -1 closed, n = net number. kind: 1 track, 2 pad, 3 via.
   const own = [new Int16Array(N), new Int16Array(N)], kind = [new Uint8Array(N), new Uint8Array(N)];
+  const C = spec.core, loc = (x, y) => rotv(x - pp.x, y - pp.y, -(pp.r || 0)); /* a point in the built-in brain's own frame: USB mouth at -x */
+  if (C) for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) if (loc(X(i), Y(j))[0] < -(USB_EDGE - BR.EDGE)) okCell[id(i, j)] = 0; /* nothing past the USB-C mouth: that side of the board ends there */
   for (let k = 0; k < N; k++) if (!okCell[k]) { own[0][k] = -1; own[1][k] = -1; }
   const nets = [null], netId = {}, net = (name) => { if (!netId[name]) { netId[name] = nets.length; nets.push({ name, pads: [], pre: [] }); } return netId[name]; };
   const pads = []; // { x, y, i, j, net, label, group }
   const padAt = new Int32Array(N).fill(-1);
   const addPad = (i, j, netName, label, group) => { const k = id(i, j), n = netName ? net(netName) : 0; pads.push({ x: X(i), y: Y(j), i, j, net: n, label: label || '', group }); padAt[k] = pads.length - 1; own[0][k] = own[1][k] = n || -1; kind[0][k] = kind[1][k] = 2; if (n) nets[n].pads.push(k); return k; };
   // which nets the parts use
-  const used = {}; (spec.groups || []).forEach((g) => g.pads.forEach((p) => { used[p.net] = 1; })); (spec.fixed || []).forEach((f) => { if (f.net) used[f.net] = 1; }); if (spec.diode) { used.VSYS = 1; used.GND = 1; }
+  const used = {}; (spec.groups || []).forEach((g) => g.pads.forEach((p) => { used[p.net] = 1; })); (spec.fixed || []).forEach((f) => { if (f.net) used[f.net] = 1; }); if (spec.diode) { used[spec.diodeNet || 'VSYS'] = 1; used.GND = 1; }
   // 1. the Pico
   for (const q of picoPads) { const i = I(q.x), j = J(q.y); if (i < 0 || j < 0 || i >= nx || j >= ny || !okCell[id(i, j)]) return { ok: false, errors: ['The brain sits too close to a wall or a corner post for the board to reach all its pins. Move it in a little in Arrange.'] }; }
   const gndSeeds = [];
   picoPads.forEach((q) => { const nm = q.name === 'GND' ? 'GND' : used[q.name] ? q.name : null; const k = addPad(I(q.x), J(q.y), nm, q.name, 'pico'); if (q.name === 'GND') gndSeeds.push(k); });
   if (netId.GND) nets[netId.GND].pre = gndSeeds; // the Pico joins all its GND pins inside itself
-  const [phx, phy] = rotv(BD.hw, BD.hh, pp.r || 0), prx = Math.abs(phx) + 3.6, pry = Math.abs(phy) + 3.6; /* pad rows keep clear of the Pico, with room for their names */
+  const [phx, phy] = C ? rotv(25.9, 19.8, pp.r || 0) : rotv(BD.hw, BD.hh, pp.r || 0), prx = Math.abs(phx) + (C ? 0 : 3.6), pry = Math.abs(phy) + (C ? 0 : 3.6); /* pad rows keep clear of the Pico, with room for their names */
   const inPico = (x, y) => Math.abs(x - pp.x) < prx && Math.abs(y - pp.y) < pry, inZone = (x, y) => (spec.zones || []).some((z) => x > z.x0 - 1 && x < z.x1 + 1 && y > z.y0 - 1 && y < z.y1 + 1);
   // 1b. pads that must sit at an exact spot (a keyboard switch, its diode). They have to land on the grid.
-  const noVia = new Uint8Array(N), holes = (spec.holes || []).slice();
+  const noVia = new Uint8Array(N), holes = (spec.holes || []).slice(), CG = C ? coreGeom(C, C.pin || {}) : null;
+  if (CG) CG.holes.forEach((h) => holes.push(h)); /* the USB-C's two locating pegs */
   for (const f of (spec.fixed || [])) {
     const i = I(f.x), j = J(f.y);
     if (i < 0 || j < 0 || i >= nx || j >= ny || Math.abs(X(i) - f.x) > 0.01 || Math.abs(Y(j) - f.y) > 0.01 || !okCell[id(i, j)] || kind[0][id(i, j)] === 2) return { ok: false, errors: ['A part does not line up with the board grid at ' + f.x.toFixed(2) + ', ' + f.y.toFixed(2) + '.'] };
@@ -111,6 +189,46 @@ export function makeBoard(spec) {
   }
   // plain holes with no copper (the peg under a switch, a screw): copper keeps away
   holes.forEach((h) => { const rr = h.d / 2 + 0.9; for (let j = Math.max(0, J(h.y - rr) - 1); j <= Math.min(ny - 1, J(h.y + rr) + 1); j++) for (let i = Math.max(0, I(h.x - rr) - 1); i <= Math.min(nx - 1, I(h.x + rr) + 1); i++) if (Math.hypot(X(i) - h.x, Y(j) - h.y) < rr) { const k = id(i, j); if (kind[0][k] !== 2) { own[0][k] = own[1][k] = -1; } } });
+  // 1c. the built-in brain: its real pads, then a short stub from each to a free grid point (its anchor) that the router joins up
+  const stubs = [], corePads = [], isAnch = new Uint8Array(N), mvias = [];
+  if (CG) {
+    const nm = (n) => (n === 'V3' ? C.v3 : n === 'V5' ? C.v5 : n), feats = [], anchors = [];
+    CG.pads.forEach((q) => { const n = q.net ? net(nm(q.net)) : 0, pd = { x: q.x, y: q.y, i: -1, j: -1, net: n, label: q.label, group: 'core', ref: q.ref, w: q.w, h: q.h, o: q.o, smd: !q.slot, sh: !!q.slot, slot: q.slot, an: q.an, link: q.link, bridge: q.bridge }; pads.push(pd); corePads.push(pd); feats.push({ cap: capsule(pd), net: n, both: pd.sh }); });
+    const mark = (cap, n, both, lay) => { const [s, rr] = cap, R = rr + BR.VIA / 2 + BR.CLR + 0.05;
+      for (let j = Math.max(0, J(Math.min(s[1], s[3]) - R) - 1); j <= Math.min(ny - 1, J(Math.max(s[1], s[3]) + R) + 1); j++) for (let i = Math.max(0, I(Math.min(s[0], s[2]) - R) - 1); i <= Math.min(nx - 1, I(Math.max(s[0], s[2]) + R) + 1); i++) {
+        const k = id(i, j), d = dPS(X(i), Y(j), s[0], s[1], s[2], s[3]) - rr;
+        if (d < BR.TRACK / 2 + BR.CLR + 0.03) (lay || (both ? [0, 1] : [0])).forEach((l) => { if (kind[l][k] === 2) return; own[l][k] = n && (own[l][k] === 0 || own[l][k] === n) ? n : -1; });
+        if (d < BR.VIA / 2 + BR.CLR + 0.03) noVia[k] = 1; } };
+    feats.forEach((f) => mark(f.cap, f.net, f.both));
+    for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { const k = id(i, j), [lx, ly] = loc(X(i), Y(j));
+      if (lx > -0.3 && lx < 25.7 && Math.abs(ly) < 8.1 && kind[0][k] !== 2) own[0][k] = -1; /* no top copper under the module */
+      if (lx > 18.2 && Math.abs(ly) < 14.5) { own[0][k] = own[1][k] = -1; noVia[k] = 1; } } /* the antenna keeps clear of copper on both sides */
+    const clear = (sg, w, n) => feats.every((f) => (f.net && f.net === n) || dSS(sg, f.cap[0]) - f.cap[1] - w >= BR.CLR + 0.01) && stubs.every((t) => t.net === n || dSS(sg, [t.x1, t.y1, t.x2, t.y2]) - STUB / 2 - w >= BR.CLR + 0.01) &&
+      anchors.every((a) => a.net === n || dPS(a.x, a.y, sg[0], sg[1], sg[2], sg[3]) - ANCH / 2 - w >= BR.CLR + 0.01) && holes.every((h) => dPS(h.x, h.y, sg[0], sg[1], sg[2], sg[3]) - h.d / 2 - w >= 0.3) &&
+      mvias.every((v) => v.net === n || dPS(v.x, v.y, sg[0], sg[1], sg[2], sg[3]) - MV / 2 - w >= BR.CLR + 0.01);
+    const order = corePads.filter((p) => p.net).sort((a, b) => (a.ref === 'J1' ? 0 : 1) - (b.ref === 'J1' ? 0 : 1));
+    for (const p of order) {
+      if (p.link) { const t = p.link; stubs.push({ x1: p.x, y1: p.y, x2: t.x, y2: t.y, net: p.net }); mark([[p.x, p.y, t.x, t.y], STUB / 2], p.net, false); continue; } /* a shell leg joins its GND pad */
+      const hl = (p.o[0] ? p.w : p.h) / 2, ex = p.x + p.o[0] * (hl + 0.3), ey = p.y + p.o[1] * (hl + 0.3), cand = [];
+      if (p.bridge) { const [v1, v2] = p.bridge, tops = [[p.x, p.y, ex, ey], [ex, ey, v1[0], v1[1]]];
+        if (!tops.every((sg) => clear(sg, STUB / 2, p.net)) || ![v1, v2].every((v) => clear([v[0], v[1], v[0], v[1]], MV / 2, p.net))) { errors.push('The USB-C data pair does not fit. Not built.'); break; }
+        tops.forEach((sg) => { stubs.push({ x1: sg[0], y1: sg[1], x2: sg[2], y2: sg[3], net: p.net, l: 0 }); mark([sg, STUB / 2], p.net, false); });
+        stubs.push({ x1: v1[0], y1: v1[1], x2: v2[0], y2: v2[1], net: p.net, l: 1 }); mark([[v1[0], v1[1], v2[0], v2[1]], STUB / 2], p.net, false, [1]);
+        [v1, v2].forEach((v) => { mvias.push({ x: v[0], y: v[1], net: p.net }); mark([[v[0], v[1], v[0], v[1]], MV / 2], p.net, true); }); continue; }
+      for (let j = Math.max(0, J(ey - 3.3)); j <= Math.min(ny - 1, J(ey + 3.3)); j++) for (let i = Math.max(0, I(ex - 3.3)); i <= Math.min(nx - 1, I(ex + 3.3)); i++) {
+        const k = id(i, j), ax = X(i), ay = Y(j); if (!okCell[k] || kind[0][k] === 2 || !(own[0][k] === 0 || own[0][k] === p.net)) continue;
+        if (p.an ? Math.hypot(ax - p.an[0], ay - p.an[1]) > 0.01 : (ax - ex) * p.o[0] + (ay - ey) * p.o[1] < -0.2) continue; cand.push([Math.hypot(ax - ex, ay - ey), i, j]); }
+      cand.sort((a, b) => a[0] - b[0]); let done = false;
+      for (const [, i, j] of cand) { const ax = X(i), ay = Y(j), s1 = [p.x, p.y, ex, ey], s2 = [ex, ey, ax, ay];
+        if (!clear(s1, STUB / 2, p.net) || !clear(s2, STUB / 2, p.net) || !clear([ax, ay, ax, ay], ANCH / 2, p.net)) continue;
+        if (![[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, b]) => { const ii = i + a, jj = j + b; if (ii < 0 || jj < 0 || ii >= nx || jj >= ny) return false; const q = id(ii, jj); return kind[0][q] !== 2 && (own[0][q] === 0 || own[0][q] === p.net); })) continue;
+        [s1, s2].forEach((sg) => { stubs.push({ x1: sg[0], y1: sg[1], x2: sg[2], y2: sg[3], net: p.net }); mark([sg, STUB / 2], p.net, false); });
+        anchors.push({ x: ax, y: ay, net: p.net }); const ob = own[1][id(i, j)], k = addPad(i, j, null, p.ref, 'anchor'), a = pads[pads.length - 1];
+        a.net = p.net; own[0][k] = p.net; nets[p.net].pads.push(k); own[1][k] = ob; kind[1][k] = 0; isAnch[k] = 1; /* top only: the bottom layer may pass under it */ a.anchor = true; a.d = ANCH; mark([[ax, ay, ax, ay], ANCH / 2], p.net, false); done = true; break; }
+      if (!done) { errors.push('The built-in brain could not reach pad ' + p.ref + ' ' + (p.label || '') + '. Give it a little more room in Arrange.'); break; }
+    }
+    if (errors.length) return { ok: false, errors };
+  }
   // 2. pad rows under the parts
   const nearPad = (i, j) => { for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) { const ii = i + a, jj = j + b; if (ii < 0 || jj < 0 || ii >= nx || jj >= ny) continue; if (kind[0][id(ii, jj)] === 2) return true; } return false; };
   const freeForPad = (i, j) => i >= 0 && j >= 0 && i < nx && j < ny && okCell[id(i, j)] && own[0][id(i, j)] === 0 && !nearPad(i, j) && !inPico(X(i), Y(j)) && !inZone(X(i), Y(j));
@@ -128,16 +246,17 @@ export function makeBoard(spec) {
   (spec.groups || []).slice().sort((a, b) => b.pads.length - a.pads.length).forEach((g) => placeRow(g, (i, j, v) => g.pads.map((_, m) => (v ? [i, j + m * 2] : [i + m * 2, j]))));
   let diode = null;
   if (spec.diode) { // BAT+ and GND pads, then D1 (pads 10.16 mm apart) into VSYS. The stripe end of the diode goes to VSYS.
-    const vs = picoPads.find((q) => q.name === 'VSYS'), g = { title: 'BATTERY IN', x: vs.x, y: vs.y, pads: [{ label: 'BAT+', net: 'BAT' }, { label: 'GND', net: 'GND' }, { label: 'D1', net: 'BAT' }, { label: 'D1K', net: 'VSYS' }], isDiode: true };
+    const vs = picoPads.find((q) => q.name === 'VSYS') || pp, g = { title: 'BATTERY IN', x: vs.x, y: vs.y, pads: [{ label: 'BAT+', net: 'BAT' }, { label: 'GND', net: 'GND' }, { label: 'D1', net: 'BAT' }, { label: 'D1K', net: spec.diodeNet || 'VSYS' }], isDiode: true };
     const off = [0, 2, 4, 12]; placeRow(g, (i, j, v) => off.map((o) => (v ? [i, j + o] : [i + o, j])));
     diode = rows.find((r) => r.g === g) || null;
   }
   if (errors.length) return { ok: false, errors };
   // 3. four screw holes (M2) near the corners of what is on the board
-  let cx0 = 1e9, cy0 = 1e9, cx1 = -1e9, cy1 = -1e9; pads.forEach((p) => { cx0 = Math.min(cx0, p.x); cy0 = Math.min(cy0, p.y); cx1 = Math.max(cx1, p.x); cy1 = Math.max(cy1, p.y); });
+  let cx0 = 1e9, cy0 = 1e9, cx1 = -1e9, cy1 = -1e9; pads.filter((p) => p.group !== 'core' && !p.anchor || !C).forEach((p) => { cx0 = Math.min(cx0, p.x); cy0 = Math.min(cy0, p.y); cx1 = Math.max(cx1, p.x); cy1 = Math.max(cy1, p.y); });
   (spec.zones || []).forEach((z) => { cx0 = Math.min(cx0, z.x0); cy0 = Math.min(cy0, z.y0); cx1 = Math.max(cx1, z.x1); cy1 = Math.max(cy1, z.y1); });
-  const mounts = [], MK = 3.4; // keep copper this far from a screw
-  const mountOk = (i, j) => { if (i < 0 || j < 0 || i >= nx || j >= ny) return false; const x = X(i), y = Y(j); if (!pip(keep, x, y) || edgeDist(keep, x, y) < 3 || posts.some((q) => Math.hypot(q.x - x, q.y - y) < q.r + 4.5) /* a mounting hole keeps 3.4 mm of board from a case-post notch */ || inPico(x, y) || inZone(x, y)) return false; if (pads.some((p) => Math.hypot(p.x - x, p.y - y) < MK + 0.9)) return false; return !mounts.some((m) => Math.hypot(m.x - x, m.y - y) < 20); };
+  if (C) { const L = [[-23.4, -16], [25.4, 19.8]].map(([a, b]) => { const q = rotv(a, b, pp.r || 0); return [pp.x + q[0], pp.y + q[1]]; }); cx0 = Math.min(cx0, L[0][0], L[1][0]); cx1 = Math.max(cx1, L[0][0], L[1][0]); cy0 = Math.min(cy0, L[0][1], L[1][1]); cy1 = Math.max(cy1, L[0][1], L[1][1]); }
+  const mountD = spec.mountD || BR.MOUNT, mounts = [], MK = 3.4; // keep copper this far from a screw
+  const mountOk = (i, j) => { if (i < 0 || j < 0 || i >= nx || j >= ny) return false; const x = X(i), y = Y(j); if (!pip(keep, x, y) || edgeDist(keep, x, y) < 3 || posts.some((q) => Math.hypot(q.x - x, q.y - y) < q.r + 4.5) /* a mounting hole keeps 3.4 mm of board from a case-post notch */ || inPico(x, y) || inZone(x, y)) return false; if (C) { const [lx, ly] = loc(x, y); if (lx < -(USB_EDGE - 4.2) || (lx > 17 && Math.abs(ly) < 17)) return false; } if (pads.some((p) => Math.hypot(p.x - x, p.y - y) < MK + 0.9)) return false; return !mounts.some((m) => Math.hypot(m.x - x, m.y - y) < 20); };
   [[cx0 - 4, cy0 - 4], [cx1 + 4, cy1 + 4], [cx1 + 4, cy0 - 4], [cx0 - 4, cy1 + 4]].forEach(([tx, ty]) => { let best = null, bd = 1e9; for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { const d = Math.hypot(X(i) - tx, Y(j) - ty); if (d < bd && mountOk(i, j)) { bd = d; best = [i, j]; } } if (best) mounts.push({ x: X(best[0]), y: Y(best[1]) }); });
   if (spec.noMounts) mounts.length = 0;
   if (!spec.noMounts && mounts.length < 3) return { ok: false, errors: ['No room for the screws that hold the board. Make the body a little bigger.'] };
@@ -147,19 +266,19 @@ export function makeBoard(spec) {
   const snapOwn = () => [own[0].slice(), own[1].slice(), kind[0].slice(), kind[1].slice()], restore = (s) => { own[0].set(s[0]); own[1].set(s[1]); kind[0].set(s[2]); kind[1].set(s[3]); };
   const base = snapOwn(), padNear = new Uint8Array(N);
   for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) if (kind[0][id(i, j)] === 2) [[1, 0], [-1, 0], [0, 1], [0, -1]].forEach(([a, b]) => { const ii = i + a, jj = j + b; if (ii >= 0 && jj >= 0 && ii < nx && jj < ny) padNear[id(ii, jj)] = 1; });
-  const viaOk = (k, n) => { if (noVia[k]) return false; const i = k % nx, j = (k / nx) | 0; for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const ii = i + a, jj = j + b; if (ii < 0 || jj < 0 || ii >= nx || jj >= ny) continue; const q = id(ii, jj); for (let l = 0; l < 2; l++) if ((kind[l][q] === 2 || kind[l][q] === 3) && own[l][q] !== n) return false; } return true; };
+  const viaOk = (k, n) => { if (noVia[k]) return false; const i = k % nx, j = (k / nx) | 0; for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const ii = i + a, jj = j + b; if (ii < 0 || jj < 0 || ii >= nx || jj >= ny) continue; const q = id(ii, jj); for (let l = 0; l < 2; l++) if ((kind[l][q] === 2 || kind[l][q] === 3) && own[l][q] !== n && !isAnch[q]) return false; /* a 0.5 mm anchor leaves room for a via beside it */ } return true; };
   const DX = [1, -1, 0, 0], DY = [0, 0, 1, -1];
   function routeNet(n, segs, vias) {
     const T = nets[n].pads.slice(); if (!T.length) return true;
     const conn = [new Uint8Array(N), new Uint8Array(N)], pre = nets[n].pre || [];
-    const seed = pre.length ? pre : [T[0]]; seed.forEach((k) => { conn[0][k] = conn[1][k] = 1; });
+    const seed = pre.length ? pre : [T[0]]; seed.forEach((k) => { conn[0][k] = 1; if (kind[1][k] >= 2) conn[1][k] = 1; }); /* an anchor is on top only */
     const first = seed[0], todo = T.filter((k) => !conn[0][k]).sort((a, b) => (Math.abs(a % nx - first % nx) + Math.abs(((a / nx) | 0) - ((first / nx) | 0))) - (Math.abs(b % nx - first % nx) + Math.abs(((b / nx) | 0) - ((first / nx) | 0))));
     const dist = new Float64Array(2 * N), prev = new Int32Array(2 * N); /* Float64: a rounded Float32 cost can look cheaper than itself and loop the walk back */
     for (const t of todo) {
       dist.fill(1e9); prev.fill(-1); const heap = []; // small binary heap of [cost, node]
       const push = (c, v) => { heap.push([c, v]); let q = heap.length - 1; while (q > 0) { const p = (q - 1) >> 1; if (heap[p][0] <= heap[q][0]) break; const s = heap[p]; heap[p] = heap[q]; heap[q] = s; q = p; } };
       const pop = () => { const top = heap[0], last = heap.pop(); if (heap.length) { heap[0] = last; let q = 0; for (;;) { const a = 2 * q + 1, b = a + 1; let m = q; if (a < heap.length && heap[a][0] < heap[m][0]) m = a; if (b < heap.length && heap[b][0] < heap[m][0]) m = b; if (m === q) break; const s = heap[m]; heap[m] = heap[q]; heap[q] = s; q = m; } } return top; };
-      dist[t] = 0; dist[N + t] = 0; push(0, t); push(0, N + t); let hit = -1;
+      dist[t] = 0; push(0, t); if (kind[1][t] >= 2) { dist[N + t] = 0; push(0, N + t); } /* an anchor starts on top only */ let hit = -1;
       while (heap.length) {
         const [c, v] = pop(); if (c > dist[v]) continue; const l = v >= N ? 1 : 0, k = v - l * N;
         if (conn[l][k]) { hit = v; break; }
@@ -167,17 +286,17 @@ export function makeBoard(spec) {
         for (let d = 0; d < 4; d++) { const ii = i + DX[d], jj = j + DY[d]; if (ii < 0 || jj < 0 || ii >= nx || jj >= ny) continue; const q = id(ii, jj), o = own[l][q]; if (o !== 0 && o !== n) continue;
           const w = c + 1 + ((l === 0) === (d < 2) ? 0 : 0.35) + (padNear[q] && o === 0 ? 0.4 : 0); if (w < dist[l * N + q]) { dist[l * N + q] = w; prev[l * N + q] = v; push(w, l * N + q); } }
         const ol = 1 - l, oo = own[ol][k]; // change layer: free at our own pads and vias, a new via anywhere else it fits
-        if (oo === 0 || oo === n) { const mine = (kind[l][k] === 2 || kind[l][k] === 3) && own[l][k] === n; if (mine || (own[l][k] === 0 || own[l][k] === n) && kind[ol][k] !== 2 && viaOk(k, n)) { const w = c + (mine ? 0 : 12); if (w < dist[ol * N + k]) { dist[ol * N + k] = w; prev[ol * N + k] = v; push(w, ol * N + k); } } }
+        if (oo === 0 || oo === n) { const mine = (kind[l][k] === 2 || kind[l][k] === 3) && own[l][k] === n && kind[ol][k] >= 2; /* through-hole pads and vias join both layers; an anchor needs a via */ if (mine || (own[l][k] === 0 || own[l][k] === n) && kind[ol][k] !== 2 && viaOk(k, n)) { const w = c + (mine ? 0 : 12); if (w < dist[ol * N + k]) { dist[ol * N + k] = w; prev[ol * N + k] = v; push(w, ol * N + k); } } }
       }
       if (hit < 0) return false;
       for (let v = hit; v !== -1; v = prev[v]) { // walk back to the pad, laying copper
         const l = v >= N ? 1 : 0, k = v - l * N, p = prev[v]; conn[l][k] = 1;
         if (own[l][k] === 0) { own[l][k] = n; kind[l][k] = 1; }
         if (p !== -1) { const pl = p >= N ? 1 : 0, pk = p - pl * N;
-          if (pk === k) { if (kind[0][k] !== 2 && kind[0][k] !== 3) { kind[0][k] = kind[1][k] = 3; own[0][k] = own[1][k] = n; vias.push({ k, net: n }); } conn[0][k] = conn[1][k] = 1; }
+          if (pk === k) { if (!(kind[0][k] >= 2 && kind[1][k] >= 2)) { kind[0][k] = kind[1][k] = 3; own[0][k] = own[1][k] = n; vias.push({ k, net: n }); } conn[0][k] = conn[1][k] = 1; }
           else segs.push({ l, a: k, b: pk, net: n }); }
       }
-      if (kind[0][t] === 2) conn[0][t] = conn[1][t] = 1;
+      if (kind[0][t] === 2) { conn[0][t] = 1; if (kind[1][t] >= 2) conn[1][t] = 1; }
     }
     return true;
   }
@@ -200,7 +319,9 @@ export function makeBoard(spec) {
   const viaList = vias.map((v) => { const p = cellXY(v.k); return { x: p[0], y: p[1], net: v.net }; });
   // board edge: only as big as what is on it
   let ex0 = 1e9, ey0 = 1e9, ex1 = -1e9, ey1 = -1e9; const grow = (x, y, r) => { ex0 = Math.min(ex0, x - r); ey0 = Math.min(ey0, y - r); ex1 = Math.max(ex1, x + r); ey1 = Math.max(ey1, y + r); };
-  pads.forEach((p) => grow(p.x, p.y, 5)); viaList.forEach((v) => grow(v.x, v.y, 5)); tracks.forEach((t) => { grow(t.x1, t.y1, 5); grow(t.x2, t.y2, 5); }); mounts.forEach((m) => grow(m.x, m.y, 5)); /* 5 mm of board round everything on it */ (spec.zones || []).forEach((z) => { grow(z.x0, z.y0, 1); grow(z.x1, z.y1, 1); });
+  const MG = C ? 3.5 : 5; /* Production packs the edge in tighter: 3.5 mm round everything */
+  pads.forEach((p) => grow(p.x, p.y, p.group === 'core' ? Math.max(p.w, p.h) / 2 + 1 : MG)); viaList.forEach((v) => grow(v.x, v.y, MG)); tracks.forEach((t) => { grow(t.x1, t.y1, MG); grow(t.x2, t.y2, MG); }); mounts.forEach((m) => grow(m.x, m.y, MG));
+  if (C) { const d = rotv(-1, 0, pp.r || 0); if (d[0] < -0.5) ex0 = pp.x - USB_EDGE; else if (d[0] > 0.5) ex1 = pp.x + USB_EDGE; else if (d[1] < -0.5) ey0 = pp.y - USB_EDGE; else ey1 = pp.y + USB_EDGE; } /* the USB-C side ends at its mouth */ /* 5 mm of board round everything on it */ (spec.zones || []).forEach((z) => { grow(z.x0, z.y0, 1); grow(z.x1, z.y1, 1); });
   const edges = spec.finalize ? spec.finalize({ x0: ex0, y0: ey0, x1: ex1, y1: ey1 }) : [[[ex0, ey0], [ex1, ey0], [ex1, ey1], [ex0, ey1]]];
   if (!edges || !edges.length) return { ok: false, errors: ['The board outline came out empty.'] };
   let ax0 = 1e9, ay0 = 1e9, ax1 = -1e9, ay1 = -1e9; edges[0].forEach(([x, y]) => { ax0 = Math.min(ax0, x); ay0 = Math.min(ay0, y); ax1 = Math.max(ax1, x); ay1 = Math.max(ay1, y); });
@@ -219,7 +340,9 @@ export function makeBoard(spec) {
       if (v) textStrokes('1N5817', mx + 2.9, my - textLen('1N5817', 1) / 2, 1.0, 1).forEach((s) => silk.push(s)); else textStrokes('1N5817', mx - textLen('1N5817', 1) / 2, my + 1.9, 1.0, 0).forEach((s) => silk.push(s)); }
   });
   (spec.silk || []).forEach((q) => silk.push(q));
-  if (pp.flip) { const c = [[-BD.hw, -BD.hh], [BD.hw, -BD.hh], [BD.hw, BD.hh], [-BD.hw, BD.hh]].map(([x, y]) => { const q = rotv(x, y, pp.r || 0); return [pp.x + q[0], pp.y + q[1]]; }); for (let i = 0; i < 4; i++) silkB.push([c[i][0], c[i][1], c[(i + 1) % 4][0], c[(i + 1) % 4][1]]);
+  if (CG) { CG.silk.forEach((q) => silk.push(q)); const odd = (pp.r || 0) % 2; CG.parts.forEach((q) => { const t = { U1: 'ESP32-S3', J1: 'USB-C', U2: '3V3', SW1: 'BOOT', SW2: 'RST' }[q.ref]; if (!t) return; const h = q.ref === 'U1' ? 1.8 : 1.0, L = textLen(t, h);
+      textStrokes(t, odd ? q.x + h / 2 : q.x - L / 2, odd ? q.y - L / 2 : q.y - h / 2, h, odd).forEach((s) => silk.push(s)); }); }
+  else if (pp.flip) { const c = [[-BD.hw, -BD.hh], [BD.hw, -BD.hh], [BD.hw, BD.hh], [-BD.hw, BD.hh]].map(([x, y]) => { const q = rotv(x, y, pp.r || 0); return [pp.x + q[0], pp.y + q[1]]; }); for (let i = 0; i < 4; i++) silkB.push([c[i][0], c[i][1], c[(i + 1) % 4][0], c[(i + 1) % 4][1]]);
     const u = rotv(-1, 0, pp.r || 0), e = [pp.x + u[0] * BD.hw, pp.y + u[1] * BD.hw]; silkB.push([e[0], e[1] - 4, e[0] - u[0] * 4.5, e[1] - 4], [e[0] - u[0] * 4.5, e[1] - 4, e[0] - u[0] * 4.5, e[1] + 4], [e[0] - u[0] * 4.5, e[1] + 4, e[0], e[1] + 4]); /* the USB end */
     const HT = BD.tag + ' HERE'; textStrokes(HT, pp.x + textLen(HT, 1.6) / 2, pp.y - 0.8, 1.6, 0, true).forEach((q) => silkB.push(q));
     const p1 = picoPads[0]; silkB.push([p1.x - 1.2, p1.y - 1.2, p1.x + 1.2, p1.y - 1.2], [p1.x + 1.2, p1.y - 1.2, p1.x + 1.2, p1.y + 1.2], [p1.x + 1.2, p1.y + 1.2, p1.x - 1.2, p1.y + 1.2], [p1.x - 1.2, p1.y + 1.2, p1.x - 1.2, p1.y - 1.2]); }
@@ -234,7 +357,7 @@ export function makeBoard(spec) {
   (spec.legend || []).forEach((t, i) => { const h = 1.2; textStrokes(t.slice(0, 30), ax0 + 4 + textLen(t.slice(0, 30), h), ay1 - 4 - i * 2.2, h, 0, true).forEach((s) => silkB.push(s)); }); /* the key to the short labels, on the back */
   { const t = spec.name || 'NOCIV CASE ZERO', h = Math.min(2.2, (ax1 - ax0 - 8) * 6 / (t.length * 5.6)); if (h >= 1) textStrokes(t, (ax0 + ax1) / 2 + textLen(t, h) / 2, ay0 + 4, h, 0, true).forEach((s) => silkB.push(s)); }
 
-  const res = { ok: true, errors, warnings, pads, vias: viaList, tracks, mounts, holes, edges, silk, silkB, rows, diode: !!diode, nets: nets.slice(1).map((n) => n.name), netIds: netId, gndSeeds: gndSeeds.map(cellXY),
+  const res = { ok: true, errors, warnings, pads, vias: viaList, tracks, stubs, mvias, mountD, core: CG ? { parts: CG.parts, pin: C.pin || {} } : null, mounts, holes, edges, silk, silkB, rows, diode: !!diode, nets: nets.slice(1).map((n) => n.name), netIds: netId, gndSeeds: gndSeeds.map(cellXY),
     box: { x0: ax0, y0: ay0, x1: ax1, y1: ay1, w: ax1 - ax0, h: ay1 - ay0 }, grid: { ox, oy, nx, ny } };
   res.check = check(res);
   if (!res.check.ok) { res.ok = false; res.errors = res.check.errors.slice(0, 4); }
@@ -245,14 +368,16 @@ export function makeBoard(spec) {
 // ---------- the second look: measure everything again without the grid ----------
 export function check(b) {
   const errors = [], F = []; // every piece of copper: { l: 0 top, 1 bottom, 2 both, net, c: [x, y, r] circle or s: [x1, y1, x2, y2] with half width w }
-  b.pads.forEach((p, n) => F.push({ l: 2, net: p.net, c: [p.x, p.y, (p.d || BR.PAD) / 2], pad: n }));
+  b.pads.forEach((p, n) => { if (p.smd || p.sh) { const [sg, r] = capsule(p); F.push({ l: p.sh ? 2 : 0, net: p.net, s: sg, w: r, pad: n }); } else F.push({ l: p.anchor ? 0 : 2, net: p.net, c: [p.x, p.y, (p.d || BR.PAD) / 2], pad: n }); });
+  (b.stubs || []).forEach((t) => F.push({ l: t.l || 0, net: t.net, s: [t.x1, t.y1, t.x2, t.y2], w: STUB / 2 }));
+  (b.mvias || []).forEach((v) => F.push({ l: 2, net: v.net, c: [v.x, v.y, MV / 2] }));
   b.vias.forEach((v) => F.push({ l: 2, net: v.net, c: [v.x, v.y, BR.VIA / 2] }));
   b.tracks.forEach((t) => F.push({ l: t.l, net: t.net, s: [t.x1, t.y1, t.x2, t.y2], w: BR.TRACK / 2 }));
   const gap = (a, c) => a.c && c.c ? Math.hypot(a.c[0] - c.c[0], a.c[1] - c.c[1]) - a.c[2] - c.c[2] : a.c ? dPS(a.c[0], a.c[1], c.s[0], c.s[1], c.s[2], c.s[3]) - a.c[2] - c.w : c.c ? dPS(c.c[0], c.c[1], a.s[0], a.s[1], a.s[2], a.s[3]) - c.c[2] - a.w : dSS(a.s, c.s) - a.w - c.w;
   const par = F.map((_, i) => i), find = (i) => { while (par[i] !== i) { par[i] = par[par[i]]; i = par[i]; } return i; }, join = (i, j) => { par[find(i)] = find(j); };
   // buckets so we only compare neighbours
   const B = 4, map = new Map(), key = (x, y) => Math.floor(x / B) + ':' + Math.floor(y / B);
-  F.forEach((f, n) => { const x0 = f.c ? f.c[0] - 1 : Math.min(f.s[0], f.s[2]) - 1, x1 = f.c ? f.c[0] + 1 : Math.max(f.s[0], f.s[2]) + 1, y0 = f.c ? f.c[1] - 1 : Math.min(f.s[1], f.s[3]) - 1, y1 = f.c ? f.c[1] + 1 : Math.max(f.s[1], f.s[3]) + 1;
+  F.forEach((f, n) => { const m = 1.5, x0 = f.c ? f.c[0] - m : Math.min(f.s[0], f.s[2]) - m, x1 = f.c ? f.c[0] + m : Math.max(f.s[0], f.s[2]) + m, y0 = f.c ? f.c[1] - m : Math.min(f.s[1], f.s[3]) - m, y1 = f.c ? f.c[1] + m : Math.max(f.s[1], f.s[3]) + m;
     for (let gx = Math.floor(x0 / B); gx <= Math.floor(x1 / B); gx++) for (let gy = Math.floor(y0 / B); gy <= Math.floor(y1 / B); gy++) { const k = gx + ':' + gy; if (!map.has(k)) map.set(k, []); map.get(k).push(n); } });
   void key; let minGap = 1e9; const seen = new Set();
   map.forEach((list) => { for (let a = 0; a < list.length; a++) for (let c = a + 1; c < list.length; c++) { const i = list[a], j = list[c], pk = i < j ? i * 100000 + j : j * 100000 + i; if (seen.has(pk)) continue; seen.add(pk);
@@ -267,7 +392,7 @@ export function check(b) {
   if (open) errors.push(open + ' pad' + (open > 1 ? 's are' : ' is') + ' not connected. Not built.');
   // copper stays inside the edge, away from screws
   const outer = b.edges[0]; let minEdge = 1e9;
-  F.forEach((f) => { const pts = f.c ? [[f.c[0], f.c[1], f.c[2]]] : [[f.s[0], f.s[1], f.w], [f.s[2], f.s[3], f.w]]; pts.forEach(([x, y, r]) => { if (!pip(outer, x, y)) { errors.push('Copper outside the board edge.'); return; } let d = edgeDist(outer, x, y) - r; for (let h = 1; h < b.edges.length; h++) d = Math.min(d, edgeDist(b.edges[h], x, y) - r); b.mounts.forEach((m) => { d = Math.min(d, Math.hypot(m.x - x, m.y - y) - BR.MOUNT / 2 - r); }); (b.holes || []).forEach((h) => { d = Math.min(d, Math.hypot(h.x - x, h.y - y) - h.d / 2 - r); }); if (d < minEdge) minEdge = d; }); });
+  F.forEach((f) => { const pts = f.c ? [[f.c[0], f.c[1], f.c[2]]] : [[f.s[0], f.s[1], f.w], [f.s[2], f.s[3], f.w]]; pts.forEach(([x, y, r]) => { if (!pip(outer, x, y)) { errors.push('Copper outside the board edge.'); return; } let d = edgeDist(outer, x, y) - r; for (let h = 1; h < b.edges.length; h++) d = Math.min(d, edgeDist(b.edges[h], x, y) - r); b.mounts.forEach((m) => { d = Math.min(d, Math.hypot(m.x - x, m.y - y) - (b.mountD || BR.MOUNT) / 2 - r); }); (b.holes || []).forEach((h) => { d = Math.min(d, Math.hypot(h.x - x, h.y - y) - h.d / 2 - r); }); if (d < minEdge) minEdge = d; }); });
   if (minEdge < 0.25) errors.push('Copper is ' + minEdge.toFixed(2) + ' mm from an edge or screw hole. Not built.');
   const connected = b.pads.filter((p) => p.net).length;
   return { ok: !errors.length, errors: Array.from(new Set(errors)), minGap: minGap > 1e8 ? null : minGap, minEdge, connected, features: F.length };
@@ -278,9 +403,11 @@ const fx = (v) => String(Math.round(v * 1e6));
 function gerber(fn, body, b) {
   const L = ['%TF.GenerationSoftware,NOCIV,CaseZero,1*%', '%TF.FileFunction,' + fn + '*%', '%TF.FilePolarity,' + (/Mask/.test(fn) ? 'Negative' : 'Positive') + '*%', '%FSLAX46Y46*%', '%MOMM*%', '%LPD*%', 'G01*'];
   const aps = {}, cmds = []; let cur = null, n = 10;
-  const ap = (d) => { const k = d.toFixed(3); if (!aps[k]) { aps[k] = 'D' + (n++); L.push('%AD' + aps[k] + 'C,' + k + '*%'); } if (cur !== aps[k]) { cmds.push(aps[k] + '*'); cur = aps[k]; } };
+  const use = (k, def) => { if (!aps[k]) { aps[k] = 'D' + (n++); L.push('%AD' + aps[k] + def + '*%'); } if (cur !== aps[k]) { cmds.push(aps[k] + '*'); cur = aps[k]; } };
+  const ap = (d) => use(d.toFixed(3), 'C,' + d.toFixed(3));
   const tx = (x) => fx(x - b.box.x0), ty = (y) => fx(y - b.box.y0);
-  body({ flash: (x, y, d) => { ap(d); cmds.push('X' + tx(x) + 'Y' + ty(y) + 'D03*'); }, draw: (x1, y1, x2, y2, w) => { ap(w); cmds.push('X' + tx(x1) + 'Y' + ty(y1) + 'D02*', 'X' + tx(x2) + 'Y' + ty(y2) + 'D01*'); } });
+  body({ flash: (x, y, d) => { ap(d); cmds.push('X' + tx(x) + 'Y' + ty(y) + 'D03*'); }, /* obround pad w x h: the shape check() measures */
+    oval: (x, y, w, h) => { const k = 'O' + w.toFixed(3) + 'X' + h.toFixed(3); use(k, 'O,' + w.toFixed(3) + 'X' + h.toFixed(3)); cmds.push('X' + tx(x) + 'Y' + ty(y) + 'D03*'); }, draw: (x1, y1, x2, y2, w) => { ap(w); cmds.push('X' + tx(x1) + 'Y' + ty(y1) + 'D02*', 'X' + tx(x2) + 'Y' + ty(y2) + 'D01*'); } });
   return L.concat(cmds, ['M02*']).join('\n') + '\n';
 }
 function mergeTracks(tracks, l) { // unit steps into long straight lines, so the files stay small
@@ -291,18 +418,22 @@ function mergeTracks(tracks, l) { // unit steps into long straight lines, so the
 }
 export function boardFiles(b, name) {
   const base = name || 'casezero-board', files = [];
-  const copper = (l) => gerber('Copper,L' + (l + 1) + ',' + (l ? 'Bot' : 'Top'), (g) => { mergeTracks(b.tracks, l).forEach((t) => g.draw(t[0], t[1], t[2], t[3], BR.TRACK)); b.pads.forEach((p) => g.flash(p.x, p.y, p.d || BR.PAD)); b.vias.forEach((v) => g.flash(v.x, v.y, BR.VIA)); }, b);
-  const mask = (l) => gerber('Soldermask,' + (l ? 'Bot' : 'Top'), (g) => { b.pads.forEach((p) => g.flash(p.x, p.y, (p.d || BR.PAD) + 0.1)); b.mounts.forEach((m) => g.flash(m.x, m.y, BR.MOUNT + 0.4)); (b.holes || []).forEach((h) => g.flash(h.x, h.y, h.d + 0.3)); }, b);
+  const top = (p) => p.smd || p.anchor; /* copper on the top side only */
+  const copper = (l) => gerber('Copper,L' + (l + 1) + ',' + (l ? 'Bot' : 'Top'), (g) => { mergeTracks(b.tracks, l).forEach((t) => g.draw(t[0], t[1], t[2], t[3], BR.TRACK)); (b.stubs || []).forEach((t) => { if ((t.l || 0) === l) g.draw(t.x1, t.y1, t.x2, t.y2, STUB); }); (b.mvias || []).forEach((v) => g.flash(v.x, v.y, MV));
+    b.pads.forEach((p) => { if (l && top(p)) return; if (p.smd || p.sh) g.oval(p.x, p.y, p.w, p.h); else g.flash(p.x, p.y, p.d || BR.PAD); }); b.vias.forEach((v) => g.flash(v.x, v.y, BR.VIA)); }, b);
+  const mask = (l) => gerber('Soldermask,' + (l ? 'Bot' : 'Top'), (g) => { b.pads.forEach((p) => { if (p.anchor || (l && p.smd)) return; if (p.smd || p.sh) g.oval(p.x, p.y, p.w + 0.1, p.h + 0.1); else g.flash(p.x, p.y, (p.d || BR.PAD) + 0.1); }); b.mounts.forEach((m) => g.flash(m.x, m.y, (b.mountD || BR.MOUNT) + 0.4)); (b.holes || []).forEach((h) => g.flash(h.x, h.y, h.d + 0.3)); }, b);
   files.push({ name: base + '-F_Cu.gtl', text: copper(0) }, { name: base + '-B_Cu.gbl', text: copper(1) }, { name: base + '-F_Mask.gts', text: mask(0) }, { name: base + '-B_Mask.gbs', text: mask(1) });
+  if (b.pads.some((p) => p.smd)) files.push({ name: base + '-F_Paste.gtp', text: gerber('Paste,Top', (g) => b.pads.forEach((p) => { if (p.smd) g.oval(p.x, p.y, p.w, p.h); }), b) }); /* the stencil, for factory assembly */
   files.push({ name: base + '-F_Silkscreen.gto', text: gerber('Legend,Top', (g) => b.silk.forEach((s) => g.draw(s[0], s[1], s[2], s[3], BR.SILK)), b) });
   files.push({ name: base + '-B_Silkscreen.gbo', text: gerber('Legend,Bot', (g) => b.silkB.forEach((s) => g.draw(s[0], s[1], s[2], s[3], BR.SILK)), b) });
   files.push({ name: base + '-Edge_Cuts.gm1', text: gerber('Profile,NP', (g) => b.edges.forEach((poly) => poly.forEach((p, i) => { const q = poly[(i + 1) % poly.length]; g.draw(p[0], p[1], q[0], q[1], 0.1); })), b) });
   const pt = (x, y) => 'X' + (x - b.box.x0).toFixed(3) + 'Y' + (y - b.box.y0).toFixed(3);
   const tools = [], tool = (d) => { let t = tools.find((q) => Math.abs(q.d - d) < 1e-6); if (!t) { t = { d, pts: [] }; tools.push(t); } return t; };
-  const tv = tool(BR.VDRILL), tp = tool(BR.DRILL), tm = tool(BR.MOUNT); /* T1 vias, T2 pin and wire pads, T3 M2 screws: the same three as always, then any other pad size */
-  b.vias.forEach((v) => tv.pts.push(pt(v.x, v.y))); b.pads.forEach((p) => tool(p.drill || BR.DRILL).pts.push(pt(p.x, p.y))); b.mounts.forEach((m) => tm.pts.push(pt(m.x, m.y))); void tp;
+  const tv = tool(BR.VDRILL), tp = tool(BR.DRILL), tm = tool(b.mountD || BR.MOUNT); /* T1 vias, T2 pin and wire pads, T3 screws (M2, or M3 in Production): the same three as always, then any other pad size */
+  b.vias.forEach((v) => tv.pts.push(pt(v.x, v.y))); (b.mvias || []).forEach((v) => tool(MVD).pts.push(pt(v.x, v.y))); /* the small tented vias of the USB-C pair */ b.pads.forEach((p) => { if (p.smd || p.anchor) return; if (p.sh) { const sw = Math.min(p.slot[0], p.slot[1]), a = (Math.max(p.slot[0], p.slot[1]) - sw) / 2, hz = p.slot[0] > p.slot[1]; /* a plated slot (USB-C shell legs): G85 */
+    tool(sw).pts.push(pt(p.x - (hz ? a : 0), p.y - (hz ? 0 : a)) + 'G85' + pt(p.x + (hz ? a : 0), p.y + (hz ? 0 : a))); return; } tool(p.drill || BR.DRILL).pts.push(pt(p.x, p.y)); }); b.mounts.forEach((m) => tm.pts.push(pt(m.x, m.y))); void tp;
   const drill = (list, note) => { const dr = ['M48', '; DRILL file NOCIV Case Zero board. ' + note, '; FORMAT={-:-/ absolute / metric / decimal}', 'FMAT,2', 'METRIC']; list.forEach((t, i) => dr.push('T' + (i + 1) + 'C' + t.d.toFixed(3))); dr.push('%', 'G90', 'G05'); list.forEach((t, i) => { if (!t.pts.length && i !== 1) return; dr.push('T' + (i + 1)); t.pts.forEach((q) => dr.push(q)); }); dr.push('M30'); return dr.join('\n') + '\n'; };
-  const dr = { join: () => drill(tools, 'Plated holes. T1 vias, T2 pin and wire pads, T3 M2 screws').trimEnd() };
+  const dr = { join: () => drill(tools, 'Plated holes. T1 vias, T2 pin and wire pads, T3 ' + (b.mountD > 3 ? 'M3' : 'M2') + ' screws').trimEnd() };
   if ((b.holes || []).length) { const nt = []; b.holes.forEach((h) => { let t = nt.find((q) => Math.abs(q.d - h.d) < 1e-6); if (!t) { t = { d: h.d, pts: [] }; nt.push(t); } t.pts.push(pt(h.x, h.y)); }); nt.forEach((t) => { if (!t.pts.length) t.pts.push(''); });
     const L = ['M48', '; DRILL file NOCIV Case Zero board. Holes with NO copper plating (NPTH): switch pegs and screws', '; FORMAT={-:-/ absolute / metric / decimal}', 'FMAT,2', 'METRIC']; nt.forEach((t, i) => L.push('T' + (i + 1) + 'C' + t.d.toFixed(3))); L.push('%', 'G90', 'G05'); nt.forEach((t, i) => { L.push('T' + (i + 1)); t.pts.forEach((q) => L.push(q)); }); L.push('M30');
     files.push({ name: base + '-NPTH.drl', text: L.join('\n') + '\n' }); }
@@ -327,17 +458,47 @@ export function zip(files) {
 }
 
 // ---------- the picture ----------
-export function boardSvg(b, show) {
-  const m = 2, bx = b.box, W = bx.w + 2 * m, H = bx.h + 2 * m, Xs = (x) => (x - bx.x0 + m).toFixed(2), Ys = (y) => (bx.y1 - y + m).toFixed(2);
+export const MASKS = { green: ['#1f5a3a', '#0e2f1e', '#f4f1e8'], black: ['#1c1c1e', '#000', '#f4f1e8'], red: ['#a3202a', '#5c0f15', '#f4f1e8'], white: ['#eeece6', '#a9a69c', '#1a1a1a'], blue: ['#1d4a8f', '#0d2550', '#f4f1e8'] }; /* solder mask, its edge, the silkscreen ink */
+export function boardSvg(b, show, mask) {
+  const MC = MASKS[mask] || MASKS.green, m = 2, bx = b.box, W = bx.w + 2 * m, H = bx.h + 2 * m, Xs = (x) => (x - bx.x0 + m).toFixed(2), Ys = (y) => (bx.y1 - y + m).toFixed(2);
   const path = (poly) => 'M' + poly.map((p) => Xs(p[0]) + ' ' + Ys(p[1])).join('L') + 'Z';
   let s = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + W.toFixed(1) + ' ' + H.toFixed(1) + '" style="width:100%;display:block;border-radius:12px;background:#e6e1d6">';
-  s += '<path d="' + b.edges.map(path).join('') + '" fill="#1f5a3a" fill-rule="evenodd" stroke="#0e2f1e" stroke-width=".3"/>';
+  s += '<path d="' + b.edges.map(path).join('') + '" fill="' + MC[0] + '" fill-rule="evenodd" stroke="' + MC[1] + '" stroke-width=".3"/>';
   const lay = (l, col) => '<g stroke="' + col + '" stroke-width="' + BR.TRACK + '" stroke-linecap="round" fill="none">' + mergeTracks(b.tracks, l).map((t) => '<path d="M' + Xs(t[0]) + ' ' + Ys(t[1]) + 'L' + Xs(t[2]) + ' ' + Ys(t[3]) + '"/>').join('') + '</g>';
   if (show !== 'top') s += lay(1, '#5aa0e6'); if (show !== 'bottom') s += lay(0, '#e9b84a');
-  s += '<g stroke="#f4f1e8" stroke-width="' + BR.SILK + '" stroke-linecap="round" fill="none"><path d="' + b.silk.map((t) => 'M' + Xs(t[0]) + ' ' + Ys(t[1]) + 'L' + Xs(t[2]) + ' ' + Ys(t[3])).join('') + '"/></g>';
-  b.vias.forEach((v) => { s += '<circle cx="' + Xs(v.x) + '" cy="' + Ys(v.y) + '" r="' + BR.VIA / 2 + '" fill="#c9cfd4"/><circle cx="' + Xs(v.x) + '" cy="' + Ys(v.y) + '" r="' + BR.VDRILL / 2 + '" fill="#1f5a3a"/>'; });
-  b.pads.forEach((p) => { s += '<circle cx="' + Xs(p.x) + '" cy="' + Ys(p.y) + '" r="' + (p.d || BR.PAD) / 2 + '" fill="' + (p.net ? '#f0cf6b' : '#b9b49f') + '"/><circle cx="' + Xs(p.x) + '" cy="' + Ys(p.y) + '" r="' + (p.drill || BR.DRILL) / 2 + '" fill="#e6e1d6"/>'; });
-  (b.holes || []).forEach((h) => { s += '<circle cx="' + Xs(h.x) + '" cy="' + Ys(h.y) + '" r="' + h.d / 2 + '" fill="#e6e1d6" stroke="#0e2f1e" stroke-width=".3"/>'; });
-  b.mounts.forEach((q) => { s += '<circle cx="' + Xs(q.x) + '" cy="' + Ys(q.y) + '" r="' + BR.MOUNT / 2 + '" fill="#e6e1d6" stroke="#0e2f1e" stroke-width=".3"/>'; });
+  s += '<g stroke="#e9b84a" stroke-width="' + STUB + '" stroke-linecap="round" fill="none">' + (b.stubs || []).filter((t) => !t.l).map((t) => '<path d="M' + Xs(t.x1) + ' ' + Ys(t.y1) + 'L' + Xs(t.x2) + ' ' + Ys(t.y2) + '"/>').join('') + '</g>';
+  (b.stubs || []).filter((t) => t.l).forEach((t) => { s += '<path d="M' + Xs(t.x1) + ' ' + Ys(t.y1) + 'L' + Xs(t.x2) + ' ' + Ys(t.y2) + '" stroke="#5aa0e6" stroke-width="' + STUB + '" stroke-linecap="round"/>'; });
+  (b.mvias || []).forEach((v) => { s += '<circle cx="' + Xs(v.x) + '" cy="' + Ys(v.y) + '" r="' + MV / 2 + '" fill="#c9cfd4"/>'; });
+  b.pads.filter((p) => p.smd || p.sh).forEach((p) => { const [g, r] = capsule(p); s += '<path d="M' + Xs(g[0]) + ' ' + Ys(g[1]) + 'L' + Xs(g[2]) + ' ' + Ys(g[3]) + '" stroke="' + (p.net ? '#f0cf6b' : '#b9b49f') + '" stroke-width="' + (2 * r).toFixed(3) + '" stroke-linecap="round"/>'; });
+  s += '<g stroke="' + MC[2] + '" stroke-width="' + BR.SILK + '" stroke-linecap="round" fill="none"><path d="' + b.silk.map((t) => 'M' + Xs(t[0]) + ' ' + Ys(t[1]) + 'L' + Xs(t[2]) + ' ' + Ys(t[3])).join('') + '"/></g>';
+  if (b.art && b.art.side === 'back') s += '<g stroke="' + MC[2] + '" stroke-width="' + BR.SILK + '" stroke-linecap="round" fill="none" opacity=".45"><path d="' + b.silkB.map((t) => 'M' + Xs(t[0]) + ' ' + Ys(t[1]) + 'L' + Xs(t[2]) + ' ' + Ys(t[3])).join('') + '"/></g>'; /* print on the back, seen through */
+  b.vias.forEach((v) => { s += '<circle cx="' + Xs(v.x) + '" cy="' + Ys(v.y) + '" r="' + BR.VIA / 2 + '" fill="#c9cfd4"/><circle cx="' + Xs(v.x) + '" cy="' + Ys(v.y) + '" r="' + BR.VDRILL / 2 + '" fill="' + MC[0] + '"/>'; });
+  b.pads.forEach((p) => { if (p.smd || p.sh) return; if (p.anchor) { s += '<circle cx="' + Xs(p.x) + '" cy="' + Ys(p.y) + '" r="' + ANCH / 2 + '" fill="#e9b84a"/>'; return; } s += '<circle cx="' + Xs(p.x) + '" cy="' + Ys(p.y) + '" r="' + (p.d || BR.PAD) / 2 + '" fill="' + (p.net ? '#f0cf6b' : '#b9b49f') + '"/><circle cx="' + Xs(p.x) + '" cy="' + Ys(p.y) + '" r="' + (p.drill || BR.DRILL) / 2 + '" fill="#e6e1d6"/>'; });
+  (b.holes || []).forEach((h) => { s += '<circle cx="' + Xs(h.x) + '" cy="' + Ys(h.y) + '" r="' + h.d / 2 + '" fill="#e6e1d6" stroke="' + MC[1] + '" stroke-width=".3"/>'; });
+  b.mounts.forEach((q) => { s += '<circle cx="' + Xs(q.x) + '" cy="' + Ys(q.y) + '" r="' + (b.mountD || BR.MOUNT) / 2 + '" fill="#e6e1d6" stroke="' + MC[1] + '" stroke-width=".3"/>'; });
   return s + '</svg>';
+}
+
+// ---------- your words or logo on the board ----------
+// segs: line pieces in mm, lower left at 0, 0. Finds the biggest clear spot (no pads, holes, screws, other print) on the front, else the back, and prints it there.
+export function placeArt(b, segs) {
+  if (!b || !b.ok || !segs || !segs.length) return null;
+  let w = 0, h = 0; segs.forEach((q) => { w = Math.max(w, q[0], q[2]); h = Math.max(h, q[1], q[3]); }); if (!(w > 0 && h > 0)) return null;
+  const bx = b.box, outer = b.edges[0], C = 0.5, gw = Math.ceil(bx.w / C) + 2, gh = Math.ceil(bx.h / C) + 2;
+  const occ = (silk) => { // what is already there, on a 0.5 mm grid with 0.4 mm to spare, as a summed table so any box is one look-up
+    const g = new Uint8Array(gw * gh), dot = (x, y, r) => { r += 0.4; for (let j = Math.max(0, Math.floor((y - r - bx.y0) / C)); j <= Math.min(gh - 1, Math.floor((y + r - bx.y0) / C)); j++) for (let i = Math.max(0, Math.floor((x - r - bx.x0) / C)); i <= Math.min(gw - 1, Math.floor((x + r - bx.x0) / C)); i++) g[j * gw + i] = 1; };
+    b.pads.forEach((p) => dot(p.x, p.y, p.smd || p.sh ? Math.max(p.w, p.h) / 2 : (p.d || BR.PAD) / 2)); b.vias.forEach((v) => dot(v.x, v.y, BR.VIA / 2));
+    b.mounts.forEach((m) => dot(m.x, m.y, (b.mountD || BR.MOUNT) / 2 + 2.8)); (b.holes || []).forEach((q) => dot(q.x, q.y, q.d / 2)); for (let k = 1; k < b.edges.length; k++) b.edges[k].forEach(([x, y]) => dot(x, y, 1));
+    silk.forEach((q) => { const n = Math.max(1, Math.ceil(Math.hypot(q[2] - q[0], q[3] - q[1]) / 0.3)); for (let t = 0; t <= n; t++) dot(q[0] + (q[2] - q[0]) * t / n, q[1] + (q[3] - q[1]) * t / n, 0.1); });
+    const S = new Int32Array((gw + 1) * (gh + 1)); for (let j = 0; j < gh; j++) for (let i = 0; i < gw; i++) S[(j + 1) * (gw + 1) + i + 1] = g[j * gw + i] + S[j * (gw + 1) + i + 1] + S[(j + 1) * (gw + 1) + i] - S[j * (gw + 1) + i];
+    return (x0, y0, x1, y1) => { const i0 = Math.max(0, Math.floor((x0 - bx.x0) / C)), j0 = Math.max(0, Math.floor((y0 - bx.y0) / C)), i1 = Math.min(gw, Math.ceil((x1 - bx.x0) / C)), j1 = Math.min(gh, Math.ceil((y1 - bx.y0) / C)); return S[j1 * (gw + 1) + i1] - S[j0 * (gw + 1) + i1] - S[j1 * (gw + 1) + i0] + S[j0 * (gw + 1) + i0]; }; };
+  const cx = (bx.x0 + bx.x1) / 2, cy = (bx.y0 + bx.y1) / 2;
+  for (const side of ['top', 'back']) { const silk = side === 'top' ? b.silk : b.silkB, busy = occ(silk);
+    for (let H = Math.min(8, bx.h * 0.3, (bx.w - 4) * h / w); H >= 2.4; H *= 0.85) { const k = H / h, W = w * k, spots = [];
+      for (let y = bx.y0 + 1; y + H < bx.y1 - 1; y += 1) for (let x = bx.x0 + 1; x + W < bx.x1 - 1; x += 1) if (!busy(x, y, x + W, y + H)) spots.push([Math.hypot(x + W / 2 - cx, y + H / 2 - cy), x, y]);
+      spots.sort((a, c) => a[0] - c[0]);
+      for (const [, x, y] of spots) { const c = [[x, y], [x + W, y], [x + W, y + H], [x, y + H]]; if (!c.every(([px, py]) => pip(outer, px, py) && edgeDist(outer, px, py) > 1) || b.edges.slice(1).some((e) => c.some(([px, py]) => pip(e, px, py)))) continue;
+        segs.forEach((q) => silk.push(side === 'top' ? [x + q[0] * k, y + q[1] * k, x + q[2] * k, y + q[3] * k] : [x + W - q[0] * k, y + q[1] * k, x + W - q[2] * k, y + q[3] * k])); /* the back reads right way round from behind */
+        return (b.art = { side, w: W, h: H }); } } }
+  return (b.art = { side: null });
 }
