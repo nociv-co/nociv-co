@@ -151,7 +151,7 @@
   C.cleanQuery = function (t) { return String(t || '').replace(/\([^)]*\)/g, ' ').replace(/[(),/]+/g, ' ').replace(/\s+/g, ' ').trim(); };
   // Cheap starter kits and assortments: one bag covers many builds. [name, Amazon search words, why]
   C.KITS = [
-    ['Elegoo Uno Starter Kit', 'Elegoo Uno R3 starter kit', 'An Uno, jumper wires, buttons, LEDs, a breadboard and more in one box.'],
+    /* the starter kit row comes from getStarterBundle(brain) in wiring.js: an Uno kit only for an Arduino brain, a Pico or ESP32 kit for those */
     ['Tactile Button Pack', 'tactile push button assortment kit', 'Hundreds of 6 and 12 mm buttons with caps for a few dollars.'],
     ['Potentiometer Kit', 'potentiometer assortment kit with knobs', 'Every common knob value, with knob caps.'],
     ['Jumper Wire Pack', 'dupont jumper wire kit female to female', 'Female to female, male to female: no solder wiring.']

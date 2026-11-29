@@ -186,6 +186,30 @@ export const BOARD_PROFILES = {
   cyd: PROF('cyd', '3.3V', 'ino', Object.assign({}, INO_LIBS, { servo: [LIB('ESP32Servo', 'Kevin Harrington', 'ESP32Servo.h')], tft28: [], round128: [], dfplayer: [LIB('DFRobotDFPlayerMini', 'DFRobot', 'DFRobotDFPlayerMini.h')] }))
 };
 export const profileOf = (B) => Object.values(BOARD_PROFILES).find((p) => p.board === B) || null;
+// ---------- one source of truth for hardware and tools: the Shop and Guide & Code both read these, so neither can suggest a kit or an app the active brain cannot use ----------
+// brainId: a part type (pico, picow, nano, esp32c3...), a BOARDS key (c3, s3...) or a BOARD_PROFILES key. null for a Raspberry Pi or nothing.
+export function profileFor(brainId) { if (!brainId) return null; if (BOARD_PROFILES[brainId]) return BOARD_PROFILES[brainId]; const B = BOARDS[BOARD_OF[brainId] || brainId]; return B ? profileOf(B) : null; }
+// arduino: 5 V AVR boards (Uno, Nano, Pro Micro); pico: RP2040 / RP2350; esp32: every ESP32 profile
+export function boardFamily(brainId) { const P = profileFor(brainId); if (!P) return null; return P.logic === '5V' && P.lang === 'ino' ? 'arduino' : P.key === 'pico' ? 'pico' : 'esp32'; }
+const KIT_PARTS = ['tact12', 'button16', 'pot', 'thumb', 'servo', 'lcd1602', 'led5', 'buzzer'];
+// the starter kit or multipack that matches the brain: an ELEGOO UNO kit only for an Arduino board, a Pico kit for a Pico, an ESP32 kit or multipack for an ESP32
+export function getStarterBundle(brainId, big) { const fam = boardFamily(brainId), P = profileFor(brainId); if (!fam) return null;
+  if (fam === 'arduino') return big ? { fam, name: 'ELEGOO UNO R3 Most Complete Starter Kit', q: 'ELEGOO UNO R3 Most Complete Starter Kit', price: 55, brain: P.key === 'uno', cov: KIT_PARTS.concat(['keypad44', 'mat8', 'pir']) } : { fam, name: 'ELEGOO UNO Starter Kit (Super Starter)', q: 'ELEGOO UNO R3 Super Starter Kit', price: 37, brain: P.key === 'uno', cov: KIT_PARTS.slice() };
+  if (fam === 'pico') return { fam, name: 'Raspberry Pi Pico Starter Kit (Pico H + breadboard + parts)', q: 'Raspberry Pi Pico H starter kit breadboard', price: 40, brain: true, cov: KIT_PARTS.slice() };
+  if (P.key === 'esp32') return { fam, name: 'ESP32 DevKit Starter Kit (board + breadboard + parts)', q: 'ESP32 starter kit breadboard sensors', price: 40, brain: true, cov: KIT_PARTS.slice() };
+  const mp = { esp32c3: ['ESP32-C3 SuperMini 3-pack', 'ESP32-C3 SuperMini 3 pack', 10], esp32s3: ['ESP32-S3 DevKitC 2-pack', 'ESP32-S3 DevKitC-1 N16R8 2 pack', 24], esp32cam: ['ESP32-CAM + MB 2-pack', 'ESP32-CAM-MB 2 pack', 16], cyd: ['ESP32 Cheap Yellow Display 2.8in', 'ESP32-2432S028R', 16] }[Object.keys(BOARD_PROFILES).find((k) => BOARD_PROFILES[k] === P)];
+  return mp ? { fam, name: mp[0], q: mp[1], price: mp[2], brain: true, multi: true, cov: [] } : null; }
+// the one app the brain needs, with its steps: CircuitPython.org (Pico: the 2-step BOOTSEL .uf2) or the Arduino IDE. Never both.
+export function getRequiredIDE(brainId) { const P = profileFor(brainId), fam = boardFamily(brainId); if (!P) return null;
+  if (P.lang === 'ino') return { key: 'ino', name: 'Arduino IDE', url: LIBURL.ino, steps: ['Install the free Arduino IDE and plug the board in by USB.', fam === 'esp32' ? 'Add the esp32 board package (Boards Manager), pick your board, open ' + P.file + ', press Upload.' : 'Pick your board under Tools, Board, open ' + P.file + ', press Upload.'] };
+  if (fam === 'pico') return { key: 'cp', name: 'CircuitPython.org', url: 'https://circuitpython.org/downloads', uf2: true, steps: ['Hold BOOTSEL while you plug the Pico in: a drive called RPI-RP2 opens.', 'Drag the CircuitPython .uf2 for your board (circuitpython.org) onto it. It comes back as CIRCUITPY: copy code.py there.'] };
+  return { key: 'cp', name: 'CircuitPython.org', url: 'https://circuitpython.org/downloads', steps: ['Open your board on circuitpython.org and use its browser installer to put CircuitPython on it.', 'Copy code.py onto the CIRCUITPY drive (or with code.circuitpython.org). It runs by itself.'] }; }
+// state: { brain, bundles: [names], tools: [names] } -> plain warnings when a shown kit or tool does not match the active brain (an empty list means the Shop and Guide agree)
+export function getBoardWarnings(state) { const st = state || {}, fam = boardFamily(st.brain), ide = getRequiredIDE(st.brain), out = [];
+  (st.bundles || []).forEach((n) => { if (/ELEGOO|\bUNO\b/i.test(n) && fam !== 'arduino') out.push(n + ' is an Arduino kit: it does not match the ' + (fam || 'active') + ' brain.'); if (/\bPico\b/i.test(n) && /kit|pack/i.test(n) && fam !== 'pico') out.push(n + ' is for a Pico, not this brain.'); if (/ESP32/i.test(n) && /kit|pack/i.test(n) && fam !== 'esp32') out.push(n + ' is for an ESP32, not this brain.'); });
+  (st.tools || []).forEach((n) => { if (!ide || n !== ide.name) out.push(n + ' is not the tool for this brain' + (ide ? ': use ' + ide.name + '.' : '.')); });
+  if ((st.tools || []).length > 1) out.push('Show one tool for the brain, not ' + st.tools.length + '.');
+  return out; }
 // the Arduino libraries a list of part types needs on brain B (deduped, in part order)
 export function libsFor(types, B) { const P = profileOf(B) || (B && B.ino ? BOARD_PROFILES.uno : null), out = [];
   if (!P || P.lang !== 'ino') return out; (types || []).forEach((t) => (P.libs[t] || []).forEach((l) => { if (!out.some((o) => o.n === l.n)) out.push(l); })); return out; }
