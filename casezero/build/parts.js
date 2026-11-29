@@ -554,7 +554,7 @@ while True:
     ['camera', 'Camera', 'Stands upright on its thin edge. Lens and sensors in the front plate, which snaps on. Optional tripod mount underneath', 'slate'],
     ['mini', 'Mini Sensor', 'A small upright box for a tiny camera, scanner or sensor, with a snap-on front plate', 'slate'],
     ['egg', 'Pocket Egg (Keychain)', 'An oval egg on a keyring: snap-in two-color bezel, top eyelet, 3 button spots below. Photo / SD Holder is thin; Fat-Back scales up for a 0.96 in OLED and an ESP32-C3 or Pico', 'slate'],
-    ['pudge', 'Pudge Cam (Mini)', 'Chunky chamfered two-tone body that stands up: snap-on top cap, raised screen or lens bezel on the left, 3 buttons on the right, side keychain loop. Fits the Retro Cam and Mini electronics', 'slate'],
+    ['pudge', 'Pudge Cam (Mini)', 'Chunky chamfered two-tone body that stands up: snap-on top cap, raised screen or lens bezel on the left, 3 buttons on the right, side keychain loop. Fits the Retro Cam and Mini electronics, or holds a USB drive or card', 'slate'],
     ['trek', 'Trek Slate (Pocket)', 'A thin chamfered pocket shell: snap-in inner frame, three vent slots at the top, a button row at the bottom and a smooth, plain back', 'slate'],
     ['deck', 'Deck', 'Cyberdeck or laptop: big screen in the lid, keyboard and controls in the base. Measure your keyboard in Brain', 'clam'],
     ['panel', 'Panel', 'A flat panel for a box you already have: screen window, holes, notches for wires', 'panel']
