@@ -3187,13 +3187,13 @@ const hrs = (h) => (h >= 10 ? Math.round(h) + ' hours' : h >= 1 ? (Math.round(h 
 const recipe = () => (S.recipe && (CZ.RECIPES || []).find((r) => r.id === S.recipe)) || null;
 const recipeFn = () => (S.beh ? (S.beh === 'test' ? null : S.beh) : (recipe() && recipe().fn) || null); /* a starter's own program: macro, timer, synth or sampler */
 function creditHtml() {
-  const r = recipe(); if (!r) return '';
+  const r = recipe(); if (!r || r.printOnly) return '';
   return '<details class="fold"><summary>Code: ' + esc(r.credit.project) + ' by ' + esc(r.credit.by) + '</summary><div class="list"><div class="it"><b>' + esc(r.name) + ': the code</b>Comes from <a href="' + esc(r.credit.url) + '" target="_blank" rel="noopener" style="display:inline;padding:0;border:0;text-decoration:underline">' + esc(r.credit.project) + '</a> by ' + esc(r.credit.by) + ' (license: ' + esc(r.credit.license) + '). Their work, their credit. Our starter code in Brain, Wire it, Wiring only proves your wiring works.<small>' + esc(r.note) + (r.tested ? '' : ' Not test-built by NOCIV yet.') + '</small></div></div></details>';
 }
 const shapePreset = () => { const a = recipe(); if (a && a.preset && a.style === S.style) return a; /* the preset you are on, not just the first one for this shape */ return (CZ.RECIPES || []).find((r) => r.preset && r.style === S.style) || null; };
 function shapePresetHtml() { const r = shapePreset(); if (!r) return '';
   return '<button type="button" class="btn pinfo" data-spre="' + r.id + '" style="width:100%;margin-top:8px;border-radius:999px;background:#2b3a42;border-color:#2b3a42!important;color:#fff;text-align:left;padding:10px 16px"><b style="color:#fff">Open-source preset: ' + esc(r.name) + '</b> &middot; ' + esc(r.cost || aboutCost(r)) + '<small style="display:block;font-weight:500">' + esc(r.parts.map(([t, n]) => (n > 1 ? n + 'x ' : '') + ((CZ.PARTS[t] || {}).short || t)).join(' + ')) + '</small></button>'; }
-function presetLinksHtml() { const r = recipe(); if (!r) return '';
+function presetLinksHtml() { const r = recipe(); if (!r || r.printOnly) return '';
   const L = r.links || [[r.credit.project, r.credit.url, 'Their page']];
   return '<p class="h" style="margin-top:12px">Open-source code + libraries</p>' + creditHtml() + '<div class="list">' + L.map(([n, u, d]) => '<a href="' + esc(u) + '" target="_blank" rel="noopener"><b>' + esc(n) + '</b>' + esc(d || '') + '</a>').join('') + '</div>' + (r.preset && r.note ? '<p class="note keep">' + esc(r.note) + '</p>' : ''); }
 // ---------- Compatibility Co-Pilot: when a build hits a hardware limit, a calm why plus 1-Tap Fixes, and always a way to carry on ----------
@@ -3362,7 +3362,7 @@ function loadRecipe(id) {
 }
 function placeRecipe(r) { // a starter's own body size, parts, layout, mounts and wall ports
   S.items = []; S.pins = {}; S.power = null;
-  S.style = r.style; const z = r.size || SIZES[r.style]; S.cols = z[0]; S.rows = z[1]; S.xw = S.xd = 0; S.add = r.add || 0; S.recipe = r.id; S.picked = true; S.started = true; S.pcb = false; S.wired = {};
+  S.style = r.style; const z = r.size || SIZES[r.style]; S.cols = z[0]; S.rows = z[1]; S.xw = S.xd = 0; S.add = r.add || 0; if (r.key) { S.eggFat = !!r.key.fat; S.trekHold = !!r.key.hold; S.drive = r.key.drive || ''; keySize(); S.add = r.key.add || 0; } S.recipe = r.id; S.picked = true; S.started = true; S.pcb = false; S.wired = {};
   if (r.ch) xp().ch = Object.assign({}, xp().ch || {}, r.ch); /* e.g. Desk-Bot: screen eyes on the character's head */
   const mk = (t, x, y, rq) => { const P = CZ.PARTS[t]; if (P) S.items.push({ id: ++uid, type: t, panel: r.headScreen === t ? 'inside' : defaultPanel(P), head: r.headScreen === t || undefined, x, y, r: rq || 0 }); }; /* the head screen hangs in the head, not on the base */
   if (r.place) r.place.forEach(([t, x, y, rq]) => mk(t, x, y, rq)); /* a hand-made layout, in mm from the bottom left */
@@ -3474,11 +3474,11 @@ function showRecipe(id) { /* the detail: the full story, what you buy, the credi
   const r = CZ.RECIPES.find((x) => x.id === id); if (!r) return; const P = CZ.PARTS;
   const rows = r.parts.filter(([t]) => P[t]).map(([t, n]) => '<tr><td>' + n + ' x</td><td>' + esc(P[t].name) + '</td><td class="num">' + (P[t].price ? money(P[t].price * n) : '') + '</td></tr>').join('');
   $('sheetIn').innerHTML = '<button type="button" class="rback" data-door="known" aria-label="Back to projects">&lsaquo; Projects</button><h2 class="rh">' + esc(r.name) + '</h2>' +
-    '<div class="chips" style="margin:0 0 10px">' + lvlChip(r) + '<span class="chip">' + aboutCost(r) + ' in parts</span><span class="chip ' + (r.tested ? 'ok' : 'cm') + '">' + (r.tested ? 'NOCIV tested' : 'Community code') + '</span></div>' +
+    '<div class="chips" style="margin:0 0 10px">' + lvlChip(r) + '<span class="chip">' + aboutCost(r) + (r.printOnly ? '' : ' in parts') + '</span>' + (r.printOnly ? '' : '<span class="chip ' + (r.tested ? 'ok' : 'cm') + '">' + (r.tested ? 'NOCIV tested' : 'Community code') + '</span>') + '</div>' +
     '<p class="rline">' + esc(r.line) + '</p>' + (r.note ? '<p class="note" style="margin:0 0 10px">' + esc(r.note) + '</p>' : '') +
     '<button class="btn red" data-recipe="' + r.id + '" style="width:100%;margin:2px 0 12px">Start with this</button>' +
-    '<div class="rd"><details><summary>What you\'ll buy</summary><table><tbody>' + rows + '<tr><td></td><td><b>Total, roughly</b></td><td class="num"><b>' + money(recipeCost(r)) + '</b></td></tr></tbody></table><p class="note" style="margin:0 0 12px">Typical prices, not live. Plastic and screws come after, in Shop.</p></details>' +
-    '<details><summary>Where the code comes from</summary><p><b>' + esc(r.credit.project) + '</b> by ' + esc(r.credit.by) + (r.credit.license ? ', ' + esc(r.credit.license) + ' license' : '') + '. Their repo and library links are in Build, Guide &amp; Code.</p><p>' + (r.tested ? 'NOCIV has built this one for real.' : 'Community code: NOCIV has not built this one for real yet. We lay out the case and parts and link to their code, with their name on it.') + '</p></details></div>';
+    (r.printOnly ? '' : '<div class="rd"><details><summary>What you\'ll buy</summary><table><tbody>' + rows + '<tr><td></td><td><b>Total, roughly</b></td><td class="num"><b>' + money(recipeCost(r)) + '</b></td></tr></tbody></table><p class="note" style="margin:0 0 12px">Typical prices, not live. Plastic and screws come after, in Shop.</p></details>' +
+    '<details><summary>Where the code comes from</summary><p><b>' + esc(r.credit.project) + '</b> by ' + esc(r.credit.by) + (r.credit.license ? ', ' + esc(r.credit.license) + ' license' : '') + '. Their repo and library links are in Build, Guide &amp; Code.</p><p>' + (r.tested ? 'NOCIV has built this one for real.' : 'Community code: NOCIV has not built this one for real yet. We lay out the case and parts and link to their code, with their name on it.') + '</p></details></div>');
   const sc = $('sheetIn'); sc.scrollTop = 0; const b = sc.querySelector('[data-recipe]'); if (b) b.focus({ preventScroll: true });
 }
 $('sheetIn').addEventListener('click', (e) => {

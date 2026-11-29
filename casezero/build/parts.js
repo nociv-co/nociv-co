@@ -542,6 +542,17 @@ while True:
     ['thumb', 'Thumb stick', 'Controller feel for a few dollars.']
   ];
   // Body styles. kind: clam = lid + base, slate = one tray.
+  // Keychain starters on the Case Zero keychain shells (our own shapes: no badges, text or back art)
+  (function () { var cam = C.RECIPES.find(function (r) { return r.id === 'retrocam'; }), own = { project: 'NOCIV Case Zero', by: 'NOCIV', url: 'https://nociv.co/casezero/build/', license: 'NOCIV' };
+    if (cam) C.RECIPES.push(Object.assign({}, cam, { id: 'keycam', preset: false, name: 'Keychain Camera', short: 'The Retro Cam in a Pudge Cam keychain shell', style: 'pudge', key: {}, place: null, mounts: [], size: null,
+      line: 'An ESP32-CAM, a 0.96 in OLED viewfinder and a shutter button in the chunky Pudge Cam shell, with its two-tone top cap and side keychain loop. Same code as the Retro Cam.' }));
+    C.RECIPES.push({ id: 'djusb', name: 'DJ USB Keychain', level: 'Easy', cost: 'Print only \u00b7 ~$0.50 PLA', short: 'A pocket shell made to fit your USB stick', group: 'music', style: 'trek', key: { hold: true, drive: 'flair' }, printOnly: true, parts: [],
+      line: 'Your DJ set on a keyring: the Trek Slate in Storage / Holder mode with a pocket cut to your exact drive (SanDisk Ultra Flair, Cruzer Glide, Extreme PRO or Samsung BAR Plus). Want an egg? Pick Pocket Egg in Shape and the same Fits Drive list is there.',
+      note: 'Nothing to buy but plastic: about 10 to 20 g of PLA. Pick your drive under Fits Drive on the Shape page; the shell grows to fit it.', credit: own });
+    C.RECIPES.push({ id: 'photokey', name: 'Photo Frame Keychain', level: 'Easy', cost: 'Print only \u00b7 ~$0.50 PLA', short: 'A 12 mm egg with a snap-in photo bezel', group: 'desk', style: 'egg', key: { add: 1 }, printOnly: true, parts: [],
+      line: 'A thin 12 mm Pocket Egg on a keyring with a snap-in two-color bezel round a 26 mm photo. Fidget with it, or turn on the SD / USB slot under Shape to keep a card in it too.',
+      note: 'Nothing to buy but plastic: about 10 to 15 g of PLA. Print the bezel in a second color, slide your photo in and click the bezel home.', credit: own });
+  })();
   C.STYLES = [
     ['clam', 'Case Zero', 'Lid + base, like the AdventurePi', 'clam'],
     ['small', 'Small Case Zero', 'Opens like a book', 'clam'],
