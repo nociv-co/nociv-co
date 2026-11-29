@@ -530,6 +530,86 @@ while True:
         if not k.value:
             blip((523, 659, 784, 1047)[i])
     time.sleep(0.02)
+`]] },
+    // Keychain presets: our own measured shells (no third-party badges or back art). printOnly: no electronics, no code, the PLAY room shows a print card.
+    { id: 'djusb', preset: true, printOnly: true, play: 'print', name: 'DJ USB Keychain', level: 'Easy', cost: 'Print only · ~$0.50 PLA', short: 'An egg that carries your DJ USB stick', group: 'music', style: 'egg', key: { eggFat: false, drive: 'flair' },
+      line: 'A Pocket Egg on your keyring with a snug pocket for a SanDisk Ultra Flair (43 x 13 x 7 mm): your sets always with you. Thumb notch to lift it out.',
+      parts: [],
+      credit: { project: 'Case Zero Pocket Egg', by: 'NOCIV', url: 'https://nociv.co/casezero/build/', license: 'own design' },
+      note: 'Pocket = the drive + 0.6 mm + your clearance setting. Pick another drive or an SD card in DESIGN, 1. Shape, Fits Drive.' },
+    { id: 'photokey', preset: true, printOnly: true, play: 'print', name: 'Photo Frame Keychain', level: 'Easy', cost: 'Print only · ~$0.50 PLA', short: 'A thin egg with a snap-in photo bezel', group: 'desk', style: 'egg', key: { eggFat: false, drive: '', fidget: true },
+      line: 'A thin Pocket Egg with a stepped, snap-in photo bezel in a second color and 3 clicky fidget buttons in a smile below it.',
+      parts: [],
+      credit: { project: 'Case Zero Pocket Egg', by: 'NOCIV', url: 'https://nociv.co/casezero/build/', license: 'own design' },
+      note: 'Print a photo at 26 x 26 mm (or trim one), lay it on the ledge and click the bezel in over it.' },
+    { id: 'keycam', preset: true, play: 'keycam', name: 'Keychain Camera', level: 'Medium', cost: '~$15–$20', short: 'A chunky keyring cam with 3 side buttons', group: 'make', style: 'pudge',
+      line: 'A Pudge Cam keychain: ESP32-CAM with a 0.96 in OLED viewfinder and 3 side buttons: Shutter, Flash (the board\'s own LED) and Filter (normal, invert, high contrast).',
+      parts: [['esp32cam', 1], ['oled096', 1], ['tact12', 3]],
+      credit: { project: 'DIY-Camera', by: 'derdacavga', url: 'https://github.com/derdacavga/DIY-Camera', license: 'see the repo' },
+      links: [['espressif/esp32-camera', 'https://github.com/espressif/esp32-camera', 'Camera driver (comes with Arduino-ESP32)'], ['Adafruit SSD1306', 'https://github.com/adafruit/Adafruit_SSD1306', 'The OLED viewfinder'], ['derdacavga/DIY-Camera', 'https://github.com/derdacavga/DIY-Camera', 'A full camera project that saves to the SD card']],
+      note: 'The ESP32-CAM has no USB plug: Shop adds the $2 ESP32-CAM-MB programmer. Unplug the MB to fit the board in the shell. Flash uses the LED on GPIO 4.',
+      code: [['keycam.ino', `// Keychain Camera starter (NOCIV). Board: AI Thinker ESP32-CAM, program it through the ESP32-CAM-MB.
+// Libraries: Adafruit SSD1306 + Adafruit GFX. esp_camera comes with Arduino-ESP32.
+// Wiring: OLED SDA 15, SCL 14 | Shutter 13, Flash 12, Filter 2: each button to GND | Flash LED is on the board (GPIO 4)
+#include "esp_camera.h"
+#include <Wire.h>
+#include <Adafruit_GFX.h>
+#include <Adafruit_SSD1306.h>
+
+Adafruit_SSD1306 oled(128, 64, &Wire, -1);
+const int SHUTTER = 13, FLASH_BTN = 12, FILTER_BTN = 2, FLASH_LED = 4;
+int shots = 0, filter = 0;
+bool flashOn = false;
+const char *FN[3] = {"NORM", "INV", "HIGH"};
+
+bool pressed(int pin) {
+  if (digitalRead(pin) != LOW) return false;
+  delay(20);
+  while (digitalRead(pin) == LOW) delay(10);
+  return true;
+}
+
+void setup() {
+  Serial.begin(115200);
+  pinMode(SHUTTER, INPUT_PULLUP); pinMode(FLASH_BTN, INPUT_PULLUP); pinMode(FILTER_BTN, INPUT_PULLUP);
+  pinMode(FLASH_LED, OUTPUT); digitalWrite(FLASH_LED, LOW);
+  Wire.begin(15, 14);
+  oled.begin(SSD1306_SWITCHCAPVCC, 0x3C);
+  camera_config_t c = {};
+  c.pin_pwdn = 32; c.pin_reset = -1; c.pin_xclk = 0; c.pin_sccb_sda = 26; c.pin_sccb_scl = 27;
+  c.pin_d7 = 35; c.pin_d6 = 34; c.pin_d5 = 39; c.pin_d4 = 36; c.pin_d3 = 21; c.pin_d2 = 19; c.pin_d1 = 18; c.pin_d0 = 5;
+  c.pin_vsync = 25; c.pin_href = 23; c.pin_pclk = 22;
+  c.xclk_freq_hz = 20000000; c.ledc_timer = LEDC_TIMER_0; c.ledc_channel = LEDC_CHANNEL_0;
+  c.pixel_format = PIXFORMAT_GRAYSCALE; c.frame_size = FRAMESIZE_QQVGA; c.fb_count = 1;
+  if (esp_camera_init(&c) != ESP_OK) Serial.println("Camera not found");
+}
+
+void loop() {
+  camera_fb_t *fb = esp_camera_fb_get();
+  if (!fb) return;
+  int cut = filter == 2 ? 70 : 110;
+  oled.clearDisplay();
+  for (int y = 0; y < 64; y++)
+    for (int x = 0; x < 128; x++) {
+      bool on = fb->buf[(y * 120 / 64) * 160 + (x * 160 / 128)] > cut;
+      if (filter == 1) on = !on;
+      if (on) oled.drawPixel(x, y, SSD1306_WHITE);
+    }
+  esp_camera_fb_return(fb);
+  oled.setCursor(0, 0);
+  oled.setTextColor(SSD1306_WHITE, SSD1306_BLACK);
+  oled.printf("%d %s%s", shots, FN[filter], flashOn ? " F" : "");
+  oled.display();
+  if (pressed(FLASH_BTN)) flashOn = !flashOn;
+  if (pressed(FILTER_BTN)) filter = (filter + 1) % 3;
+  if (pressed(SHUTTER)) {
+    if (flashOn) digitalWrite(FLASH_LED, HIGH);
+    shots++;
+    Serial.printf("Shot %d (%s)\\r\\n", shots, FN[filter]);
+    oled.invertDisplay(true); delay(80); oled.invertDisplay(false);
+    digitalWrite(FLASH_LED, LOW);
+  }
+}
 `]] }
   );
   // Community picks (Reddit, Instructables, maker blogs): cheap and well documented.

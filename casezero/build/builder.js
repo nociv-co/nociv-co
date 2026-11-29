@@ -79,19 +79,19 @@ const PLET = { lid: 'L', base: 'B', top: 'T', inside: 'I' };
 // ---------- the keychain shells ----------
 // Measured from the three reference models (bounding boxes, in mm): the photo-frame egg 42 x 50 (53 with its eyelet) x about 14 stacked; the pendulum-style
 // cam body 78 x 24 deep, about 56 tall with its cap; the pocket slate 43 x 62 x 6.7. Only the proportions are used: no badge, text or back art is kept.
-const KEYSZ = { egg: [42, 53], pudge: [78, 56], trek: [43, 62.4] }, isKey = () => !!KEYSZ[S.style], eggFat = () => S.style === 'egg' && !!S.eggFat;
-const KEYH = { egg: () => Math.max(eggFat() ? 22 : 11, driveH()), pudge: () => Math.max(24, driveH()), trek: () => Math.max(8, driveH()) }; /* the thinnest each shell may be; parts inside still push it deeper */
-function keyFit(k) { const z = KEYSZ[S.style]; if (!z) return; k = k || (eggFat() ? 1.45 : 1); const g = 2 * (R.T + R.CLR + 1), w = z[0] * k - g, d = z[1] * k - g; /* Fat-Back scales W x D by 1.45: room for a 0.96 in OLED, an ESP32-C3 or Pico and 3 buttons */
+const KEYSZ = { egg: [42, 53], pudge: [78, 56], trek: [43, 62.4] }, isKey = () => !!KEYSZ[S.style], eggFat = () => S.style === 'egg' && !!S.eggFat, eggFid = () => S.style === 'egg' && !S.eggFat && !!S.eggFid; /* Photo mode: 3 printed fidget buttons in a smile under the photo */
+const KEYH = { egg: () => Math.max(eggFat() ? 22 : 12, driveH()), pudge: () => Math.max(24, driveH()), trek: () => Math.max(8, driveH()) }; /* the thinnest each shell may be; parts inside still push it deeper */
+function keyFit(k) { const z = KEYSZ[S.style]; if (!z) return; k = k || (eggFat() ? 1.45 : eggFid() ? 1.15 : 1); const g = 2 * (R.T + R.CLR + 1), w = z[0] * k - g, d = z[1] * k - g; /* Fat-Back scales W x D by 1.45: room for a 0.96 in OLED, an ESP32-C3 or Pico and 3 buttons */
   S.cols = Math.max(1, Math.floor(w / 20)); S.rows = Math.max(1, Math.floor(d / 20)); S.xw = +(w - S.cols * 20).toFixed(1); S.xd = +(d - S.rows * 20).toFixed(1); }
 const KEYSPOT = { // where the starter parts sit, as a share of the body (W, and D up to the eyelet): screen, the brain inside under it, 3 buttons
   egg: { scr: [0.5, 0.6], btn: [[0.24, 0.3], [0.5, 0.2], [0.76, 0.3]], low: 1.45 }, /* the egg's buttons sit in a smile */
-  pudge: { scr: [0.34, 0.5], btn: [[0.8, 0.8], [0.8, 0.5], [0.8, 0.2]], low: 1 }, /* screen left, buttons down the right */
+  pudge: { scr: [0.34, 0.5], btn: [[0.8, 0.8], [0.8, 0.5], [0.8, 0.2]], low: 1, cam: { lens: [0.23, 0.5], scr: [0.555, 0.5], btn: [[0.83, 0.74], [0.83, 0.5], [0.83, 0.26]] } }, /* screen left, buttons down the right; a camera brain: lens left, viewfinder beside it */
   trek: { scr: [0.5, 0.64], btn: [[0.2, 0.2], [0.5, 0.2], [0.8, 0.2]], low: 1 } }; /* a straight row at the bottom */
-function keyStart() { // the starter parts in the measured spots; the shell grows evenly (same proportions) only as far as they need
-  if (S.style === 'egg') S.eggFat = true; if (S.style === 'trek' || S.style === 'pudge') S.trekHold = false; const K = KEYSPOT[S.style]; S.items = S.items.filter((i) => ['oled096', 'esp32c3', 'tact12'].indexOf(i.type) < 0);
-  const mk = (type, x, y, panel) => ({ id: ++uid, type, panel: panel || defaultPanel(PARTS()[type]), x, y, r: 0 }), set = [];
+function keyStart(brain) { // the starter parts in the measured spots; the shell grows evenly (same proportions) only as far as they need
+  brain = brain || 'esp32c3'; if (S.style === 'egg') S.eggFat = true; if (S.style === 'trek' || S.style === 'pudge') S.trekHold = false; const fr = !!(PARTS()[brain] && PARTS()[brain].front), K = (fr && KEYSPOT[S.style].cam) ? Object.assign({}, KEYSPOT[S.style], KEYSPOT[S.style].cam) : KEYSPOT[S.style]; S.items = S.items.filter((i) => ['oled096', 'esp32c3', 'tact12', brain].indexOf(i.type) < 0);
+  const mk = (type, x, y, panel, r) => ({ id: ++uid, type, panel: panel || defaultPanel(PARTS()[type]), x, y, r: r || 0 }), set = [];
   for (let k = K.low; k <= 2.4; k += 0.05) { keyFit(k); const d = dims(), bw = S.style === 'pudge' ? d.W - 9 : d.W, bh = S.style === 'egg' ? d.D - 9 : d.D;
-    set.length = 0; set.push(mk('oled096', bw * K.scr[0], bh * K.scr[1]), mk('esp32c3', bw * K.scr[0], bh * K.scr[1], 'inside')); K.btn.forEach(([fx, fy]) => set.push(mk('tact12', bw * fx, bh * fy)));
+    set.length = 0; set.push(mk('oled096', bw * K.scr[0], bh * K.scr[1]), (fr && K.lens ? mk(brain, bw * K.lens[0], bh * K.lens[1], '', 1) : mk(brain, bw * K.scr[0], bh * K.scr[1], fr ? '' : 'inside'))); K.btn.forEach(([fx, fy]) => set.push(mk('tact12', bw * fx, bh * fy)));
     const keep = S.items, a0 = S.add; S.items = keep.concat(set); let ok = false; for (let a = 0; a <= 12 && !ok; a += 2) { S.add = a0 + a; ok = !allProblems().length; } /* deeper before wider: the brain tucks under the screen */
     if (ok) break; S.items = keep; S.add = a0; }
   if (S.items.indexOf(set[0]) < 0) { S.items = S.items.concat(set); reflow(); if (allProblems().length) fitAll(); } else { syncAll(); keepInside(); } }
@@ -108,10 +108,12 @@ function driveFit() { if (!driveRow()) return; for (let k = 1; k <= 2.5; k += 0.
 function setDrive(v) { S.drive = v === 'none' ? '' : v; keySize(); reflow(); save(); render(); const pk = drivePocket(); tag(pk ? pk.name + ' pocket ' + pk.w.toFixed(1) + ' x ' + pk.L.toFixed(1) + ' x ' + pk.t.toFixed(1) + ' mm. Shell ' + Math.round(dims().W) + ' x ' + Math.round(dims().D) + ' x ' + geom().H + ' mm' : 'No drive pocket'); }
 function keySize() { keyFit(); driveFit(); }
 // the trims each shell prints in its second color: the screen or photo bezel (snaps into the deck window), the cam's top cap, the slate's inner frame
+function fidSpots() { if (!eggFid()) return []; const d = dims(), bh = d.D - 9; return KEYSPOT.egg.btn.map(([fx, fy]) => [d.W * fx, bh * fy]); }
 function keyWindow() { const sc = S.items.find((i) => i.panel === homePanel() && PP(i) && PP(i).screen), d = dims(); if (sc) { const c = PP(sc).cut || { w: PP(sc).w, h: PP(sc).h }; return { x: sc.x, y: sc.y, w: c.w, h: c.h, r: sc.r || 0, own: false }; }
-  if (S.style !== 'egg') return null; const s = Math.min(26, d.W - 16, d.D - 26); return { x: d.W / 2, y: (d.D - 9) * 0.56, w: s, h: s, r: 0, own: true }; } /* Photo / SD Holder: a square photo window */
+  if (S.style !== 'egg') return null; const F = fidSpots(); if (F.length) { const lo = Math.max(...F.map((f) => f[1])) + 6.5, hi = d.D - 16, s = Math.floor(Math.min(26, hi - lo, d.W - 16)); return { x: d.W / 2, y: (lo + hi) / 2, w: s, h: s, r: 0, own: true }; }
+  const s = Math.min(26, d.W - 16, d.D - 26); return { x: d.W / 2, y: (d.D - 9) * 0.56, w: s, h: s, r: 0, own: true }; } /* Photo / SD Holder: a square photo window */
 function keyHtml() { if (!isKey()) return ''; const d = dims();
-  return '<p class="note keep" style="margin:6px 0">' + Math.round(d.W) + ' x ' + Math.round(d.D) + ' x ' + geom().H + ' mm. Our own shell: smooth, plain back, no badges or text.</p>' + (S.style === 'egg' ? '<div class="row"><b>Back</b>' + seg('eggFat', [['0', 'Storage / Holder'], ['1', 'Fat-Back / Scale Up']], S.eggFat ? '1' : '0') + '</div>' + (S.eggFat ? '' : '<div class="row"><b>Slot</b>' + seg('eggSlot', [['0', 'None'], ['1', 'SD / USB slot']], S.ports.some((p) => p.key === 'eggslot') ? '1' : '0') + '</div>') : '') + (S.style === 'trek' || S.style === 'pudge' ? '<div class="row"><b>Use</b>' + seg('trekHold', [['0', 'Electronics'], ['1', 'Storage / Holder']], S.trekHold ? '1' : '0') + '</div>' : '')
+  return '<p class="note keep" style="margin:6px 0">' + Math.round(d.W) + ' x ' + Math.round(d.D) + ' x ' + geom().H + ' mm. Our own shell: smooth, plain back, no badges or text.</p>' + (S.style === 'egg' ? '<div class="row"><b>Back</b>' + seg('eggFat', [['0', 'Storage / Holder'], ['1', 'Fat-Back / Scale Up']], S.eggFat ? '1' : '0') + '</div>' + (S.eggFat ? '' : '<div class="row"><b>Fidget</b>' + seg('eggFid', [['0', 'None'], ['1', '3 buttons']], S.eggFid ? '1' : '0') + '</div><div class="row"><b>Slot</b>' + seg('eggSlot', [['0', 'None'], ['1', 'SD / USB slot']], S.ports.some((p) => p.key === 'eggslot') ? '1' : '0') + '</div>') : '') + (S.style === 'trek' || S.style === 'pudge' ? '<div class="row"><b>Use</b>' + seg('trekHold', [['0', 'Electronics'], ['1', 'Storage / Holder']], S.trekHold ? '1' : '0') + '</div>' : '')
     + (holderMode() ? '<p class="h" style="margin-top:8px">Fits Drive</p><select class="txt" data-drive="1" style="width:100%;height:40px;border:1.5px solid #1a1a1a;border-radius:10px;padding:0 8px;font:700 15px var(--sys)">' + [['none', 'None (empty)']].concat(DRIVES.map((x) => [x[0], x[1] + ' (' + x[2] + ' \u00d7 ' + x[3] + ' \u00d7 ' + x[4] + ' mm)'])).map((o) => '<option value="' + o[0] + '"' + ((S.drive || 'none') === o[0] ? ' selected' : '') + '>' + esc(o[1]) + '</option>').join('') + '</select>' + (driveRow() ? '<p class="note">Pocket ' + drivePocket().w.toFixed(1) + ' \u00d7 ' + drivePocket().L.toFixed(1) + ' \u00d7 ' + drivePocket().t.toFixed(1) + ' mm: the drive + 0.6 mm + your ' + tolOf() + ' mm clearance. The shell grows to fit it.</p>' : '') : '')
     + '<button class="btn" data-act="keyStart" style="margin-top:6px">Fill it: 0.96 in OLED + ESP32-C3 + 3 buttons</button>'; }
 function keyTrims() { if (!isKey() || S.material === 'wood') return []; const out = [], tol = tolOf(), win = keyWindow();
@@ -120,6 +122,8 @@ function keyTrims() { if (!isKey() || S.material === 'wood') return []; const ou
       { polys: G.diff([G.rrect(-w / 2 - 3, -h / 2 - 3, w / 2 + 3, h / 2 + 3, 2.5)], [G.rrect(-w / 2, -h / 2, w / 2, h / 2, 1)]), z0: 0, z1: 1.6 }, /* the raised face ring */
       { polys: G.diff([G.rrect(-w / 2 + 0.2, -h / 2 + 0.2, w / 2 - 0.2, h / 2 - 0.2, 1)], [G.rrect(-w / 2 + 0.2 + lip, -h / 2 + 0.2 + lip, w / 2 - 0.2 - lip, h / 2 - 0.2 - lip, 0.6)]), z0: 1.59, z1: 1.6 + R.LT }, /* the lip down through the deck */
       { polys: G.diff([G.rrect(-w / 2 - 0.25, -h / 2 - 0.25, w / 2 + 0.25, h / 2 + 0.25, 1)], [G.rrect(-w / 2 + 0.2 + lip, -h / 2 + 0.2 + lip, w / 2 - 0.2 - lip, h / 2 - 0.2 - lip, 0.6)]), z0: 1.59 + R.LT, z1: 2.4 + R.LT }] }); } /* the barb that clicks under the deck */
+  if (eggFid()) { const at = [-12, 0, 12], cap = (r, slot) => G.union(at.flatMap((x) => slot ? G.diff([G.circle(x, 0, r, 32)], [G.rect(x - 0.6, -r - 1, x + 0.6, r + 1)]) : [G.circle(x, 0, r, 32)])); /* split stem and barb: the halves flex to click through the deck */
+    out.push({ label: 'Fidget buttons x3 (click into the deck, second color)', name: 'casezero-egg-fidget-buttons.stl', layers: [{ polys: cap(4.5), z0: 0, z1: 2 }, { polys: cap(2.8, true), z0: 1.99, z1: 2.2 + R.LT }, { polys: cap(3.3, true), z0: 2.19 + R.LT, z1: 3 + R.LT }] }); } /* head, stem through the 6 mm hole, barb under the deck */
   if (S.style === 'pudge') { const g = geom(), b = G.bbox(G.keyBody('pudge', g.W, g.D)), c = Math.min(g.W - 9, g.D) * 0.16, L = b.w - 2 * c - 2, hd = g.H / 2 + tol, wt = 2, ht = 9;
     out.push({ label: 'Top cap (slides on, second color)', name: 'casezero-pudge-top-cap.stl', layers: [{ polys: G.union([G.diff([G.rrect(-hd - wt, 0, hd + wt, ht, 1.5)], [G.rect(-hd, -1, hd, ht - wt)]), G.circle(-hd, 3, 0.45, 12), G.circle(hd, 3, 0.45, 12)]), z0: 0, z1: L }] }); } /* a U over the top edge, printed on its end, with a crush rib inside each leg */
   if (S.style === 'trek') { const g = geom(), body = G.keyBody('trek', g.W, g.D), o = G.offset(body, -(R.T + R.CLR + 0.2)), i = G.offset(body, -(R.T + R.CLR + 2.4));
@@ -402,7 +406,7 @@ function looksFor(panel) {
 function halfFor(panel, h) {
   if (isPanel()) return panelBuilt();
   const d = dims(), lid = panel === 'lid', flip = (it) => ({ P: PP(it), x: lid ? d.W - it.x : it.x, y: lid ? d.D - it.y : it.y, r: ((it.r || 0) + (lid ? 2 : 0)) % 4, mt: it.mt || 'flush', riser: it.riser, fit: it.fit || 0 });
-  const parts = itemsOn(panel).filter((i) => PP(i)).map((i) => Object.assign(flip(i), { spring: S.spring && i.type === 'tact12' })); { const kw = !lid && keyWindow(); if (kw && kw.own) parts.push({ P: { w: kw.w + 2, h: kw.h + 2, depth: 0, cut: { o: 'rect', w: kw.w, h: kw.h } }, x: kw.x, y: kw.y, r: 0, mt: 'flush', fit: 0 }); } let inside = lid ? [] : S.items.filter((i) => i.panel === 'inside' && PP(i) && i.of == null).map(flip);
+  const parts = itemsOn(panel).filter((i) => PP(i)).map((i) => Object.assign(flip(i), { spring: S.spring && i.type === 'tact12' })); { const kw = !lid && keyWindow(); if (kw && kw.own) parts.push({ P: { w: kw.w + 2, h: kw.h + 2, depth: 0, cut: { o: 'rect', w: kw.w, h: kw.h } }, x: kw.x, y: kw.y, r: 0, mt: 'flush', fit: 0 }); if (!lid) fidSpots().forEach(([x, y]) => parts.push({ P: { w: 10, h: 10, depth: 0, cut: { o: 'circle', d: 6 + 2 * tolOf() } }, x, y, r: 0, mt: 'flush', fit: 0 })); } let inside = lid ? [] : S.items.filter((i) => i.panel === 'inside' && PP(i) && i.of == null).map(flip);
   if (!lid && pcbOn()) { const Bd = boardBuild(); if (Bd.ok) { /* the Pico is soldered to the board: no posts for it. The board gets four posts for M2 screws. */
     inside = inside.map((q) => (q.P.cat === 'brain' ? Object.assign({}, q, { P: Object.assign({}, q.P, { holes: null }) }) : q));
     const bx = Bd.box; inside.push({ P: { w: bx.w, h: bx.h, cat: 'pcb', holes: Bd.mounts.map((m) => [m.x - bx.x0, m.y - bx.y0]), hole: Bd.mountD > 3 ? 3.1 : 2.1 } /* the standoffs ARE the board's holes: same x, y. M3 in Production (2.5 mm pilot) */, x: (bx.x0 + bx.x1) / 2, y: (bx.y0 + bx.y1) / 2, r: 0 }); } }
@@ -1388,6 +1392,7 @@ $('pane').addEventListener('click', (e) => {
     if (k === 'swapMount') { S.swap.mount = v; save(); render(); return; }
     if (k === 'drive') { setDrive(v); return; }
     if (k === 'trekHold') { S.trekHold = v === '1'; keySize(); reflow(); save(); render(); return; }
+    if (k === 'eggFid') { S.eggFid = v === '1'; keySize(); reflow(); save(); render(); tag(S.eggFid ? '3 fidget buttons under the photo: ' + Math.round(dims().W) + ' x ' + Math.round(dims().D) + ' mm' : 'No fidget buttons'); return; }
     if (k === 'eggFat') { S.eggFat = v === '1'; keySize(); reflow(); if (allProblems().length) fitAll(); save(); render(); tag(S.eggFat ? 'Fat-Back: ' + Math.round(dims().W) + ' x ' + Math.round(dims().D) + ' mm, deep enough for a 0.96 in OLED and an ESP32-C3 or Pico' : 'Photo / SD Holder: thin, no electronics'); return; }
     if (k === 'eggSlot') { S.ports = S.ports.filter((p) => p.key !== 'eggslot'); if (v === '1') { const g0 = R.T + R.CLR + 1, u = Math.max(0, Math.round((dims().W / 2 - g0) / 20 - 0.5)), p = { id: S.ports.length + 1, key: 'eggslot', kind: 'p_usbc', face: 'front', anchor: { u, v: 0, du: +(dims().W / 2 - (g0 + (u + 0.5) * 20)).toFixed(2), dz: 0 } }; if (portBlocked(p)) { tag('No room for the slot: ' + portBlocked(p)); } else S.ports.push(p); } save(); render(); return; }
     if (k === 'tripodOn') { tripodBottom(v === '1'); save(); render(); return; }
@@ -3363,11 +3368,13 @@ function loadRecipe(id) {
 function placeRecipe(r) { // a starter's own body size, parts, layout, mounts and wall ports
   S.items = []; S.pins = {}; S.power = null;
   S.style = r.style; const z = r.size || SIZES[r.style]; S.cols = z[0]; S.rows = z[1]; S.xw = S.xd = 0; S.add = r.add || 0; S.recipe = r.id; S.picked = true; S.started = true; S.pcb = false; S.wired = {};
+  if (isKey()) { const k = r.key || {}; S.eggFat = !!k.eggFat; S.eggFid = !!k.fidget; S.drive = k.drive || ''; S.trekHold = !!k.trekHold; keySize(); } /* a keychain starter: its own back, drive pocket and fidget spots */
   if (r.ch) xp().ch = Object.assign({}, xp().ch || {}, r.ch); /* e.g. Desk-Bot: screen eyes on the character's head */
   const mk = (t, x, y, rq) => { const P = CZ.PARTS[t]; if (P) S.items.push({ id: ++uid, type: t, panel: r.headScreen === t ? 'inside' : defaultPanel(P), head: r.headScreen === t || undefined, x, y, r: rq || 0 }); }; /* the head screen hangs in the head, not on the base */
-  if (r.place) r.place.forEach(([t, x, y, rq]) => mk(t, x, y, rq)); /* a hand-made layout, in mm from the bottom left */
+  if (isKey() && r.parts.length) { const br = r.parts.find(([t]) => CZ.PARTS[t] && (CZ.PARTS[t].cat === 'brain' || CZ.PARTS[t].selfBrain)); keyStart(br ? br[0] : ''); } /* screen, brain under it and 3 buttons in the shell's measured spots */
+  else if (r.place) r.place.forEach(([t, x, y, rq]) => mk(t, x, y, rq)); /* a hand-made layout, in mm from the bottom left */
   else r.parts.forEach(([t, n]) => { for (let i = 0; i < n; i++) mk(t, -999, -999, 0); });
-  if (!r.place || allProblems().length) fitAll(); /* no layout, or it does not fit after a size change in the list: place them for her */
+  if (!isKey() && (!r.place || allProblems().length)) fitAll(); /* no layout, or it does not fit after a size change in the list: place them for her */
   keepInside();
   S.attachedParts = []; S.ports = []; MPC = {};
   (r.mounts || []).forEach((q) => { const m = { id: S.attachedParts.length + 1, partId: q.partId, face: q.face, anchor: Object.assign({ v: 0 }, q.anchor), mountType: q.mountType }; if (mountBlocked(m)) return; const pts = mountPoints(m); m.anchors = [m.anchor]; if (pts.length > 1) { const ax = m.face === 'left' || m.face === 'right' ? 1 : 0; m.anchors.push({ u: m.anchor.u + Math.round(pts[0].B[0][ax] * mp(m).pitch / 20), v: m.anchor.v }); } S.attachedParts.push(m); });
@@ -3477,8 +3484,8 @@ function showRecipe(id) { /* the detail: the full story, what you buy, the credi
     '<div class="chips" style="margin:0 0 10px">' + lvlChip(r) + '<span class="chip">' + aboutCost(r) + ' in parts</span><span class="chip ' + (r.tested ? 'ok' : 'cm') + '">' + (r.tested ? 'NOCIV tested' : 'Community code') + '</span></div>' +
     '<p class="rline">' + esc(r.line) + '</p>' + (r.note ? '<p class="note" style="margin:0 0 10px">' + esc(r.note) + '</p>' : '') +
     '<button class="btn red" data-recipe="' + r.id + '" style="width:100%;margin:2px 0 12px">Start with this</button>' +
-    '<div class="rd"><details><summary>What you\'ll buy</summary><table><tbody>' + rows + '<tr><td></td><td><b>Total, roughly</b></td><td class="num"><b>' + money(recipeCost(r)) + '</b></td></tr></tbody></table><p class="note" style="margin:0 0 12px">Typical prices, not live. Plastic and screws come after, in Shop.</p></details>' +
-    '<details><summary>Where the code comes from</summary><p><b>' + esc(r.credit.project) + '</b> by ' + esc(r.credit.by) + (r.credit.license ? ', ' + esc(r.credit.license) + ' license' : '') + '. Their repo and library links are in Build, Guide &amp; Code.</p><p>' + (r.tested ? 'NOCIV has built this one for real.' : 'Community code: NOCIV has not built this one for real yet. We lay out the case and parts and link to their code, with their name on it.') + '</p></details></div>';
+    (r.printOnly ? '<div class="rd"><p class="note">Nothing to buy: print it in about $0.50 of PLA. Our own shell: smooth, plain back, no badges.</p></div>' : '<div class="rd"><details><summary>What you\'ll buy</summary><table><tbody>' + rows + '<tr><td></td><td><b>Total, roughly</b></td><td class="num"><b>' + money(recipeCost(r)) + '</b></td></tr></tbody></table><p class="note" style="margin:0 0 12px">Typical prices, not live. Plastic and screws come after, in Shop.</p></details>' +
+    '<details><summary>Where the code comes from</summary><p><b>' + esc(r.credit.project) + '</b> by ' + esc(r.credit.by) + (r.credit.license ? ', ' + esc(r.credit.license) + ' license' : '') + '. Their repo and library links are in Build, Guide &amp; Code.</p><p>' + (r.tested ? 'NOCIV has built this one for real.' : 'Community code: NOCIV has not built this one for real yet. We lay out the case and parts and link to their code, with their name on it.') + '</p></details></div>');
   const sc = $('sheetIn'); sc.scrollTop = 0; const b = sc.querySelector('[data-recipe]'); if (b) b.focus({ preventScroll: true });
 }
 $('sheetIn').addEventListener('click', (e) => {
@@ -3928,7 +3935,7 @@ function tryUpload(files, at) { const c = auCtx(); if (!c || !files.length) retu
 // ---------- PLAY: live simulations of the open-source body presets (no links here: those live in Build, Guide & Code) ----------
 const simKind = () => { const r = recipe(); return (r && r.play) || ''; };
 const SIM = { k: '', st: {}, live: false, tp: 0 };
-const SIMSZ = { deskbot: [128, 64], scanner: [128, 64], retrocam: [128, 64], gamepad: [256, 128], cyd: [320, 240], arcade: [320, 240] };
+const SIMSZ = { deskbot: [128, 64], scanner: [128, 64], retrocam: [128, 64], keycam: [128, 64], gamepad: [256, 128], cyd: [320, 240], arcade: [320, 240] };
 const CYDT = [['Lights', '#ff4d4d'], ['Music', '#4dd36b'], ['Fan', '#4d8dff'], ['Timer', '#ff4d4d'], ['Scene', '#4dd36b'], ['Wi-Fi', '#4d8dff']];
 function simTone(f, d, type, at) { const c = auUnlock(); if (!c || !AU.on || !AU.out) return; const t = c.currentTime + (at || 0), o = c.createOscillator(), g = c.createGain(); o.type = type || 'square'; o.frequency.value = f;
   g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.2, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + d); o.connect(g); g.connect(AU.out); o.start(t); o.stop(t + d + 0.02); }
@@ -3936,13 +3943,14 @@ function simInit(k) { if (k === 'scanner') return { ang: 0, dir: 1, mm: 400, run
   if (k === 'gamepad') return { s: [{ x: 0, y: 0 }, { x: 0, y: 0 }], drag: -1, keys: {} };
   if (k === 'cyd') return { on: [false, false, false, false, false, false], led: '', msg: 'Tap a tile' };
   if (k === 'arcade') return { x: 152, y: 112, cx: 60, cy: 60, keys: {}, score: 0, walk: 0 };
-  return { wake: 0, shots: 0, flash: 0, wig: false }; }
+  return { wake: 0, shots: 0, flash: 0, wig: false, flt: 0, fl: false }; }
 const GPS = [[92, 88], [164, 88]]; /* PLAY gamepad: the two sticks low and inboard, like on the case */
 const simDpad = (extra) => '<div class="simpad" style="display:grid;grid-template-columns:repeat(3,44px);grid-template-rows:repeat(3,40px);gap:4px">' + [['u', '&uarr;', 2, 1], ['l', '&larr;', 1, 2], ['r', '&rarr;', 3, 2], ['d', '&darr;', 2, 3]].map(([k, l, c, rw]) => '<button type="button" class="btn" data-sim="' + k + '" aria-label="D-pad ' + k + '" style="grid-column:' + c + ';grid-row:' + rw + ';padding:0">' + l + '</button>').join('') + '</div>' +
   '<div style="display:grid;grid-template-columns:repeat(' + (extra.length > 4 ? 3 : 2) + ',52px);gap:6px">' + extra.map((b) => '<button type="button" class="btn" data-sim="' + b + '" style="padding:8px 0">' + b + '</button>').join('') + '</div>';
 function simCtl(k) {
   if (k === 'deskbot') return '<button type="button" class="btn red" data-sim="wake" style="width:100%">Wake button</button>';
   if (k === 'scanner') return '<label class="tknob"><span>Distance <output>400</output> mm</span><input type="range" min="30" max="1200" step="10" value="400" data-simr="mm" aria-label="Distance in mm"></label><button type="button" class="btn" data-sim="scan" style="width:100%">Button: pause the scan</button>';
+  if (k === 'keycam') return '<div class="grid g3" style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px"><button type="button" class="btn red" data-sim="shutter">Shutter</button><button type="button" class="btn" data-sim="flash" aria-pressed="false">Flash</button><button type="button" class="btn" data-sim="filter">Filter</button></div>';
   if (k === 'retrocam') return '<div class="grid g2"><button type="button" class="btn red" data-sim="shutter">Shutter</button><button type="button" class="btn" data-sim="wiggle" aria-pressed="false">Wiggle mode (SG90)</button></div>';
   if (k === 'gamepad') { const gb = (id, c, rw, w) => '<button type="button" class="btn" data-sim="' + id + '" aria-label="Button ' + id + '" style="grid-column:' + c + ';grid-row:' + rw + ';padding:0;min-width:0;width:100%' + (w ? ';font-size:11px;height:30px' : '') + '">' + (w || id) + '</button>';
     return '<p class="note keep" style="margin:0 0 6px">Drag the two sticks on the screen.</p><div style="display:flex;gap:6px;justify-content:space-between;align-items:center;max-width:330px;margin:0 auto">' + simDpad([]).replace(/<div style="display:grid;grid-template-columns:repeat\(2,52px\);gap:6px"><\/div>$/, '') +
@@ -3957,6 +3965,7 @@ function simAct(a, down, b) { const st = SIM.st, k = SIM.k, now = performance.no
   if (k === 'arcade' && down && 'udlr'.indexOf(a) > -1 && a.length === 1) { const q = 8; st.x = Math.max(0, Math.min(304, st.x + (a === 'r' ? q : a === 'l' ? -q : 0))); st.y = Math.max(0, Math.min(224, st.y + (a === 'd' ? q : a === 'u' ? -q : 0))); } /* each tap moves the sprite at once; holding keeps it walking */
   if (k === 'deskbot' && a === 'wake' && down) { st.wake = now; simTone(880, 0.25, 'sine'); simTone(1318.5, 0.4, 'sine', 0.16); }
   else if (k === 'scanner' && a === 'scan' && down) { st.run = !st.run; if (b) b.textContent = st.run ? 'Button: pause the scan' : 'Button: start the scan'; }
+  else if (k === 'keycam' && down) { if (a === 'shutter') { st.shots++; st.flash = now; simTone(2400, 0.03, 'square'); simTone(700, 0.05, 'square', 0.04); } else if (a === 'flash') { st.fl = !st.fl; if (b) b.setAttribute('aria-pressed', String(st.fl)); simTone(1200, 0.04, 'sine'); } else if (a === 'filter') { st.flt = (st.flt + 1) % 3; simTone(900, 0.04, 'sine'); } }
   else if (k === 'retrocam' && down) { if (a === 'shutter') { st.shots++; st.flash = now; simTone(2400, 0.03, 'square'); simTone(700, 0.05, 'square', 0.04); } else if (a === 'wiggle') { st.wig = !st.wig; if (b) b.setAttribute('aria-pressed', String(st.wig)); } }
   else if (k === 'gamepad' || k === 'arcade') { st.keys[a] = down; if (b) b.classList.toggle('hit', down);
     if (down && k === 'gamepad') simTone(1200, 0.02, 'square');
@@ -3979,13 +3988,14 @@ function simDraw(g, W, H, t, dt) { const k = SIM.k, st = SIM.st; let out = '';
     st.pts.forEach((mm, i) => { if (mm) { const [x, y] = P(i * 5, mm); g.fillRect(Math.round(x) - 1, Math.round(y) - 1, 2, 2); } });
     const [ex, ey] = P(st.ang, 1200); g.beginPath(); g.moveTo(64, 63); g.lineTo(ex, ey); g.stroke(); g.fillText(st.mm + 'mm', 0, 0); g.fillText(Math.round(st.ang) + '°', 104, 0);
     out = 'Serial (angle, mm):\n' + st.log.join('\n'); }
-  else if (k === 'retrocam') { const off = st.wig ? (Math.floor(t * 4) % 2 ? 5 : -5) : 0, im = g.createImageData(W, H), d = im.data;
+  else if (k === 'retrocam' || k === 'keycam') { const kc = k === 'keycam', off = st.wig ? (Math.floor(t * 4) % 2 ? 5 : -5) : 0, im = g.createImageData(W, H), d = im.data;
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const X = x + off; let l = y < 34 ? 0.85 - y / 60 : 0.35 + 0.25 * Math.sin(X / 9 + t * 0.8) * (y - 34) / 30;
       if (Math.hypot(X - 92, y - 16) < 10) l = 1; if (y > 30 + 6 * Math.sin(X / 14 + t * 0.5) && y < 34 + 6 * Math.sin(X / 14 + t * 0.5)) l = 0.15;
       if (Math.abs(X - 40) < 6 && y > 26 && y < 56) l = 0.05; if (Math.hypot(X - 40, y - 22) < 6) l = 0.1;
-      const v = l * 16 > BAYER[(y & 3) * 4 + (x & 3)] ? 255 : 0, i = (y * W + x) * 4; d[i] = d[i + 1] = d[i + 2] = v; d[i + 3] = 255; }
+      if (kc && st.flt === 2) l = l > 0.42 ? 1 : 0; let v = l * 16 > BAYER[(y & 3) * 4 + (x & 3)] ? 255 : 0; if (kc && st.flt === 1) v = 255 - v; const i = (y * W + x) * 4; d[i] = d[i + 1] = d[i + 2] = v; d[i + 3] = 255; }
     g.putImageData(im, 0, 0); if (t - st.flash < 0.12) { g.fillRect(0, 0, W, H); } g.fillStyle = '#000'; g.fillRect(0, 0, 50, 9); g.fillStyle = '#fff'; g.fillText('SHOTS ' + st.shots, 1, 1);
-    out = 'Viewfinder: 1-bit, 128 x 64\nPhotos: ' + st.shots + (st.wig ? '\nWiggle: servo swings left and right' : ''); }
+    if (kc && t - st.flash < 0.12 && st.fl) { g.fillStyle = '#fff'; g.fillRect(0, 0, W, H); } if (kc) { g.fillStyle = '#000'; g.fillRect(50, 0, 40, 9); g.fillStyle = '#fff'; g.fillText(['NORM', 'INV', 'HIGH'][st.flt] + (st.fl ? ' F' : ''), 52, 1); }
+    out = kc ? 'Viewfinder: 1-bit, 128 x 64\nPhotos: ' + st.shots + '\nFilter: ' + ['normal', 'invert', 'high contrast'][st.flt] + '\nFlash LED (GPIO 4): ' + (st.fl ? 'on with each shot' : 'off') : 'Viewfinder: 1-bit, 128 x 64\nPhotos: ' + st.shots + (st.wig ? '\nWiggle: servo swings left and right' : ''); }
   else if (k === 'gamepad') { const ax = (v) => Math.round((v + 1) / 2 * 32767), keys = st.keys, u = keys.u, dn = keys.d, l = keys.l, r = keys.r;
     g.save(); g.globalAlpha = 0.22; g.beginPath(); g.moveTo(58, 14); g.lineTo(198, 14); g.arc(198, 50, 36, -Math.PI / 2, 0.35); g.arc(214, 92, 30, -0.4, 1.9); g.lineTo(158, 116); g.lineTo(98, 116); g.arc(42, 92, 30, 1.25, 3.55); g.arc(58, 50, 36, 2.8, -Math.PI / 2); g.closePath(); g.stroke(); g.restore(); /* the Controller body, as laid out on the case */
     st.s.forEach((s, i) => { const [cx, cy] = GPS[i]; g.globalAlpha = 0.4; g.beginPath(); g.arc(cx, cy, 20, 0, 7); g.stroke(); g.globalAlpha = 1; g.beginPath(); g.arc(cx + s.x * 14, cy + s.y * 14, 9, 0, 7); g.fill(); });
@@ -4004,7 +4014,7 @@ function simDraw(g, W, H, t, dt) { const k = SIM.k, st = SIM.st; let out = '';
     g.fillStyle = '#fff'; g.font = 'bold 14px monospace'; g.fillText('SCORE ' + st.score, 8, 6);
     out = 'Sprite x ' + Math.round(st.x) + ', y ' + Math.round(st.y) + '\nButtons: ' + (['A', 'B', 'X', 'Y'].filter((b) => kk[b]).join(' ') || 'none'); }
   return out; }
-function simStage(el) { const k = simKind(); if (!k) return; const [W, H] = SIMSZ[k];
+function simStage(el) { const k = simKind(); if (!k) return; if (k === 'print') { printPlayCard(el); return; } const [W, H] = SIMSZ[k];
   if (el.dataset.sim !== k || !el.querySelector('canvas.simc')) { SIM.k = k; SIM.st = simInit(k); el.dataset.sim = k;
     el.innerHTML = '<div class="tdev sim"><canvas class="simc" width="' + W + '" height="' + H + '" style="width:100%;max-width:' + Math.max(W, 320) + 'px;aspect-ratio:' + W + '/' + H + ';image-rendering:pixelated;background:#000;border-radius:6px;display:block;margin:0 auto;touch-action:none" aria-label="' + esc(recipe().name) + ' preview"></canvas>' +
       '<pre class="simread" style="color:#e8f6ff;font:12px/1.35 ui-monospace,monospace;margin:6px 0;white-space:pre-wrap;min-height:4em"></pre><div class="simctl">' + simCtl(k) + '</div></div>';
@@ -4018,7 +4028,9 @@ function simStage(el) { const k = simKind(); if (!k) return; const [W, H] = SIMS
     const t = ms / 1000, dt = SIM.tp ? Math.min(0.1, t - SIM.tp) : 0; SIM.tp = t; const txt = simDraw(cv.getContext('2d'), W, H, t, dt), rd = el.querySelector('.simread'); if (rd && rd.textContent !== txt) rd.textContent = txt; if (SIM.k === 'deskbot') headPaint(cv);
     const led = el.querySelector('.simled'); if (led) led.style.background = SIM.st.led || '#333'; requestAnimationFrame(loop); };
   requestAnimationFrame(loop); }
-function simPane() { const r = recipe();
+function printPlayCard(el) { const r = recipe(), d = dims(), pk = drivePocket(), t = keyTrims(); SIM.k = 'print'; el.dataset.sim = 'print'; /* a print-only starter: no screen to simulate, just what comes off the printer */
+  el.innerHTML = '<div class="tdev sim" style="background:#f4f1ea;color:#1a1a1a;border-radius:10px;padding:14px"><p class="h" style="margin:0 0 6px">Print only: no electronics, no code</p><p style="margin:0 0 8px;font-size:14px">' + esc(r.name) + ': ' + Math.round(d.W) + ' \u00d7 ' + Math.round(d.D) + ' \u00d7 ' + geom().H + ' mm</p><ul style="margin:0 0 8px 18px;padding:0;font-size:14px"><li>Shell and lid' + (pk ? ', with a ' + esc(pk.name) + ' pocket ' + pk.w.toFixed(1) + ' \u00d7 ' + pk.L.toFixed(1) + ' \u00d7 ' + pk.t.toFixed(1) + ' mm and a thumb notch' : '') + '</li>' + t.map((x) => '<li>' + esc(x.label) + '</li>').join('') + '</ul><p class="note keep" style="margin:0">' + esc(r.cost || '') + '. Get the files in Files.</p></div>'; }
+function simPane() { const r = recipe(); if (r.printOnly) return '<p class="h">' + esc(r.name) + '</p><p class="note keep" style="margin:0 0 8px">' + esc(r.line) + '</p>';
   return '<div class="trtop">' + soundPill() + '</div><p class="h">Live preview: ' + esc(r.name) + '</p><p class="note keep" style="margin:0 0 8px">' + esc(r.line) + '</p><p class="note keep">The real code and its open-source links are in Build, Guide &amp; Code.</p>'; }
 // Make this my build: the parts, a body that fits them, the pins on their own. No pin picking.
 function tryMake() { const T = TRY(), pr = tPreset(), btns = T.pads.length, wheel = pr.knob === 'encoder';
