@@ -3108,32 +3108,37 @@ function boardFit() {
   const dirs = [[(d.W / 2 - x0) / L, (d.D / 2 - y0) / L], odd ? [0, Math.sign(d.D / 2 - y0) || 1] : [Math.sign(d.W / 2 - x0) || 1, 0], odd ? [Math.sign(d.W / 2 - x0) || 1, 0] : [0, Math.sign(d.D / 2 - y0) || 1]]; /* toward the middle, straight off its wall, then along it */
   for (const s of [KEEP / 2, KEEP, KEEP * 1.5, KEEP * 2, KEEP * 2.5, KEEP * 3, KEEP * 4, KEEP * 5]) for (const [ux, uy] of dirs) { const t = Math.min(s, L * 1.5); br.x = x0 + ux * t; br.y = y0 + uy * t; if (!seat()) continue; const nb = boardBuild(); if (nb.ok) { save(); return nb; } back(); }
   br.x = x0; br.y = y0; back(); return boardBuild(); }
-function pcbHtml() {
+function pcbHtml(mode) {
+  if (BMODE && !mode && S.style !== 'holo') return bmHtml();
+  const D = mode !== 'export', E = mode !== 'design';
   if (S.style === 'holo') { const b = holoBlade(S.pcbText); /* Mini Holo-Fan: the spinning blade, laid out by hand */
     if (!b.ok) return '<p class="note"><span class="bad">' + esc(b.errors[0]) + '</span></p>';
     return '<p class="h" style="margin-top:0">The spinning blade</p><div data-pcbsvg>' + boardSvg(b, null, S.pcbColor) + '</div><p class="note"><span class="ok">All ' + b.check.connected + ' pads connected and checked.</span> ' + b.box.w.toFixed(0) + ' x ' + b.box.h.toFixed(0) + ' mm, 2 layers, 1.6 mm FR4, smallest copper gap ' + b.check.minGap.toFixed(2) + ' mm. Front: ' + HOLO_LEDS + ' APA102 LEDs in one chain across both arms. Back: ESP32-C3-MINI-1, 3.3 V regulator, DRV5032 Hall switch at the left tip, JST-PH battery plug, D+ D- GND pads for USB. Centre: a 2.0 mm press-fit hole for the motor shaft.</p>' +
       '<div class="row"><b>PCB Color</b>' + seg('pcbColor', PCB_COLORS, S.pcbColor || 'black') + '</div><button class="btn dark" data-act="saveboard" style="width:100%;margin-top:8px">Save the blade files (Gerbers + BOM.csv + CPL.csv)</button>' +
       '<div class="order5"><b>Order 5 Blades (JLCPCB / PCBWay)</b><ol><li>Upload <b>casezero-holofan-blade.zip</b>. Keep 2 layers, 1.6 mm, quantity <b>5</b>.</li><li>For assembly pick <b>both sides</b> and add BOM.csv and CPL.csv. Check the U1 land pattern against the ESP32-C3-MINI-1 datasheet in their preview: this board only draws the pads it uses.</li><li>Balance each blade on the shaft before it spins.</li></ol></div><p class="note"><span class="bad">Not factory tested yet.</span> Order one small batch first.</p>'; }
-  let h = '<p class="h" style="margin-top:0">Clean it: one board, no nest of wires</p>';
+  let h = mode ? '' : '<p class="h" style="margin-top:0">Clean it: one board, no nest of wires</p>';
   const prod = prodOn(), pw = prodWhy();
-  h += '<div class="row"><b>Board Mode</b>' + seg('pcbMode', [['proto', 'Prototype (Plug-in)'], ['prod', 'Production (Slim All-in-One)']], S.pcbMode === 'prod' && !pw ? 'prod' : 'proto') + '</div>';
-  h += '<p class="note">' + (S.pcbMode === 'prod' && pw ? '<span class="bad">' + esc(pw) + '</span>' : prod ? 'Production: the brain is built into the board. ESP32-S3-WROOM-1 module, USB-C, 3.3 V regulator, BOOT and RESET buttons, all surface mount, ready for factory assembly. 4 x M3 holes.' : 'Prototype: your dev board plugs into two rows of holes. Easy to hand-solder and swap.') + '</p>';
+  if (!mode) h += '<div class="row"><b>Board Mode</b>' + seg('pcbMode', [['proto', 'Prototype (Plug-in)'], ['prod', 'Production (Slim All-in-One)']], S.pcbMode === 'prod' && !pw ? 'prod' : 'proto') + '</div>';
+  if (!mode) h += '<p class="note">' + (S.pcbMode === 'prod' && pw ? '<span class="bad">' + esc(pw) + '</span>' : prod ? 'Production: the brain is built into the board. ESP32-S3-WROOM-1 module, USB-C, 3.3 V regulator, BOOT and RESET buttons, all surface mount, ready for factory assembly. 4 x M3 holes.' : 'Prototype: your dev board plugs into two rows of holes. Easy to hand-solder and swap.') + '</p>';
   const b = boardFit();
   if (!b.ok) return h + '<p class="note"><span class="bad">' + esc(b.errors[0]) + '</span></p><p class="note">The board is one flat piece ' + (prod ? 'with the brain built in' : 'the Pico solders onto') + ', with labelled holes right under every part. The app lays it out from your Arrange and your pins, then writes the files a board factory needs.</p>';
   const sweet = b.box.w <= 100 && b.box.h <= 100;
   const tall = (() => { const was = S.pcb; S.pcb = false; const a = heights().H; S.pcb = true; const c = heights().H; S.pcb = was; return c - a; })();
   h += '<p class="note" style="margin:0 0 6px">' + (sweet ? '<span class="ok" style="display:inline-block;padding:3px 10px;border:1.5px solid currentColor;border-radius:999px;font-weight:700">Under 100&times;100 mm Sweet Spot &#10003;</span>' : '<span class="bad"><b>' + b.box.w.toFixed(0) + ' &times; ' + b.box.h.toFixed(0) + ' mm is over 100 mm</b>: most factories charge more above 100 &times; 100 mm. Move parts closer together in DESIGN -> 2. Parts, or pick a smaller body.</span>') + '</p>';
   h += '<div data-pcbsvg>' + boardSvg(b, null, S.pcbColor) + '</div><p class="note"><span class="ok">All ' + b.check.connected + ' pads connected and checked.</span> ' + b.box.w.toFixed(1) + ' x ' + b.box.h.toFixed(1) + ' mm, 2 layers, 1.6 mm FR4. Yellow lines run on top, blue underneath. Smallest gap between two pieces of copper: ' + b.check.minGap.toFixed(2) + ' mm (factories need 0.13 to 0.2).</p>';
-  h += '<div class="row"><b>PCB Color</b>' + seg('pcbColor', PCB_COLORS, S.pcbColor || 'green') + '</div>';
-  h += '<div class="row"><b>Logo / Words on PCB</b>' + seg('pcbArt', [['off', 'None'], ['style', 'From 3. Style'], ['text', 'Type it']], S.pcbArt || 'off') + '</div>' + (S.pcbArt === 'text' ? '<div class="row"><b>PCB text</b><input class="txt" id="pcbTxt" maxlength="24" value="' + esc(S.pcbText || '') + '" placeholder="MY GADGET V1" style="flex:1;min-width:0;height:38px;border:1.5px solid #1a1a1a;border-radius:10px;padding:0 10px;font:700 16px var(--sys)"></div>' : '');
-  if ((S.pcbArt || 'off') !== 'off') h += '<p class="note">' + (!b.art || b.art.side === undefined ? (S.pcbArt === 'style' ? 'Turn on Words or My PNG in DESIGN, 3. Style, Logo first.' : 'Type the words above.') : b.art.side ? 'Printed on the ' + (b.art.side === 'top' ? 'front' : 'back') + ' silkscreen (' + (b.art.side === 'top' ? '.GTO' : '.GBO') + '), ' + b.art.w.toFixed(0) + ' x ' + b.art.h.toFixed(1) + ' mm, in the clearest spot.' : '<span class="bad">No clear spot big enough on either side. Shorter words, or a bigger board.</span>') + '</p>';
-  if (b.core) { const pins = Object.keys(b.core.pin).map((k) => [b.core.pin[k], k]).sort();
+  if (D) h += '<div class="row"><b>PCB Color</b>' + seg('pcbColor', PCB_COLORS, S.pcbColor || 'green') + '</div>';
+  if (D) h += '<div class="row"><b>Logo / Words on PCB</b>' + seg('pcbArt', [['off', 'None'], ['style', 'From 3. Style'], ['text', 'Type it']], S.pcbArt || 'off') + '</div>' + (S.pcbArt === 'text' ? '<div class="row"><b>PCB text</b><input class="txt" id="pcbTxt" maxlength="24" value="' + esc(S.pcbText || '') + '" placeholder="MY GADGET V1" style="flex:1;min-width:0;height:38px;border:1.5px solid #1a1a1a;border-radius:10px;padding:0 10px;font:700 16px var(--sys)"></div>' : '');
+  if (D && (S.pcbArt || 'off') !== 'off') h += '<p class="note">' + (!b.art || b.art.side === undefined ? (S.pcbArt === 'style' ? 'Turn on Words or My PNG in DESIGN, 3. Style, Logo first.' : 'Type the words above.') : b.art.side ? 'Printed on the ' + (b.art.side === 'top' ? 'front' : 'back') + ' silkscreen (' + (b.art.side === 'top' ? '.GTO' : '.GBO') + '), ' + b.art.w.toFixed(0) + ' x ' + b.art.h.toFixed(1) + ' mm, in the clearest spot.' : '<span class="bad">No clear spot big enough on either side. Shorter words, or a bigger board.</span>') + '</p>';
+  if (E && b.core) { const pins = Object.keys(b.core.pin).map((k) => [b.core.pin[k], k]).sort();
     h += '<details class="fold" open><summary>Production pins and screw holes</summary><div class="list"><div class="it"><b>Your pins on the ESP32-S3</b>' + (pins.length ? pins.map(([n, io]) => esc(n) + ' &rarr; ' + io).join(', ') : 'none yet') + '. Use the right-hand names in your code on this board (README.txt lists them).</div>' +
       '<div class="it"><b>4 x M3 holes = case standoffs</b>' + b.mounts.map((m, i) => 'H' + (i + 1) + ' (' + m.x.toFixed(2) + ', ' + m.y.toFixed(2) + ')').join(', ') + ' mm. ' + (pcbOn() ? '<span class="ok">Locked: the case standoffs are made at these exact X, Y.</span>' : 'Turn on Make my case fit it below and the case standoffs are made at these exact X, Y.') + '</div>' +
       '<div class="it"><b>Flash Your New Boards</b>' + FLASH3.map((t, i) => (i + 1) + '. ' + esc(t)).join(' ') + '</div></div></details>'; }
+  if (!E) return h;
   h += '<button class="btn dark" data-act="saveboard" style="width:100%;margin-top:8px">Save the board files' + (b.core ? ' (Gerbers + BOM.csv + CPL.csv)' : '') + '</button>';
+  if (mode) h += '<button class="btn" data-act="savecode" style="width:100%;margin-top:8px">Save the matching code (' + esc(CFILE()) + ')</button>';
   h += '<div class="order5"><b>Order 5 Boards (JLCPCB / PCBWay)</b><ol><li>Open <a href="https://jlcpcb.com/quote" target="_blank" rel="noopener">jlcpcb.com/quote</a> or <a href="https://www.pcbway.com/orderonline.aspx" target="_blank" rel="noopener">pcbway.com</a> and upload <b>casezero-board.zip</b> as it is. It reads the Gerbers by itself.</li><li>Keep 2 layers, 1.6 mm, quantity <b>5</b>. Want them assembled? Turn on assembly and upload <b>BOM.csv</b> and <b>CPL.csv</b> from the same zip.</li><li>Check the board picture they show, then pay. Most arrive in 1 to 2 weeks.</li></ol><p>BOM.csv lists each part with its footprint and maker part number (MPN). Brains, screens and sensor boards are modules you solder yourself, so their LCSC # is blank: search the MPN in the factory parts search before you turn assembly on.</p></div>';
   h += '<p class="note"><span class="bad">Not factory tested yet.</span> The app checks every gap and connection, but NOCIV has not ordered one of these yet. Order one small batch first.</p>';
+  if (mode) return h;
   h += '<div class="selbar" style="margin-top:8px"><b>Make my case fit it</b>' + [['1', 'Yes'], ['0', 'No']].map((m) => '<button data-pcb="' + m[0] + '"' + ((S.pcb ? '1' : '0') === m[0] ? ' style="background:#1a1a1a;color:#fff"' : '') + '>' + m[1] + '</button>').join('') + '</div>';
   h += '<p class="note">' + (S.pcb ? 'On. The case floor has 4 posts for the board (' + (b.core ? 'M3' : 'M2') + ' screws) and no posts for the ' + (b.core ? 'dev board' : 'Pico') + '. ' + (tall > 0 ? 'The case is ' + tall + ' mm taller so the electronics clear the board. ' : tall < 0 ? 'The slim board lets the base be ' + (-tall) + ' mm shallower. ' : '') + 'Make your print files again in Body, Finish.' : 'Off. Turn it on and the case gets 4 posts for the board' + (tall > 0 ? ' and grows ' + tall + ' mm taller so the electronics clear it' : '') + '.') + '</p>';
   h += '<details class="fold"><summary>How to order and solder it</summary><div class="list"><div class="it"><b>Order</b>Upload the zip at a board factory (JLCPCB, PCBWay). Pick 2 layers, 1.6 mm thick, leave the rest. They make 5 at a time. ' + (b.box.w > 100 || b.box.h > 100 ? 'This board is bigger than 100 x 100 mm, which costs more: a smaller body or parts closer together makes it cheaper.' : 'Boards under 100 x 100 mm like this one are the cheap size.') + ' The price on their page is the real one, and shipping often costs more than the boards.</div>' +
@@ -3460,19 +3465,54 @@ function lipHtml() { const M = S.mpan, q = M && M.list && M.list[M.cur]; if (!is
   return '<p class="note" style="margin:0 0 8px">Measured: inner opening ' + q.w + ' x ' + q.h + ' mm, outer rim ' + q.lip.w + ' x ' + q.lip.h + ' mm (a ' + fx + ' / ' + fy + ' mm lip).</p><div class="row"><b>Panel</b>' + seg('plip', [['in', 'Drops in'], ['cover', 'Covers the rim']], cover ? 'cover' : 'in') + '</div>'; }
 function mpanHtml() { const M = S.mpan; if (!isPanel() || !M || !M.list || M.list.length < 2) return ''; return '<div class="row"><b>Measured</b><div class="chosen" style="margin:0">' + M.list.map((q, i) => '<span data-mpan="' + i + '" style="cursor:pointer' + (i === M.cur ? ';background:#1a1a1a;color:#fff' : '') + '">' + esc(q.name) + ' ' + q.w + ' x ' + q.h + '</span>').join('') + '</div></div>'; }
 function hasBak() { try { return !!localStorage.getItem(BAK); } catch (e) { return false; } }
-function showStart() {
-  $('sheetIn').innerHTML = '<h2>Build your own device</h2><div class="list">' +
-    '<button class="btn start" data-door="known"><b>Make something known</b>Beat maker, DJ pad, game handheld, desk assistant. You start with the shape, the electronics and where the code comes from. Change anything.</button>' +
-    '<button class="btn start" data-door="new"><b>Make my own</b>Your own idea. Start with an empty body, play with the shape, add any electronics.</button>' +
-    '<button class="btn start" data-door="have"><b>I already have electronics</b>Photo your board or your electronics. The case gets built around them.</button></div>' +
-    (S.items.length ? '<button class="btn" data-door="close" style="margin-top:10px">Keep working on my build</button>' : '') + (hasBak() ? '<button class="btn" data-door="bak" style="margin-top:8px">Bring back the build I had before</button>' : '');
+const BMODE = new URLSearchParams(location.search).get('mode') === 'board'; /* /casezero/build/?mode=board: the board on its own, in 3 steps */
+let BSTEP = 1;
+const BCHIPS = [['pico', 'Pico', 'Easy to hand-solder'], ['s3', 'ESP32-S3 Production', 'Brain built in, factory assembled'], ['promicro', 'Pro Micro', 'USB keyboard, MIDI'], ['nano', 'Nano', 'Classic Arduino']];
+const BSIZES = [[50, 50], [70, 50], [90, 60], [100, 100]], BADD = [['button16', 'Button'], ['tact12', 'Small button'], ['pot', 'Knob'], ['encoder', 'Click wheel'], ['oled096', 'OLED'], ['ring12', 'LED ring']];
+const bmChip = () => { const b = S.items.find((i) => PP(i) && PP(i).cat === 'brain'); return !b ? '' : b.type === 'pico' && S.pcbMode === 'prod' ? 's3' : b.type; };
+function bmArea(w, d) { /* the board fills the inside of a plain box: size the box so the board comes out w x d mm */
+  if (isPanel() || isKey() || S.style === 'holo') { S.style = 'clam'; S.xw = S.xd = 0; }
+  const iw = Math.max(20, w - 2 * R.CLR - 0.4), id = Math.max(20, d - 2 * R.CLR - 0.4); S.cols = Math.max(1, Math.floor(iw / 20)); S.rows = Math.max(1, Math.floor(id / 20)); S.xw = +(iw - S.cols * 20).toFixed(1); S.xd = +(id - S.rows * 20).toFixed(1);
+  reflow(); if (allProblems().length) fitAll(); save(); render(); }
+function bmHtml() {
+  const tabs = ['1. Pick Chip & Size', '2. Add Parts & Logo', '3. Export 5-Board Pack'], c = bmChip(), d = dims(), n = {};
+  S.items.forEach((i) => { n[i.type] = (n[i.type] || 0) + 1; });
+  let h = '<p class="bmtop"><b>Custom Board (PCB)</b><a href="./">Full Case Zero &rsaquo;</a></p><div class="bmsteps" role="tablist">' + tabs.map((t, i) => '<button type="button" role="tab" data-bstep="' + (i + 1) + '" aria-selected="' + (BSTEP === i + 1) + '">' + t + '</button>').join('') + '</div>';
+  if (BSTEP === 1) {
+    h += '<p class="h" style="margin-top:0">Chip</p><div class="bmgrid">' + BCHIPS.map((x) => '<button type="button" class="pick" data-bchip="' + x[0] + '" aria-pressed="' + (c === x[0]) + '"><b>' + x[1] + '</b><small>' + x[2] + '</small></button>').join('') + '</div>';
+    const bw = Math.round(d.W - 2 * (R.T + 0.8)), bd = Math.round(d.D - 2 * (R.T + 0.8));
+    h += '<p class="h">Board size (mm)</p><div class="bmgrid">' + BSIZES.map(([w, z]) => '<button type="button" class="pick" data-bsize="' + w + 'x' + z + '" aria-pressed="' + (Math.abs(bw - w) < 2 && Math.abs(bd - z) < 2) + '"><b>' + w + ' &times; ' + z + '</b></button>').join('') + '</div>' +
+      '<div class="row"><b>Custom</b><input class="mm" id="bmW" type="number" inputmode="decimal" min="30" max="200" value="' + bw + '" aria-label="Board wide, mm" style="width:72px"> &times; <input class="mm" id="bmD" type="number" inputmode="decimal" min="30" max="200" value="' + bd + '" aria-label="Board deep, mm" style="width:72px"></div>' +
+      '<p class="note">' + (bw <= 100 && bd <= 100 ? '<span class="ok">Under 100&times;100 mm Sweet Spot &#10003;</span> the cheap size at every factory.' : '<span class="bad">Over 100 mm costs more at most factories.</span>') + '</p>' +
+      '<button class="btn dark" data-bstep="2" style="width:100%"' + (c ? '' : ' disabled') + '>Next: Add Parts &amp; Logo</button>';
+  } else if (BSTEP === 2) {
+    h += '<p class="h" style="margin-top:0">Parts on the board</p><div class="bmgrid">' + BADD.map((x) => '<button type="button" class="pick" data-badd="' + x[0] + '">' + x[1] + (n[x[0]] ? ' <b>&times;' + n[x[0]] + '</b>' : '') + '</button>').join('') + '</div>' +
+      (S.items.some((i) => PP(i) && PP(i).cat !== 'brain') ? '<button type="button" class="btn" data-bundo="1" style="width:100%;margin:0 0 8px">Take the last part off</button>' : '') +
+      pcbHtml('design') + '<button class="btn dark" data-bstep="3" style="width:100%;margin-top:8px">Next: Export 5-Board Pack</button>';
+  } else h += pcbHtml('export');
+  return h;
+}
+function showStart() { /* the Start Hub: 4 doors on one screen */
+  const n = S.items.length, last = n || S.started;
+  $('sheetIn').innerHTML = '<h2>Case Zero</h2><div class="list hub4">' +
+    '<button class="btn start" data-door="known"><b>Pick a Project</b>Music, Games, Desk, Gadgets. Shape, parts and code ready.</button>' +
+    '<button class="btn start" data-door="new"><b>Design a Box or Panel</b>Start at 1. Shape, or measure a part with your phone.</button>' +
+    '<a class="btn start" href="?mode=board"><b>Make a Custom Board (PCB)</b>Pico, ESP32-S3, Pro Micro or Nano. Order 5.</a>' +
+    (last ? '<button class="btn start" data-door="close"><b>Continue Last Build</b>' + (n ? n + ' part' + (n > 1 ? 's' : '') + ', ' : '') + 'saved on this device.</button>' : '') + '</div>' +
+    (hasBak() ? '<button class="btn" data-door="bak" style="margin-top:8px">Bring back the build I had before</button>' : '') +
+    '<p class="hubft"><button type="button" data-door="about">About / From the Bench</button></p>';
   $('sheet').hidden = false;
 }
+function showAbout() {
+  $('sheetIn').innerHTML = '<h2>From the Bench</h2><p class="rline">Case Zero is NOCIV\'s free builder: design a case, pick the electronics, get the print files, the wiring, the code and a board you can order. Every file is yours.</p>' +
+    '<div class="list"><a class="btn start" href="/community.html"><b>See what people built</b>Builds and photos at the Base.</a><a class="btn start" href="/about.html"><b>About NOCIV</b>Who makes this.</a></div><button class="btn" data-door="back" style="margin-top:10px">Back</button>';
+}
 function showNew() {
-  $('sheetIn').innerHTML = '<h2>Something new</h2><div class="list">' +
+  $('sheetIn').innerHTML = '<h2>Design a box or panel</h2><div class="list">' +
     '<button class="btn start" data-go="case"><b>A whole device</b>Box, lid, handheld, controller, cyberdeck. Pick a shape, then fill it.</button>' +
     '<button class="btn start" data-go="panel"><b>A panel for a box I have</b>One flat piece with a screen window, holes and notches for wires.</button>' +
-    '<button class="btn start" data-go="part"><b>One part</b>Stand, feet, standoffs, cable clips, knobs.</button></div><button class="btn" data-door="back" style="margin-top:10px">Back</button>';
+    '<button class="btn start" data-go="part"><b>One part</b>Stand, feet, standoffs, cable clips, knobs.</button>' +
+    '<button class="btn start" data-door="measure"><b>Measure with Phone</b>A card is the ruler. Your part, your box, the right size.</button></div><button class="btn" data-door="back" style="margin-top:10px">Back</button>';
 }
 const RGROUPS = [['music', 'Music'], ['games', 'Games'], ['desk', 'Desk'], ['make', 'Gadgets']], LEVELN = { Easy: 1, Medium: 2, Hard: 3 };
 const lvlChip = (r) => '<span class="chip lvl" aria-label="' + esc(r.level) + '"><i aria-hidden="true">' + [1, 2, 3].map((n) => (n <= (LEVELN[r.level] || 1) ? '\u25CF' : '\u25CB')).join('') + '</i>' + esc(r.level) + '</span>';
@@ -3506,6 +3546,8 @@ $('sheetIn').addEventListener('click', (e) => {
     else if (v === 'wipe') { wipeAll(); render(); showStart(); tag('Fresh start: everything is cleared'); }
     else if (v === 'close') { S.started = true; save(); $('sheet').hidden = true; }
     else if (v === 'bak') bringBack();
+    else if (v === 'about') showAbout();
+    else if (v === 'measure') { S.started = true; $('sheet').hidden = true; S.tab[2] = 'measure'; go(2); }
     else if (v === 'have') { S.started = true; $('sheet').hidden = true; S.tab[0] = 'snap'; go(0); }
     return; }
   if (rc) { const r = CZ.RECIPES.find((x) => x.id === rc.dataset.recipe);
@@ -4112,6 +4154,16 @@ $('pane').addEventListener('change', (e) => { const s = e.target.closest('[data-
   if (s.dataset.tps != null) { T.pads[+s.dataset.tps] = s.value; T.sel = +s.dataset.tps; } else { T.knobs[+s.dataset.tks] = s.value; if (T.kv[s.value] == null) T.kv[s.value] = KDEF[s.value]; } save(); render(); });
 
 window.__cz = { AU, TRY, tryMake, trySetPreset, auPlay, djSync, openPage, boardBuild, bomCpl, actOf, get HL() { return HL; }, PAGES, decoMove, mountPart, TEST, testModel, wiring, wallArt, LG, hookPolys, addBoard, packBuild, unpackBuild, shareState, portBlocked, portAt, mountBlocked, swatchFile, loadRecipe, get DECO() { return DECO; }, get T3() { return T3; }, THREE, wiring, codeFor, get S() { return S; }, get view() { return view; }, AZ, get UNDO() { return UNDO.length; }, halves, plan, makeFiles, get FILES() { return FILES; }, allProblems, G, addPart, go, render, dims, heights, addonFile, addonPolys, charParts, charCache, kb, kbBoard, kbCode, kbReadme, boardSvg, wiring, PP, gcodeFiles, gcodePieces, mountGeos, xp, sliceGuide, skeletonOf, skelOf, adjust, posts, estimate, reflow, fitAll, filesOf, MEASURED, portBlocked, testAct, testModel, micMain, get TRAY() { return TRAY; }, showStart, loadRecipe, cost, boardBuild, boardFiles, boardReadme, extraRows, keepBox };
+function bmStart() { S.started = true; if (isPanel() || isKey() || S.style === 'holo') bmArea(70, 50); if (!S.items.some((i) => DIPS.indexOf(i.type) > -1)) { S.items = S.items.filter((i) => !(PP(i) && PP(i).cat === 'brain')); addPart('pico'); }
+  S.tab[5] = 'pcb'; go(5); }
+$('pane').addEventListener('click', (e) => { const b = e.target.closest('[data-bstep],[data-bchip],[data-bsize],[data-badd],[data-bundo]'); if (!b || !BMODE) return; const d = b.dataset; e.stopPropagation();
+  if (d.bstep) { BSTEP = +d.bstep; render(); $('pane').scrollTop = 0; return; }
+  if (d.bchip) { const t = d.bchip === 's3' ? 'pico' : d.bchip; S.pcbMode = d.bchip === 's3' ? 'prod' : 'proto'; const br = S.items.find((i) => PP(i) && PP(i).cat === 'brain');
+    if (!br || br.type !== t) { S.items = S.items.filter((i) => !(PP(i) && PP(i).cat === 'brain')); addPart(t); } save(); render(); return; }
+  if (d.bsize) { const [w, z] = d.bsize.split('x').map(Number); bmArea(w, z); return; }
+  if (d.badd) { addPart(d.badd); if (allProblems().length) fitAll(); save(); render(); return; }
+  if (d.bundo) { const i = S.items.map((x) => PP(x) && PP(x).cat !== 'brain').lastIndexOf(true); if (i > -1) S.items.splice(i, 1); save(); render(); } }, true);
+$('pane').addEventListener('change', (e) => { if (!BMODE || (e.target.id !== 'bmW' && e.target.id !== 'bmD')) return; const w = +$('bmW').value, z = +$('bmD').value; if (w >= 30 && z >= 30) bmArea(Math.min(200, w), Math.min(200, z)); });
 render();
 try { if (S.items.length) { keepInside(); save(); } } catch (e) {} /* a saved build from an older builder: nothing left floating outside */
 { const q = new URLSearchParams(location.search), code = q.get('build'), rid = q.get('recipe'), r = rid && (CZ.RECIPES || []).find((x) => x.id === rid), clean = () => { try { history.replaceState(null, '', location.pathname); } catch (e) {} };
@@ -4119,7 +4171,8 @@ try { if (S.items.length) { keepInside(); save(); } } catch (e) {} /* a saved bu
     unpackBuild(code).then((o) => { if (!o || !Array.isArray(o.items)) throw new Error('bad'); backup(); o.started = true; localStorage.setItem(KEY, JSON.stringify(Object.assign(JSON.parse(S_DEF), o))); clean(); MPC = {}; resync(); keepInside(); save(); render(); tag('Build loaded from the link'); $('sheetIn').innerHTML = '<h2>A build from a link</h2><div class="list"><button class="btn start" data-door="close"><b>Use this build</b>Everything as it was made.</button><button class="btn start" data-act="keepbox"><b>Keep Box, Swap Insides</b>Keep its box, size, hinge and mounts. Clear the electronics and design new insides for it.</button></div>'; $('sheet').hidden = false; })
       .catch(() => { clean(); tag('That build link could not be read'); if (!S.started && !S.items.length) showStart(); });
   } else if (r) { clean(); if (S.items.length) { $('sheetIn').innerHTML = '<h2>Start the ' + esc(r.name) + '?</h2><p class="note" style="font-size:14px">This replaces the ' + S.items.length + ' electronics in the build you have now. It is kept, so Bring back can return it.</p><div class="list" style="margin-top:10px"><button class="btn start" data-rok="' + r.id + '"><b>Start the ' + esc(r.name) + '</b>' + esc(r.line) + '</button><button class="btn start" data-door="close"><b>Keep my build</b>Go back to what I was making.</button></div>'; $('sheet').hidden = false; } else loadRecipe(r.id); }
-  else if (!S.started && !S.items.length) showStart(); }
-{ const q = new URLSearchParams(location.search); if (!q.get('build') && !q.get('room') && !q.get('recipe') && S.page !== 0) openPage(0); } /* /casezero/build/ opens on DESIGN, 1. Shape */
+  else if (BMODE) bmStart();
+  else if (!q.get('room')) showStart(); }
+{ const q = new URLSearchParams(location.search); if (!BMODE && !q.get('build') && !q.get('room') && !q.get('recipe') && S.page !== 0) openPage(0); } /* /casezero/build/ opens on DESIGN, 1. Shape */
 // arriving from the Case Zero page: /casezero/build/?room=brain opens that room
 { const rq = new URLSearchParams(location.search).get('room'); if (rq && (ROOMOF[rq] || ROOMS.some((r) => r[0] === rq)) && PAGES[S.page || 0].room !== (ROOMOF[rq] || rq)) goRoom(rq); }

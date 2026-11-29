@@ -124,6 +124,10 @@ html.embedded .top{display:none}
 .chosen span{display:inline-flex;align-items:center;gap:5px;padding:5px 8px;border:1.5px solid var(--ink);border-radius:999px;background:#fff;font:800 11.5px/1 var(--sys)}
 .chosen span i{font-style:normal;color:var(--red)}
 .list{display:flex;flex-direction:column;gap:6px}
+.hubft{margin:10px 0 0;text-align:center}.hubft button{all:unset;cursor:pointer;font:700 13px var(--sys);text-decoration:underline;padding:8px}
+.bmtop{display:flex;justify-content:space-between;align-items:center;margin:0 0 8px;font:13px var(--sys)}.bmtop b{font:900 15px var(--sys);text-transform:uppercase}.bmtop a{color:inherit;font-weight:700}
+.bmsteps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;margin:0 0 12px}.bmsteps button{all:unset;box-sizing:border-box;cursor:pointer;text-align:center;padding:8px 4px;border:1.5px solid var(--ink);border-radius:10px;font:800 11.5px/1.2 var(--sys)}.bmsteps button[aria-selected=true]{background:var(--ink);color:#fff}
+.bmgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin:0 0 10px}.bmgrid .pick{text-align:center}.bmgrid .pick[aria-pressed=true]{background:var(--ink);color:#fff}.bmgrid small{display:block;font-weight:500;opacity:.8}
 .list .it,.list a{display:block;padding:9px 11px;border:1.5px solid var(--ink);border-radius:11px;background:#fff;color:var(--ink);text-decoration:none;font:600 12.5px/1.35 var(--sys)}
 .list b{display:block;font:800 13.5px/1.2 var(--sys);margin-bottom:2px}
 .list.slg .it b{display:inline;font-size:inherit;margin:0}
@@ -487,7 +491,7 @@ body:has(#nxt:not([hidden])) .pane{padding-bottom:calc(84px + env(safe-area-inse
 <input type="file" id="snapIn" accept="image/*" capture="environment" hidden>
 <div class="cfull" id="cfull" hidden role="dialog" aria-label="Your code"><div class="cfh"><span id="cfTabs"></span><span class="sp"></span><button type="button" id="cfEdit" hidden>Edit</button><button type="button" id="cfTest" hidden>Test</button><button type="button" id="cfCopy">Copy Code</button><button type="button" id="cfSave">Save</button><button type="button" id="cfX" class="cfx" aria-label="Close the code">&#x2715; Close</button></div><span id="cfMsg" class="cfmsg" aria-live="polite"></span><pre id="cfPre"></pre><textarea id="cfEd" hidden spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Edit the code"></textarea></div>
 <div class="sheet" id="sheet" hidden><div class="in" id="sheetIn"></div></div>
-<script type="module" src="builder.js?v=98"></script>
+<script type="module" src="builder.js?v=99"></script>
 <script>if('serviceWorker' in navigator){addEventListener('load',function(){navigator.serviceWorker.register('sw.js',{scope:'./'}).catch(function(){})})}</script>
 </body>
 </html>
