@@ -554,14 +554,14 @@ while True:
       credit: { project: 'Case Zero Pocket Egg', by: 'NOCIV', url: 'https://nociv.co/casezero/build/', license: 'own design' },
       note: 'Print a photo at 26 x 26 mm (or trim one), lay it on the ledge and click the bezel in over it. The snap-fit back door (casezero-hatch-door.stl) pops out with a nail so you can swap the photo.' },
     { id: 'keycam', preset: true, play: 'keycam', name: 'Keychain Camera', level: 'Medium', cost: '~$15–$20', short: 'A chunky keyring cam with 3 side buttons', group: 'make', style: 'pudge',
-      line: 'A Pudge Cam keychain: ESP32-CAM with a 0.96 in OLED viewfinder and 3 side buttons: Shutter (T1), Flash (T4, the board\'s own LED) and Filter (T5: normal, invert, high contrast).',
+      line: 'A Pudge Cam keychain: ESP32-CAM with a 0.96 in OLED viewfinder and 3 side buttons: Shutter (T1), Flash (T3, the board\'s own LED) and Filter (T4: NORM, B&W, INV). The lens looks out of the back face; the viewfinder and buttons face you.',
       parts: [['esp32cam', 1], ['oled096', 1], ['tact12', 3]], board: 'camkey', names: { tact12: ['Shutter', 'Flash', 'Filter'] },
       credit: { project: 'DIY-Camera', by: 'derdacavga', url: 'https://github.com/derdacavga/DIY-Camera', license: 'see the repo' },
       links: [['espressif/esp32-camera', 'https://github.com/espressif/esp32-camera', 'Camera driver (comes with Arduino-ESP32)'], ['Adafruit SSD1306', 'https://github.com/adafruit/Adafruit_SSD1306', 'The OLED viewfinder'], ['derdacavga/DIY-Camera', 'https://github.com/derdacavga/DIY-Camera', 'A full camera project that saves to the SD card']],
       note: 'The ESP32-CAM has no USB plug: Shop adds the $2 ESP32-CAM-MB programmer. Unplug the MB to fit the board in the shell. Shutter GPIO 13, Flash GPIO 14 (lights the LED on GPIO 4), Filter GPIO 15: never the GPIO 12 or GPIO 2 strapping pins. The OLED runs on 3V3 (never 5V), SDA on U0R, SCL on U0T: unplug its SDA wire if an upload ever fails.',
       code: [['keycam.ino', `// Keychain Camera starter (NOCIV). Board: AI Thinker ESP32-CAM, program it through the ESP32-CAM-MB.
 // Libraries: Adafruit SSD1306 + Adafruit GFX. esp_camera comes with Arduino-ESP32.
-// Wiring: OLED VCC 3V3 (never 5V), SDA U0R (GPIO 3), SCL U0T (GPIO 1) | Shutter (T1) 13, Flash (T4) 14, Filter (T5) 15: each button to GND
+// Wiring: OLED VCC 3V3 (never 5V), SDA U0R (GPIO 3), SCL U0T (GPIO 1) | Shutter (T1) 13, Flash (T3) 14, Filter (T4) 15: each button to GND
 // Same pins as the Wired view. No button sits on the GPIO 12 / GPIO 2 strapping pins, so nothing can block booting or flashing.
 // The OLED takes the serial pins, so this sketch prints nothing to the Serial Monitor. Flash LED is on the board (GPIO 4).
 #include "esp_camera.h"
@@ -573,7 +573,8 @@ Adafruit_SSD1306 oled(128, 64, &Wire, -1);
 const int SHUTTER = 13, FLASH_BTN = 14, FILTER_BTN = 15, FLASH_LED = 4;
 int shots = 0, filter = 0;
 bool flashOn = false;
-const char *FN[3] = {"NORM", "INV", "HIGH"};
+const char *FN[3] = {"NORM", "B&W", "INV"};
+const uint8_t BAYER4[16] = {0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5};
 
 bool pressed(int pin) {
   if (digitalRead(pin) != LOW) return false;
@@ -599,12 +600,12 @@ void setup() {
 void loop() {
   camera_fb_t *fb = esp_camera_fb_get();
   if (!fb) return;
-  int cut = filter == 2 ? 70 : 110;
   oled.clearDisplay();
   for (int y = 0; y < 64; y++)
     for (int x = 0; x < 128; x++) {
-      bool on = fb->buf[(y * 120 / 64) * 160 + (x * 160 / 128)] > cut;
-      if (filter == 1) on = !on;
+      int l = fb->buf[(y * 120 / 64) * 160 + (x * 160 / 128)];
+      bool on = filter == 0 ? (l >> 4) > BAYER4[(y & 3) * 4 + (x & 3)] : l > 110; // NORM: dithered greys, B&W and INV: hard black and white
+      if (filter == 2) on = !on;
       if (on) oled.drawPixel(x, y, SSD1306_WHITE);
     }
   esp_camera_fb_return(fb);
