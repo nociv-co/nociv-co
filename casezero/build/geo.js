@@ -56,7 +56,23 @@ export function outline(style, W, D) {
   if (style === 'groove') return [rrect(0, 0, W, D, 3)];
   if (style === 'camera') return [rrect(0, 0, W, D, 10)];
   if (style === 'panel') return [rrect(0, 0, W, D, 3)];
+  if (style === 'egg' || style === 'pudge' || style === 'trek') return keyOutline(style, W, D);
   return [rrect(0, 0, W, D, 6)];
+}
+// The keychain and pocket shells (our own shapes, proportions only, no badges): a body, a solid lug with a 5.2 mm cord hole, all inside W x D.
+const chamf = (x0, y0, x1, y1, c) => [[x0 + c, y0], [x1 - c, y0], [x1, y0 + c], [x1, y1 - c], [x1 - c, y1], [x0 + c, y1], [x0, y1 - c], [x0, y0 + c]];
+export function keyBody(style, W, D) { // the shell without its lug or vents: what the trims follow
+  if (style === 'egg') { const Db = D - 9, k = 0.13, pts = []; for (let i = 0; i < 96; i++) { const t = (i / 96) * Math.PI * 2, u = -Math.cos(t); pts.push([Math.sin(t) * (1 - k * u), Db / 2 * (1 + u)]); } /* wider low, narrower high, like an egg */
+    const m = Math.max(...pts.map((p) => Math.abs(p[0]))); return [pts.map(([x, y]) => [W / 2 + x / m * W / 2, y])]; }
+  if (style === 'pudge') { const c = Math.min(W - 9, D) * 0.16; return [chamf(0, 0, W - 9, D, c)]; } /* the lug takes the right 9 mm */
+  const c = Math.min(W, D) * 0.12; return [chamf(0, 0, W, D, c)];
+}
+function keyOutline(style, W, D) {
+  const body = keyBody(style, W, D), lug = (cx, cy, nk) => diff(union([body[0], circle(cx, cy, 5.5, 40), nk]), [circle(cx, cy, 2.6, 28)]);
+  if (style === 'egg') return lug(W / 2, D - 5.5, rect(W / 2 - 5, D - 15, W / 2 + 5, D - 5.5));
+  if (style === 'pudge') return lug(W - 5.5, D * 0.72, rect(W - 16, D * 0.72 - 5, W - 5.5, D * 0.72 + 5));
+  const vy = D - Math.min(W, D) * 0.12 - 4.5, vents = [-1, 0, 1].map((i) => rrect(W / 2 + i * 7 - 2.2, vy - 1.2, W / 2 + i * 7 + 2.2, vy + 1.2, 1.19)); /* three short vent slots through the top */
+  return diff(body, vents);
 }
 // Where the screw posts go: inside the walls, near the far left, right, top and bottom of the outline.
 export function postSpots(out, n, inset) { /* inset: mm further in (or out, below 0) from where the posts would go, after a test fit */
@@ -108,7 +124,7 @@ export function buildHalf(o) {
   // o: { style, W, D, H, parts:[{P,x,y,r}], inside:[{P,x,y,r}], hinge, magnets, port, joins, deckOnTop }
   const R = RULE, out = outline(o.style, o.W, o.D);
   const innerWall = offset(out, -R.T), deckPoly = offset(out, -(R.T + R.CLR));
-  const posts = postSpots(out, o.W * o.D > 30000 ? 6 : 4, o.inset);
+  const posts = o.noPosts ? [] : postSpots(out, o.W * o.D > 30000 ? 6 : 4, o.inset); /* the keychain shells: no posts, the deck presses onto a ledge */
   const H = o.H, deckZ = H - R.LT - (o.recess || 0); // a recess leaves room for caps and knobs when the lid closes
   const tray = [], deck = [], extra = [];
   const inlay = [], stick = [], D = 0.6; // D = how deep a mark or texture goes (3 layers at 0.2 mm)
@@ -172,7 +188,8 @@ export function buildHalf(o) {
   const postPolys = posts.map(([x, y]) => circle(x, y, R.POSTR, 32)), pilots = posts.map(([x, y]) => circle(x, y, R.PILOT / 2, 20));
   const dm = o.deckMag && !snapOK, dmp = Math.min(R.MAGD, R.LT - 0.8), dmz = deckZ - (R.MAGD - dmp); /* deck magnets: a 6 x 3 mm magnet in the top of each post and one in a pocket under the deck */
   if (dm) { const pk = posts.map(([x, y]) => circle(x, y, R.MAG / 2, 32)); tray.push({ polys: union(postPolys), z0: R.F, z1: dmz - R.MAGD }); tray.push({ polys: diff(union(postPolys), pk), z0: dmz - R.MAGD, z1: dmz }); }
-  else tray.push({ polys: diff(union(postPolys), pilots), z0: R.F, z1: deckZ });
+  else if (posts.length) tray.push({ polys: diff(union(postPolys), pilots), z0: R.F, z1: deckZ });
+  if (o.noPosts) { const lg = diff(innerWall, offset(innerWall, -1.2)); if (lg.length) tray.push({ polys: lg, z0: Math.max(R.F, deckZ - 1.6), z1: deckZ }); } /* a 1.2 mm ledge round the inside the deck presses down onto */
   // mounted parts: a screw gets a 6 mm boss inside the wall (or on the floor), its pilot hole runs through wall and boss
   const plugs = wallM.filter((m) => m.type === 'screw').map((m) => ({ face: m.face, x: m.x, y: m.y, zc: m.zc }));
   wallM.filter((m) => m.type === 'screw').forEach((m) => { /* the boss under the plug, from the floor up to 0.1 mm inside it */
