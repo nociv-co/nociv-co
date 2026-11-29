@@ -30,6 +30,10 @@ export const BOARDS = {
   /* AI-Thinker ESP32-CAM: the camera takes most GPIOs and the SD slot shares 2/4/12-15, so only these are handed out; 15/14 are the OLED's I2C (as in retrocam.ino) */
   cam: { name: 'ESP32-CAM (AI-Thinker)', left: ['5V', 'GND', 'GPIO12', 'GPIO13', 'GPIO15', 'GPIO14', 'GPIO2', 'GPIO4'], right: ['3V3', 'GPIO16', 'GPIO0', 'GND', 'VCC', 'U0R', 'U0T', 'GND'],
     all: [13, 2, 12, 4], adc: [], spi: null, i2c: [15, 14], spiPick: [], camCs: [], lab: (n) => 'GPIO' + n, cp: null, ino: true, pwm: (n) => n, v5: '5V', v3: '3V3' },
+  /* the Keychain Camera's ESP32-CAM: 3 buttons on the safe GPIO 13, 14, 15 (never the 12 / 2 strapping pins, never 16 = PSRAM), so the OLED's I2C moves to
+     U0R (GPIO 3, SDA) and U0T (GPIO 1, SCL): the boot log on U0T only wiggles SCL, which is no I2C start. The OLED's VCC is 3V3, never 5V. */
+  camkey: { name: 'ESP32-CAM (AI-Thinker)', isCam: true, left: ['5V', 'GND', 'GPIO12', 'GPIO13', 'GPIO15', 'GPIO14', 'GPIO2', 'GPIO4'], right: ['3V3', 'GPIO16', 'GPIO0', 'GND', 'VCC', 'U0R', 'U0T', 'GND'],
+    all: [13, 14, 15], adc: [], spi: null, i2c: [3, 1], spiPick: [], camCs: [], lab: (n) => (n === 3 ? 'U0R' : n === 1 ? 'U0T' : 'GPIO' + n), cp: null, ino: true, pwm: (n) => n, v5: '5V', v3: '3V3' },
   /* ESP32-S3-DevKitC-1 (N16R8): GPIO35 to 37 belong to the octal PSRAM, GPIO0/3/45/46 are strapping pins, 19/20 are USB: none of them are handed out. */
   s3: { name: 'ESP32-S3 DevKit', left: ['3V3', '3V3', 'RST', 'GPIO4', 'GPIO5', 'GPIO6', 'GPIO7', 'GPIO15', 'GPIO16', 'GPIO17', 'GPIO18', 'GPIO8', 'GPIO3', 'GPIO46', 'GPIO9', 'GPIO10', 'GPIO11', 'GPIO12', 'GPIO13', 'GPIO14', '5V', 'GND'],
     right: ['GND', 'TX', 'RX', 'GPIO1', 'GPIO2', 'GPIO42', 'GPIO41', 'GPIO40', 'GPIO39', 'GPIO38', 'GPIO37', 'GPIO36', 'GPIO35', 'GPIO0', 'GPIO45', 'GPIO48', 'GPIO47', 'GPIO21', 'GPIO20', 'GPIO19', 'GND', 'GND'],
@@ -306,7 +310,7 @@ const cStr = (s) => '"' + String(s).replace(/\\/g, '\\\\').replace(/"/g, '\\"') 
 // ---------- the Arduino sketch (.ino): Elegoo / Arduino Uno, Nano, Pro Micro and the Cheap Yellow Display ----------
 function inoFor(plan, title, fn, B, tw) {
   const ap = (n) => { const s = B.lab(n); return /^A\d/.test(s) ? s : s.replace(/^\D+/, ''); };
-  const pm = B === BOARDS.promicro, cyd = B === BOARDS.cyd, cam = B === BOARDS.cam, s3 = B === BOARDS.s3 || !!B.s3, esp = cyd || cam || s3 || B === BOARDS.esp32 || B === BOARDS.c3, keys = [], pots = [], steps = [], encs = [], outs = [], pirs = [], mats = [], notes = [], tofs = [], cams = [];
+  const pm = B === BOARDS.promicro, cyd = B === BOARDS.cyd, cam = B === BOARDS.cam || !!B.isCam, s3 = B === BOARDS.s3 || !!B.s3, esp = cyd || cam || s3 || B === BOARDS.esp32 || B === BOARDS.c3, keys = [], pots = [], steps = [], encs = [], outs = [], pirs = [], mats = [], notes = [], tofs = [], cams = [];
   let screen = null, mx = null, dfp = null, sdc = null, lcd = false;
   plan.rows.forEach((row) => {
     const it = row.it, tag = it.label.split(' ')[0], N = row.N, R = {}; row.roles.forEach((r) => { R[r.role] = r.pin; });
@@ -458,7 +462,7 @@ function inoFor(plan, title, fn, B, tw) {
   if (mx) L.push('  leds.shutdown(0, false);  // wake it up', '  leds.setIntensity(0, 3);', '  leds.clearDisplay(0);');
   if (dfp != null) L.push(cyd ? '  dfSerial.begin(9600, SERIAL_8N1, DF_RX, DF_TX);' : '  dfSerial.begin(9600);', '  playerOk = player.begin(dfSerial);', '  if (playerOk) player.volume(20);  // 0 to 30', '  say("DFPlayer", playerOk ? 1 : 0);  // 0: check TX, RX and the SD card');
   if (sdc != null) L.push('  sdOk = SD.begin(SD_CS);', '  say("SD", sdOk ? 1 : 0);  // 0: check the wires and that the card is FAT32');
-  if (cam && (drv === 'ssd1306' || lcd || tofs.length)) L.push('  Wire.begin(15, 14);  // ESP32-CAM: SDA 15, SCL 14');
+  if (cam && (drv === 'ssd1306' || lcd || tofs.length)) L.push('  Wire.begin(' + B.i2c[0] + ', ' + B.i2c[1] + ');  // ESP32-CAM: SDA ' + B.lab(B.i2c[0]) + ', SCL ' + B.lab(B.i2c[1]));
   if (drv === 'ssd1306' && !cyd) L.push('  screen.begin(SSD1306_SWITCHCAPVCC, 0x3C);');
   else if (cyd) L.push('  screen.init();', '  screen.setRotation(1);', '  screen.fillScreen(TFT_BLACK);', '  screen.setTextColor(TFT_WHITE, TFT_BLACK);', '  screen.drawString("NOCIV", 10, 20, 4);', '  touchBus.begin(25, 39, 32, 33);', '  touch.begin(touchBus);');
   else if (screen) L.push('  screen.begin();', '  screen.fillScreen(0x0000);');

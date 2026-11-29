@@ -554,23 +554,23 @@ while True:
       credit: { project: 'Case Zero Pocket Egg', by: 'NOCIV', url: 'https://nociv.co/casezero/build/', license: 'own design' },
       note: 'Print a photo at 26 x 26 mm (or trim one), lay it on the ledge and click the bezel in over it. The snap-fit back door (casezero-hatch-door.stl) pops out with a nail so you can swap the photo.' },
     { id: 'keycam', preset: true, play: 'keycam', name: 'Keychain Camera', level: 'Medium', cost: '~$15–$20', short: 'A chunky keyring cam with 3 side buttons', group: 'make', style: 'pudge',
-      line: 'A Pudge Cam keychain: ESP32-CAM with a 0.96 in OLED viewfinder and 3 side buttons: Shutter, Flash (the board\'s own LED) and Filter (normal, invert, high contrast).',
-      parts: [['esp32cam', 1], ['oled096', 1], ['tact12', 3]],
+      line: 'A Pudge Cam keychain: ESP32-CAM with a 0.96 in OLED viewfinder and 3 side buttons: Shutter (T1), Flash (T4, the board\'s own LED) and Filter (T5: normal, invert, high contrast).',
+      parts: [['esp32cam', 1], ['oled096', 1], ['tact12', 3]], board: 'camkey', names: { tact12: ['Shutter', 'Flash', 'Filter'] },
       credit: { project: 'DIY-Camera', by: 'derdacavga', url: 'https://github.com/derdacavga/DIY-Camera', license: 'see the repo' },
       links: [['espressif/esp32-camera', 'https://github.com/espressif/esp32-camera', 'Camera driver (comes with Arduino-ESP32)'], ['Adafruit SSD1306', 'https://github.com/adafruit/Adafruit_SSD1306', 'The OLED viewfinder'], ['derdacavga/DIY-Camera', 'https://github.com/derdacavga/DIY-Camera', 'A full camera project that saves to the SD card']],
-      note: 'The ESP32-CAM has no USB plug: Shop adds the $2 ESP32-CAM-MB programmer. Unplug the MB to fit the board in the shell. Flash (button on GPIO 13, never the GPIO 12 strapping pin) lights the LED on GPIO 4.',
+      note: 'The ESP32-CAM has no USB plug: Shop adds the $2 ESP32-CAM-MB programmer. Unplug the MB to fit the board in the shell. Shutter GPIO 13, Flash GPIO 14 (lights the LED on GPIO 4), Filter GPIO 15: never the GPIO 12 or GPIO 2 strapping pins. The OLED runs on 3V3 (never 5V), SDA on U0R, SCL on U0T: unplug its SDA wire if an upload ever fails.',
       code: [['keycam.ino', `// Keychain Camera starter (NOCIV). Board: AI Thinker ESP32-CAM, program it through the ESP32-CAM-MB.
 // Libraries: Adafruit SSD1306 + Adafruit GFX. esp_camera comes with Arduino-ESP32.
-// Wiring: OLED SDA 15, SCL 14 | Flash 13, Shutter 2, Filter 12: each button to GND | Flash LED is on the board (GPIO 4)
-// Same pins as the Wired view (buttons 2, 3, 4 = 13, 2, 12). Flash sits on the safe GPIO 13, not on strapping pin 12:
-// a button to GND can only pull 12 LOW (the normal boot level), so holding any button at power-on never blocks booting.
+// Wiring: OLED VCC 3V3 (never 5V), SDA U0R (GPIO 3), SCL U0T (GPIO 1) | Shutter (T1) 13, Flash (T4) 14, Filter (T5) 15: each button to GND
+// Same pins as the Wired view. No button sits on the GPIO 12 / GPIO 2 strapping pins, so nothing can block booting or flashing.
+// The OLED takes the serial pins, so this sketch prints nothing to the Serial Monitor. Flash LED is on the board (GPIO 4).
 #include "esp_camera.h"
 #include <Wire.h>
 #include <Adafruit_GFX.h>
 #include <Adafruit_SSD1306.h>
 
 Adafruit_SSD1306 oled(128, 64, &Wire, -1);
-const int FLASH_BTN = 13, SHUTTER = 2, FILTER_BTN = 12, FLASH_LED = 4;
+const int SHUTTER = 13, FLASH_BTN = 14, FILTER_BTN = 15, FLASH_LED = 4;
 int shots = 0, filter = 0;
 bool flashOn = false;
 const char *FN[3] = {"NORM", "INV", "HIGH"};
@@ -583,10 +583,9 @@ bool pressed(int pin) {
 }
 
 void setup() {
-  Serial.begin(115200);
   pinMode(SHUTTER, INPUT_PULLUP); pinMode(FLASH_BTN, INPUT_PULLUP); pinMode(FILTER_BTN, INPUT_PULLUP);
   pinMode(FLASH_LED, OUTPUT); digitalWrite(FLASH_LED, LOW);
-  Wire.begin(15, 14);
+  Wire.begin(3, 1);  // SDA U0R, SCL U0T
   oled.begin(SSD1306_SWITCHCAPVCC, 0x3C);
   camera_config_t c = {};
   c.pin_pwdn = 32; c.pin_reset = -1; c.pin_xclk = 0; c.pin_sccb_sda = 26; c.pin_sccb_scl = 27;
@@ -594,7 +593,7 @@ void setup() {
   c.pin_vsync = 25; c.pin_href = 23; c.pin_pclk = 22;
   c.xclk_freq_hz = 20000000; c.ledc_timer = LEDC_TIMER_0; c.ledc_channel = LEDC_CHANNEL_0;
   c.pixel_format = PIXFORMAT_GRAYSCALE; c.frame_size = FRAMESIZE_QQVGA; c.fb_count = 1;
-  if (esp_camera_init(&c) != ESP_OK) Serial.println("Camera not found");
+  if (esp_camera_init(&c) != ESP_OK) { oled.clearDisplay(); oled.setTextColor(SSD1306_WHITE); oled.setCursor(0, 0); oled.print("Camera not found"); oled.display(); while (true) delay(1000); }
 }
 
 void loop() {
@@ -618,7 +617,6 @@ void loop() {
   if (pressed(SHUTTER)) {
     if (flashOn) digitalWrite(FLASH_LED, HIGH);
     shots++;
-    Serial.printf("Shot %d (%s)\\r\\n", shots, FN[filter]);
     oled.invertDisplay(true); delay(80); oled.invertDisplay(false);
     digitalWrite(FLASH_LED, LOW);
   }
