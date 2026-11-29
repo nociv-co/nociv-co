@@ -80,7 +80,7 @@ const PLET = { lid: 'L', base: 'B', top: 'T', inside: 'I' };
 // Measured from the three reference models (bounding boxes, in mm): the photo-frame egg 42 x 50 (53 with its eyelet) x about 14 stacked; the pendulum-style
 // cam body 78 x 24 deep, about 56 tall with its cap; the pocket slate 43 x 62 x 6.7. Only the proportions are used: no badge, text or back art is kept.
 const KEYSZ = { egg: [42, 53], pudge: [78, 56], trek: [43, 62.4] }, isKey = () => !!KEYSZ[S.style], eggFat = () => S.style === 'egg' && !!S.eggFat;
-const KEYH = { egg: () => (eggFat() ? 22 : 11), pudge: () => 24, trek: () => 8 }; /* the thinnest each shell may be; parts inside still push it deeper */
+const KEYH = { egg: () => Math.max(eggFat() ? 22 : 11, driveH()), pudge: () => 24, trek: () => Math.max(8, driveH()) }; /* the thinnest each shell may be; parts inside still push it deeper */
 function keyFit(k) { const z = KEYSZ[S.style]; if (!z) return; k = k || (eggFat() ? 1.45 : 1); const g = 2 * (R.T + R.CLR + 1), w = z[0] * k - g, d = z[1] * k - g; /* Fat-Back scales W x D by 1.45: room for a 0.96 in OLED, an ESP32-C3 or Pico and 3 buttons */
   S.cols = Math.max(1, Math.floor(w / 20)); S.rows = Math.max(1, Math.floor(d / 20)); S.xw = +(w - S.cols * 20).toFixed(1); S.xd = +(d - S.rows * 20).toFixed(1); }
 const KEYSPOT = { // where the starter parts sit, as a share of the body (W, and D up to the eyelet): screen, the brain inside under it, 3 buttons
@@ -88,18 +88,29 @@ const KEYSPOT = { // where the starter parts sit, as a share of the body (W, and
   pudge: { scr: [0.34, 0.5], btn: [[0.8, 0.8], [0.8, 0.5], [0.8, 0.2]], low: 1 }, /* screen left, buttons down the right */
   trek: { scr: [0.5, 0.64], btn: [[0.2, 0.2], [0.5, 0.2], [0.8, 0.2]], low: 1 } }; /* a straight row at the bottom */
 function keyStart() { // the starter parts in the measured spots; the shell grows evenly (same proportions) only as far as they need
-  if (S.style === 'egg') S.eggFat = true; const K = KEYSPOT[S.style]; S.items = S.items.filter((i) => ['oled096', 'esp32c3', 'tact12'].indexOf(i.type) < 0);
+  if (S.style === 'egg') S.eggFat = true; if (S.style === 'trek') S.trekHold = false; const K = KEYSPOT[S.style]; S.items = S.items.filter((i) => ['oled096', 'esp32c3', 'tact12'].indexOf(i.type) < 0);
   const mk = (type, x, y, panel) => ({ id: ++uid, type, panel: panel || defaultPanel(PARTS()[type]), x, y, r: 0 }), set = [];
   for (let k = K.low; k <= 2.4; k += 0.05) { keyFit(k); const d = dims(), bw = S.style === 'pudge' ? d.W - 9 : d.W, bh = S.style === 'egg' ? d.D - 9 : d.D;
     set.length = 0; set.push(mk('oled096', bw * K.scr[0], bh * K.scr[1]), mk('esp32c3', bw * K.scr[0], bh * K.scr[1], 'inside')); K.btn.forEach(([fx, fy]) => set.push(mk('tact12', bw * fx, bh * fy)));
     const keep = S.items, a0 = S.add; S.items = keep.concat(set); let ok = false; for (let a = 0; a <= 12 && !ok; a += 2) { S.add = a0 + a; ok = !allProblems().length; } /* deeper before wider: the brain tucks under the screen */
     if (ok) break; S.items = keep; S.add = a0; }
   if (S.items.indexOf(set[0]) < 0) { S.items = S.items.concat(set); reflow(); if (allProblems().length) fitAll(); } else { syncAll(); keepInside(); } }
+// Storage / Holder: a pocket for one real drive or card. Inside = its size + 0.6 mm + the clearance setting, lying along the shell's height, in a 1.2 mm cradle.
+const DRIVES = [['flair', 'SanDisk Ultra Flair', 43, 13, 7], ['glide', 'SanDisk Cruzer Glide', 59.4, 21.8, 8.4], ['xpro', 'SanDisk Extreme PRO', 71, 21, 11], ['barplus', 'Samsung BAR Plus', 40.1, 15.5, 12], ['sd', 'SD / microSD Card', 32, 24, 2.1]];
+const holderMode = () => (S.style === 'egg' && !S.eggFat) || (S.style === 'trek' && !!S.trekHold), driveRow = () => (holderMode() && DRIVES.find((x) => x[0] === S.drive)) || null;
+const driveH = () => { const r = driveRow(); return r ? Math.ceil(R.F + r[4] + 0.6 + tolOf() + R.LT + 0.6) : 0; }; /* the floor, the drive, its room, the deck */
+function drivePocket() { const r = driveRow(); if (!r) return null; const d = dims(), c = 0.6 + tolOf(), L = r[2] + c, w = r[3] + c, cx = d.W / 2, cy = (S.style === 'egg' ? d.D - 9 : d.D - 11) / 2; /* below the egg's eyelet, below the slate's vents */
+  const inner = G.rect(cx - w / 2, cy - L / 2, cx + w / 2, cy + L / 2), outer = G.rect(cx - w / 2 - 1.2, cy - L / 2 - 1.2, cx + w / 2 + 1.2, cy + L / 2 + 1.2), lift = G.rect(cx + w / 2 - 1, cy - 6, cx + w / 2 + 2, cy + 6); /* a thumb gap on one long side to lift it out */
+  return { walls: G.diff([outer], [inner, lift]), outer, L, w, t: r[4] + c, name: r[1] }; }
+function driveFit() { if (!driveRow()) return; for (let k = 1; k <= 2.5; k += 0.05) { keyFit(k); const pk = drivePocket(); if (G.inside([pk.outer], G.offset(outline(), -(R.T + 0.4)))) return; } } /* grow the shell evenly only as far as the pocket needs */
+function setDrive(v) { S.drive = v === 'none' ? '' : v; keySize(); reflow(); save(); render(); const pk = drivePocket(); tag(pk ? pk.name + ' pocket ' + pk.w.toFixed(1) + ' x ' + pk.L.toFixed(1) + ' x ' + pk.t.toFixed(1) + ' mm. Shell ' + Math.round(dims().W) + ' x ' + Math.round(dims().D) + ' x ' + geom().H + ' mm' : 'No drive pocket'); }
+function keySize() { keyFit(); driveFit(); }
 // the trims each shell prints in its second color: the screen or photo bezel (snaps into the deck window), the cam's top cap, the slate's inner frame
 function keyWindow() { const sc = S.items.find((i) => i.panel === homePanel() && PP(i) && PP(i).screen), d = dims(); if (sc) { const c = PP(sc).cut || { w: PP(sc).w, h: PP(sc).h }; return { x: sc.x, y: sc.y, w: c.w, h: c.h, r: sc.r || 0, own: false }; }
   if (S.style !== 'egg') return null; const s = Math.min(26, d.W - 16, d.D - 26); return { x: d.W / 2, y: (d.D - 9) * 0.56, w: s, h: s, r: 0, own: true }; } /* Photo / SD Holder: a square photo window */
 function keyHtml() { if (!isKey()) return ''; const d = dims();
-  return '<p class="note keep" style="margin:6px 0">' + Math.round(d.W) + ' x ' + Math.round(d.D) + ' x ' + geom().H + ' mm. Our own shell: smooth, plain back, no badges or text.</p>' + (S.style === 'egg' ? '<div class="row"><b>Back</b>' + seg('eggFat', [['0', 'Photo / SD Holder'], ['1', 'Fat-Back / Scale Up']], S.eggFat ? '1' : '0') + '</div>' + (S.eggFat ? '' : '<div class="row"><b>Slot</b>' + seg('eggSlot', [['0', 'None'], ['1', 'SD / USB slot']], S.ports.some((p) => p.key === 'eggslot') ? '1' : '0') + '</div>') : '')
+  return '<p class="note keep" style="margin:6px 0">' + Math.round(d.W) + ' x ' + Math.round(d.D) + ' x ' + geom().H + ' mm. Our own shell: smooth, plain back, no badges or text.</p>' + (S.style === 'egg' ? '<div class="row"><b>Back</b>' + seg('eggFat', [['0', 'Storage / Holder'], ['1', 'Fat-Back / Scale Up']], S.eggFat ? '1' : '0') + '</div>' + (S.eggFat ? '' : '<div class="row"><b>Slot</b>' + seg('eggSlot', [['0', 'None'], ['1', 'SD / USB slot']], S.ports.some((p) => p.key === 'eggslot') ? '1' : '0') + '</div>') : '') + (S.style === 'trek' ? '<div class="row"><b>Use</b>' + seg('trekHold', [['0', 'Electronics'], ['1', 'Storage / Holder']], S.trekHold ? '1' : '0') + '</div>' : '')
+    + (holderMode() ? '<p class="h" style="margin-top:8px">Fits Drive</p><select class="txt" data-drive="1" style="width:100%;height:40px;border:1.5px solid #1a1a1a;border-radius:10px;padding:0 8px;font:700 15px var(--sys)">' + [['none', 'None (empty)']].concat(DRIVES.map((x) => [x[0], x[1] + ' (' + x[2] + ' \u00d7 ' + x[3] + ' \u00d7 ' + x[4] + ' mm)'])).map((o) => '<option value="' + o[0] + '"' + ((S.drive || 'none') === o[0] ? ' selected' : '') + '>' + esc(o[1]) + '</option>').join('') + '</select>' + (driveRow() ? '<p class="note">Pocket ' + drivePocket().w.toFixed(1) + ' \u00d7 ' + drivePocket().L.toFixed(1) + ' \u00d7 ' + drivePocket().t.toFixed(1) + ' mm: the drive + 0.6 mm + your ' + tolOf() + ' mm clearance. The shell grows to fit it.</p>' : '') : '')
     + '<button class="btn" data-act="keyStart" style="margin-top:6px">Fill it: 0.96 in OLED + ESP32-C3 + 3 buttons</button>'; }
 function keyTrims() { if (!isKey() || S.material === 'wood') return []; const out = [], tol = tolOf(), win = keyWindow();
   if (win && S.style !== 'trek') { const w = win.r % 2 ? win.h : win.w, h = win.r % 2 ? win.w : win.h, lip = 0.8;
@@ -406,10 +417,12 @@ function halfFor(panel, h) {
     if (ch && !hasA()) { const p2 = wallPort(ch, R.F + 1.5); if (port) port2 = p2; else port = p2; }
   }
   const hingeOn = isClam() && S.hinge === 'printed', lk = looksFor(panel);
-  return G.buildHalf({ noPosts: isKey(), inset: S.inset || 0, style: S.style, W: d.W, D: d.D, H: lid ? h.Hl : h.H, recess: lid ? h.recessL : h.recess, parts, inside, port, port2, deco: !lid && panel === homePanel() ? decoPolys() : [], decoOut: lid && isClam() ? decoPolys('lid') : [],
+  const built = G.buildHalf({ noPosts: isKey(), inset: S.inset || 0, style: S.style, W: d.W, D: d.D, H: lid ? h.Hl : h.H, recess: lid ? h.recessL : h.recess, parts, inside, port, port2, deco: !lid && panel === homePanel() ? decoPolys() : [], decoOut: lid && isClam() ? decoPolys('lid') : [],
     top: lk.top, bottom: lk.bottom, walls: lk.walls, snap: S.snap, deckMag: !S.snap && !!S.deckMag, hatch: !lid && panel === homePanel() ? hatchKind() : null, hatchTol: tolOf(), hatchPack: hpack(),
     mounts: !lid && panel === homePanel() ? activeMounts() : lid && isClam() ? activeLidMounts() : [], art: !lid && panel === homePanel() ? wallArt() : [], ports: (!lid && panel === homePanel() ? activePorts().concat(autoPorts()) : []).concat(isClam() ? wireNotch(lid ? 'lid' : 'base') : []), duct: !lid && isClam() && S.wpass === 'channel' ? wireDuct() : null,
     magnets: isClam() && S.magnets, hinge: { on: hingeOn, side: S.style === 'small' ? (S.hside === 'right' ? 'right' : 'left') : 'back' }, hingeSet: lid ? 'b' : 'a' });
+  if (!lid) { const pk = drivePocket(); if (pk) built.tray.push({ polys: pk.walls, z0: R.F, z1: Math.min(R.F + pk.t, built.deckZ - 0.3) }); } /* the drive's cradle on the floor */
+  return built;
 }
 // Swap panels: a frame (a ledge round the inside of the box) stays put; each insert plate drops into it and is held at the 4 corners by M3 screws or 6 x 3 mm magnets.
 // Every insert has the same outline and the same corner holes, so any of them fits the same frame.
@@ -1154,7 +1167,7 @@ $('pane').addEventListener('input', (e) => {
   if (t.id === 'c1') { S.look.c1 = t.value; save(); if (T3) T3.key = ''; draw(); }
   if (t.id === 'c2') { S.look.c2 = t.value; save(); if (T3) T3.key = ''; draw(); }
 });
-$('pane').addEventListener('change', (e) => {
+$('pane').addEventListener('change', (e) => { if (e.target.dataset && e.target.dataset.drive) { setDrive(e.target.value); return; }
   if (e.target.dataset && e.target.dataset.bcat) { S.bcat = e.target.value; const bc = BCAT.find((c) => c[0] === S.bcat); if (bc && bc[2] && bc[2].indexOf(recipeFn() || 'test') < 0) { S.beh = bc[2][0]; actsFill(true); testReset(); } save(); render(); return; }
   if (e.target.dataset && e.target.dataset.swapto) { swapType(S.items.find((i) => i.id === +e.target.dataset.swapto), e.target.value); return; }
   if (e.target.dataset && e.target.dataset.kidtype) { const k = S.items.find((i) => i.id === +e.target.dataset.kidtype); if (k) { snapU(); k.type = e.target.value; k.panel = CZ.PARTS[k.type].cat === 'brain' ? 'inside' : (boardOf(k) ? boardOf(k).panel : homePanel()); S.pins = {}; } save(); render(); return; }
@@ -1164,7 +1177,7 @@ $('pane').addEventListener('change', (e) => {
   if (e.target.id === 'mmw' || e.target.id === 'mmd') { const w = e.target.id === 'mmw', v = parseFloat(e.target.value), m = 2 * (R.T + R.CLR + 1); /* a typed size: whole 20 mm squares, plus the odd millimetres */
     if (v > 0) { const q = Math.max(2, Math.min(24, Math.floor((v - m + 1e-6) / 20))); S[w ? 'cols' : 'rows'] = q; S[w ? 'xw' : 'xd'] = Math.max(0, Math.min(19.9, Math.round((v - m - q * 20) * 10) / 10)); reflow(); } save(); render(); return; }
   if (e.target.id === 'wallT') { const v = parseFloat(e.target.value); if (v > 0) { const t = Math.max(2, Math.min(5, Math.round(v * 10) / 10)); S.wallT = t === 2.4 || t === 3.2 ? null : t; if (!S.wallT) S.walls = t === 3.2 ? 'tough' : 'normal'; applyWalls(); reflow(); } save(); render(); return; }
-  if (e.target.id === 'tolIn') { const v = parseFloat(e.target.value); if (v > 0) { S.tol = Math.max(0.05, Math.min(0.6, Math.round(v * 100) / 100)); applyWalls(); reflow(); } save(); render(); return; }
+  if (e.target.id === 'tolIn') { const v = parseFloat(e.target.value); if (v > 0) { S.tol = Math.max(0.05, Math.min(0.6, Math.round(v * 100) / 100)); applyWalls(); driveFit(); reflow(); } save(); render(); return; }
   if (e.target.id === 'adjPart') { S.adjSel = +e.target.value; save(); render(); return; }
   if (e.target.id === 'bedW' || e.target.id === 'bedD') { const v = parseFloat(e.target.value); if (v > 0) { S.printer = 'custom'; S.bed[e.target.id === 'bedW' ? 0 : 1] = Math.max(80, Math.min(1000, Math.round(v))); reflow(); } save(); render(); tag('Your bed: ' + S.bed[0] + ' x ' + S.bed[1] + ' mm'); return; }
   if (e.target.id === 'qrIn') { const f = e.target.files[0]; e.target.value = ''; if (f) scanPrinter(f); return; }
@@ -1220,7 +1233,7 @@ $('pane').addEventListener('click', (e) => {
   if (d.sel) { sel = +d.sel; HL = sel; PSEL = null; render(); return; }
   if (d.delmine) { delete S.mine[d.delmine]; S.items = S.items.filter((i) => i.type !== d.delmine); save(); render(); return; }
   if (d.style && S.lockBox) { tag('The box is kept. Unlock it below to pick another shape.'); return; }
-  if (d.style) { S.picked = true; S.style = d.style; const z = SIZES[S.style]; S.cols = z[0]; S.rows = z[1]; S.xw = S.xd = 0; keyFit(); if (UPRIGHT[S.style]) S.snap = true; /* the front plate snaps on */ reflow(); if (allProblems().length) fitAll(); /* the new shape is too small for what is in it: grow it until everything fits */ save(); render(); return; }
+  if (d.style) { S.picked = true; S.style = d.style; const z = SIZES[S.style]; S.cols = z[0]; S.rows = z[1]; S.xw = S.xd = 0; keySize(); if (UPRIGHT[S.style]) S.snap = true; /* the front plate snaps on */ reflow(); if (allProblems().length) fitAll(); /* the new shape is too small for what is in it: grow it until everything fits */ save(); render(); return; }
   if (d.printer) { setPrinter(d.printer); QRMSG = ''; save(); render(); return; }
   if (d.mat) { S.material = d.mat; const m = CZ.MATERIALS.find((x) => x[0] === d.mat); if (m[3].indexOf(S.join) < 0) S.join = m[3][0]; if (S.join === 'dovetail') S.tab3 = 'dovetail'; save(); render(); return; }
   if (d.tex) { S.look.tex[S.look.texFace].kind = d.tex; save(); render(); return; }
@@ -1371,11 +1384,13 @@ $('pane').addEventListener('click', (e) => {
     if (k === 'plip') { const q = S.mpan.list[S.mpan.cur]; S.pw = v === 'cover' ? q.lip.w + 1 : q.w; S.pd = v === 'cover' ? q.lip.h + 1 : q.h; q.cover = v === 'cover'; reflow(); save(); render(); tag(v === 'cover' ? 'The panel covers the rim: ' + q.lip.w + ' x ' + q.lip.h + ' mm' : 'The panel drops into the opening'); return; }
     if (k === 'xmode') { S.xmode = v; FILES = []; save(); render(); tag(v === 'skel' ? 'Skeleton Test: a fast 1 mm frame to check the fit' : 'Full Solid: the real case'); return; }
     if (k === 'swapMount') { S.swap.mount = v; save(); render(); return; }
-    if (k === 'eggFat') { S.eggFat = v === '1'; keyFit(); reflow(); if (allProblems().length) fitAll(); save(); render(); tag(S.eggFat ? 'Fat-Back: ' + Math.round(dims().W) + ' x ' + Math.round(dims().D) + ' mm, deep enough for a 0.96 in OLED and an ESP32-C3 or Pico' : 'Photo / SD Holder: thin, no electronics'); return; }
+    if (k === 'drive') { setDrive(v); return; }
+    if (k === 'trekHold') { S.trekHold = v === '1'; keySize(); reflow(); save(); render(); return; }
+    if (k === 'eggFat') { S.eggFat = v === '1'; keySize(); reflow(); if (allProblems().length) fitAll(); save(); render(); tag(S.eggFat ? 'Fat-Back: ' + Math.round(dims().W) + ' x ' + Math.round(dims().D) + ' mm, deep enough for a 0.96 in OLED and an ESP32-C3 or Pico' : 'Photo / SD Holder: thin, no electronics'); return; }
     if (k === 'eggSlot') { S.ports = S.ports.filter((p) => p.key !== 'eggslot'); if (v === '1') { const g0 = R.T + R.CLR + 1, u = Math.max(0, Math.round((dims().W / 2 - g0) / 20 - 0.5)), p = { id: S.ports.length + 1, key: 'eggslot', kind: 'p_usbc', face: 'front', anchor: { u, v: 0, du: +(dims().W / 2 - (g0 + (u + 0.5) * 20)).toFixed(2), dz: 0 } }; if (portBlocked(p)) { tag('No room for the slot: ' + portBlocked(p)); } else S.ports.push(p); } save(); render(); return; }
     if (k === 'tripodOn') { tripodBottom(v === '1'); save(); render(); return; }
     if (k === 'm_face' || k === 'm_type' || k === 'm_view' || k === 'm_pface') { mnt()[k.slice(2)] = v; save(); render(); return; }
-    if (k === 'tol') { if (v === 'c') S.tolC = true; else { S.tolC = false; S.tol = +v; } applyWalls(); reflow(); save(); render(); return; }
+    if (k === 'tol') { if (v === 'c') S.tolC = true; else { S.tolC = false; S.tol = +v; } applyWalls(); driveFit(); reflow(); save(); render(); return; }
     if (k === 'fmt') { S.fmt = v; save(); sg.querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', String(x === b))); $('fileList').querySelectorAll('[data-f]').forEach((x) => { const f = FILES[+x.dataset.f]; if (f) x.textContent = 'Save ' + f.label + fmtTag(f); }); return; }
     if (k === 'layer') { S.layer = v; save(); render(); return; }
     if (k === 'magnets') S.magnets = v === '1'; else if (k === 'snap') { S.snap = v === '1'; S.deckMag = v === 'mag'; } else if (k === 'hatch') S.hatch = v; else if (k === 'hpack') S.hpack = v || null; else if (k === 'spring') S.spring = v === '1';
