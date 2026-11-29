@@ -177,7 +177,7 @@ export function makeBoard(spec) {
   // which nets the parts use
   const used = {}; (spec.groups || []).forEach((g) => g.pads.forEach((p) => { used[p.net] = 1; })); (spec.fixed || []).forEach((f) => { if (f.net) used[f.net] = 1; }); if (spec.diode) { used[spec.diodeNet || 'VSYS'] = 1; used.GND = 1; }
   // 1. the Pico
-  for (const q of picoPads) { const i = I(q.x), j = J(q.y); if (i < 0 || j < 0 || i >= nx || j >= ny || !okCell[id(i, j)]) return { ok: false, errors: ['The brain sits too close to a wall or a corner post for the board to reach all its pins. Move it in a little in Arrange.'] }; }
+  for (const q of picoPads) { const i = I(q.x), j = J(q.y); if (i < 0 || j < 0 || i >= nx || j >= ny || !okCell[id(i, j)]) return { ok: false, errors: ['The brain sits too close to a wall or a corner post for the board to reach all its pins. Move it in a little in DESIGN -> 2. Parts.'] }; }
   const gndSeeds = [];
   picoPads.forEach((q) => { const nm = q.name === 'GND' ? 'GND' : used[q.name] ? q.name : null; const k = addPad(I(q.x), J(q.y), nm, q.name, 'pico'); if (q.name === 'GND') gndSeeds.push(k); });
   if (netId.GND) nets[netId.GND].pre = gndSeeds; // the Pico joins all its GND pins inside itself
@@ -233,7 +233,7 @@ export function makeBoard(spec) {
         [s1, s2].forEach((sg) => { stubs.push({ x1: sg[0], y1: sg[1], x2: sg[2], y2: sg[3], net: p.net }); mark([sg, STUB / 2], p.net, false); });
         anchors.push({ x: ax, y: ay, net: p.net }); const ob = own[1][id(i, j)], k = addPad(i, j, null, p.ref, 'anchor'), a = pads[pads.length - 1];
         a.net = p.net; own[0][k] = p.net; nets[p.net].pads.push(k); own[1][k] = ob; kind[1][k] = 0; isAnch[k] = 1; /* top only: the bottom layer may pass under it */ a.anchor = true; a.d = ANCH; mark([[ax, ay, ax, ay], ANCH / 2], p.net, false); done = true; break; }
-      if (!done) { errors.push('The built-in brain could not reach pad ' + p.ref + ' ' + (p.label || '') + '. Give it a little more room in Arrange.'); break; }
+      if (!done) { errors.push('The built-in brain could not reach pad ' + p.ref + ' ' + (p.label || '') + '. Give it a little more room in DESIGN -> 2. Parts.'); break; }
     }
     if (errors.length) return { ok: false, errors };
   }
