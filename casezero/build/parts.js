@@ -97,6 +97,17 @@
       tip: 'Room for hundreds of sound clips. SPI: SCK, MOSI, MISO and CS. Get the one with a 3.3V regulator and level shifter (VCC to 5V), it works on a 5V Uno and a 3.3V Pico.', price: 2, src: 'Common Catalex style microSD module: about 42 x 24 mm. Sellers differ, measure yours.', url: '' },
     lipo1200: { cat: 'power', name: 'Battery, flat LiPo 1200 mAh', short: 'Battery', w: 62, h: 34, depth: 6, inside: true, holes: [], link: 'plug', check: true, mah: 1200,
       tip: 'Rechargeable, with a small JST plug. Buy one with a protection circuit. Hold it down with double sided tape, never a screw, and never bend or poke it. Red and black are swapped on some sellers: check before you plug it in.', price: 10, src: 'Adafruit 258: about 62 x 34 x 5 mm. Sellers differ, measure yours.', url: 'https://www.adafruit.com/product/258' },
+    /* Mini Holo-Fan: the spinning blade carries its own brain, LEDs, Hall switch and battery plug; the ring holds the motor and the magnet */
+    holoblade: { cat: 'out', name: 'Holo-Fan blade PCB, 5 pack (factory assembled: 16 x APA102, ESP32-C3-MINI-1, Hall switch, JST-PH)', short: 'POV blade', w: 110, h: 14, depth: 4, inside: true, holes: [], link: 'plug',
+      tip: 'Made in 04 BOARD: Gerbers, BOM.csv and CPL.csv for a 110 x 14 mm blade. Factories make 5 at a time: one to spin, four spares.', price: 14, src: 'Case Zero Holo-Fan blade, 110 x 14 x 1.6 mm' },
+    motor130: { cat: 'move', name: '5V DC motor, 130 size (2.0 mm shaft)', short: '5V motor', w: 20.4, h: 15.2, depth: 25, inside: true, holes: [], link: 'solder',
+      tip: 'Pushes into the ring hub from the back. Power it from USB 5 V with a switch in the lead. The blade presses on the 2.0 mm shaft.', price: 2, src: 'FA-130 style motor: 20.4 x 15.2 x 25 mm body, 6.15 mm boss, 2.0 mm shaft' },
+    hall5032: { cat: 'sense', name: 'Hall switch (DRV5032, SOT-23), spare', short: 'Hall sensor', w: 3, h: 3, depth: 1, inside: true, holes: [], link: 'solder',
+      tip: 'Already on the assembled blade. It clicks low each time it passes the magnet at 12 o\'clock: that is how the code knows where up is.', price: 1, src: 'DRV5032FB, SOT-23' },
+    lipo150: { cat: 'out', name: 'Small LiPo, 3.7 V 150 mAh with JST-PH plug', short: 'Small LiPo', w: 30, h: 12, depth: 4, inside: true, holes: [], link: 'plug',
+      tip: 'Rides on the blade\'s right arm, taped flat: its weight balances the module on the left arm. Check red is + on the plug before you plug it in.', price: 5, src: '301230 LiPo, about 30 x 12 x 3 mm' },
+    mag63: { cat: 'sense', name: 'Magnets, 6 x 3 mm neodymium, 10 pack', short: '6x3 magnets', w: 6, h: 6, depth: 3, inside: true, holes: [], link: 'glue',
+      tip: 'One presses into the pocket on the ring\'s top spoke, front face. Spares tune the balance: a dab of glue on the lighter arm.', price: 3, src: '6 x 3 mm N52 disc' },
     lipo500: { cat: 'power', name: 'Battery, flat LiPo 500 mAh', short: 'Small battery', w: 36, h: 29, depth: 6, inside: true, holes: [], link: 'plug', check: true, mah: 500,
       tip: 'Half the size, less than half the run time. Same care as the big one: protection circuit, tape not screws, check red and black.', price: 8, src: 'Adafruit 1578: about 36 x 29 x 4.75 mm. Sellers differ, measure yours.', url: 'https://www.adafruit.com/product/1578' },
     liposhim: { cat: 'power', name: 'Pico charger (LiPo SHIM for Pico)', short: 'Pico charger', w: 21, h: 21, depth: 7, inside: true, holes: [], link: 'solder', charger: true,
@@ -537,27 +548,29 @@ while True:
       parts: [],
       credit: { project: 'Case Zero Pocket Egg', by: 'NOCIV', url: 'https://nociv.co/casezero/build/', license: 'own design' },
       note: 'Pocket = the drive + 0.6 mm + your clearance setting. Pick another drive or an SD card in DESIGN, 1. Shape, Fits Drive.' },
-    { id: 'photokey', preset: true, printOnly: true, play: 'print', name: 'Photo Frame Keychain', level: 'Easy', cost: 'Print only · ~$0.50 PLA', short: 'A thin egg with a snap-in photo bezel', group: 'desk', style: 'egg', key: { eggFat: false, drive: '', fidget: true },
+    { id: 'photokey', preset: true, printOnly: true, play: 'print', name: 'Photo Frame Keychain', level: 'Easy', cost: 'Print only · ~$0.50 PLA', short: 'A thin egg with a snap-in photo bezel', group: 'desk', style: 'egg', key: { eggFat: false, drive: '', fidget: true, hatch: 'snap', hpack: 'photo' },
       line: 'A thin Pocket Egg with a stepped, snap-in photo bezel in a second color and 3 clicky fidget buttons in a smile below it.',
       parts: [],
       credit: { project: 'Case Zero Pocket Egg', by: 'NOCIV', url: 'https://nociv.co/casezero/build/', license: 'own design' },
-      note: 'Print a photo at 26 x 26 mm (or trim one), lay it on the ledge and click the bezel in over it.' },
+      note: 'Print a photo at 26 x 26 mm (or trim one), lay it on the ledge and click the bezel in over it. The snap-fit back door (casezero-hatch-door.stl) pops out with a nail so you can swap the photo.' },
     { id: 'keycam', preset: true, play: 'keycam', name: 'Keychain Camera', level: 'Medium', cost: '~$15–$20', short: 'A chunky keyring cam with 3 side buttons', group: 'make', style: 'pudge',
       line: 'A Pudge Cam keychain: ESP32-CAM with a 0.96 in OLED viewfinder and 3 side buttons: Shutter, Flash (the board\'s own LED) and Filter (normal, invert, high contrast).',
       parts: [['esp32cam', 1], ['oled096', 1], ['tact12', 3]],
       credit: { project: 'DIY-Camera', by: 'derdacavga', url: 'https://github.com/derdacavga/DIY-Camera', license: 'see the repo' },
       links: [['espressif/esp32-camera', 'https://github.com/espressif/esp32-camera', 'Camera driver (comes with Arduino-ESP32)'], ['Adafruit SSD1306', 'https://github.com/adafruit/Adafruit_SSD1306', 'The OLED viewfinder'], ['derdacavga/DIY-Camera', 'https://github.com/derdacavga/DIY-Camera', 'A full camera project that saves to the SD card']],
-      note: 'The ESP32-CAM has no USB plug: Shop adds the $2 ESP32-CAM-MB programmer. Unplug the MB to fit the board in the shell. Flash uses the LED on GPIO 4.',
+      note: 'The ESP32-CAM has no USB plug: Shop adds the $2 ESP32-CAM-MB programmer. Unplug the MB to fit the board in the shell. Flash (button on GPIO 13, never the GPIO 12 strapping pin) lights the LED on GPIO 4.',
       code: [['keycam.ino', `// Keychain Camera starter (NOCIV). Board: AI Thinker ESP32-CAM, program it through the ESP32-CAM-MB.
 // Libraries: Adafruit SSD1306 + Adafruit GFX. esp_camera comes with Arduino-ESP32.
-// Wiring: OLED SDA 15, SCL 14 | Shutter 13, Flash 12, Filter 2: each button to GND | Flash LED is on the board (GPIO 4)
+// Wiring: OLED SDA 15, SCL 14 | Flash 13, Shutter 2, Filter 12: each button to GND | Flash LED is on the board (GPIO 4)
+// Same pins as the Wired view (buttons 2, 3, 4 = 13, 2, 12). Flash sits on the safe GPIO 13, not on strapping pin 12:
+// a button to GND can only pull 12 LOW (the normal boot level), so holding any button at power-on never blocks booting.
 #include "esp_camera.h"
 #include <Wire.h>
 #include <Adafruit_GFX.h>
 #include <Adafruit_SSD1306.h>
 
 Adafruit_SSD1306 oled(128, 64, &Wire, -1);
-const int SHUTTER = 13, FLASH_BTN = 12, FILTER_BTN = 2, FLASH_LED = 4;
+const int FLASH_BTN = 13, SHUTTER = 2, FILTER_BTN = 12, FLASH_LED = 4;
 int shots = 0, filter = 0;
 bool flashOn = false;
 const char *FN[3] = {"NORM", "INV", "HIGH"};
@@ -610,6 +623,92 @@ void loop() {
     digitalWrite(FLASH_LED, LOW);
   }
 }
+`]] },
+    { id: 'holofan', preset: true, play: 'holofan', name: 'Mini Holo-Fan', level: 'Medium', cost: '~$22–$28', short: 'A spinning LED blade that floats words in the air', group: 'desk', style: 'holo', size: [6, 6],
+      line: 'A 110 mm POV blade with 16 APA102 LEDs and an ESP32-C3 spins on a 5 V motor inside a 125 mm printed ring. A Hall sensor and a magnet at 12 o\'clock lock the picture in place, so NOCIV, a cube or a star floats in the air.',
+      parts: [['motor130', 1], ['holoblade', 1], ['hall5032', 1], ['lipo150', 1], ['mag63', 1]],
+      place: [['holoblade', 62.5, 70.5, 0], ['motor130', 62.5, 40, 0], ['hall5032', 40, 100, 0], ['lipo150', 85, 100, 0], ['mag63', 62.5, 108, 0]],
+      credit: { project: 'Case Zero Holo-Fan', by: 'NOCIV', url: 'https://nociv.co/casezero/build/', license: 'own design' },
+      links: [['FastLED', 'https://github.com/FastLED/FastLED', 'Drives the APA102 LEDs (Library Manager: FastLED)'], ['Arduino-ESP32', 'https://github.com/espressif/arduino-esp32', 'Board package: ESP32C3 Dev Module, USB CDC On Boot: Enabled']],
+      note: 'Spin it only inside the ring and keep fingers out. Balance the blade first: tape the LiPo on the right arm until it rests level on the shaft. Flash it through the D+, D- and GND pads on the back.',
+      code: [['holofan.ino', `// Mini Holo-Fan (NOCIV). Board: ESP32C3 Dev Module (USB CDC On Boot: Enabled). Library: FastLED.
+// The blade: 16 x APA102 in one chain, LED 1 at the left tip to LED 16 at the right tip. DATA GPIO 6, CLOCK GPIO 4, Hall switch GPIO 3 (low at the magnet).
+// Both arms draw: each half turn the far arm paints the other half of the picture, so the picture is twice as bright and steady.
+// Spin it clockwise (seen from the front) so the word reads left to right; if it reads backwards, swap the motor wires.
+#include <FastLED.h>
+
+#define NUM_LEDS 16
+#define DATA_PIN 6
+#define CLOCK_PIN 4
+#define HALL_PIN 3
+#define COLUMNS 120              // slices per turn
+CRGB leds[NUM_LEDS];
+
+const char *WORDS = "NOCIV";     // change this: the word that floats in the air (A to Z)
+int mode = 0;                    // 0 text, 1 cube, 2 star. Send 0, 1 or 2 over USB serial to switch
+volatile uint32_t lastPass = 0, turnUs = 40000;  // the time of one turn, measured at the magnet
+
+void IRAM_ATTR atMagnet() {
+  uint32_t now = micros();
+  if (now - lastPass > 5000) { turnUs = now - lastPass; lastPass = now; }
+}
+
+// 5 x 7 font, one byte per column, A to Z
+const uint8_t FONT[26][5] = {
+  {0x7E, 0x11, 0x11, 0x11, 0x7E}, {0x7F, 0x49, 0x49, 0x49, 0x36}, {0x3E, 0x41, 0x41, 0x41, 0x22}, {0x7F, 0x41, 0x41, 0x22, 0x1C}, {0x7F, 0x49, 0x49, 0x49, 0x41},
+  {0x7F, 0x09, 0x09, 0x09, 0x01}, {0x3E, 0x41, 0x49, 0x49, 0x7A}, {0x7F, 0x08, 0x08, 0x08, 0x7F}, {0x00, 0x41, 0x7F, 0x41, 0x00}, {0x20, 0x40, 0x41, 0x3F, 0x01},
+  {0x7F, 0x08, 0x14, 0x22, 0x41}, {0x7F, 0x40, 0x40, 0x40, 0x40}, {0x7F, 0x02, 0x0C, 0x02, 0x7F}, {0x7F, 0x04, 0x08, 0x10, 0x7F}, {0x3E, 0x41, 0x41, 0x41, 0x3E},
+  {0x7F, 0x09, 0x09, 0x09, 0x06}, {0x3E, 0x41, 0x51, 0x21, 0x5E}, {0x7F, 0x09, 0x19, 0x29, 0x46}, {0x46, 0x49, 0x49, 0x49, 0x31}, {0x01, 0x01, 0x7F, 0x01, 0x01},
+  {0x3F, 0x40, 0x40, 0x40, 0x3F}, {0x1F, 0x20, 0x40, 0x20, 0x1F}, {0x3F, 0x40, 0x38, 0x40, 0x3F}, {0x63, 0x14, 0x08, 0x14, 0x63}, {0x07, 0x08, 0x70, 0x08, 0x07},
+  {0x61, 0x51, 0x49, 0x45, 0x43}
+};
+
+// one slice of the picture: which of the 8 LEDs on an arm light (bit 7 = next to the shaft, bit 0 = the tip), and their color
+uint8_t slice(int c, CRGB &col) {
+  if (mode == 0) {                                  // the word, read across the top of the circle
+    int len = strlen(WORDS), i = (c + len * 3) % COLUMNS;   // centred on slice 0, straight up: tops of the letters at the tips
+    col = CHSV((c * 2 + millis() / 20) & 255, 200, 255);
+    if (i >= len * 6 || i % 6 == 5) return 0;
+    char ch = WORDS[i / 6];
+    if (ch < 'A' || ch > 'Z') return 0;
+    return FONT[ch - 'A'][i % 6];                   // 7 rows on the 7 LEDs nearest the tip
+  }
+  float a = c * TWO_PI / COLUMNS;
+  if (mode == 1) {                                  // a turning cube: a square outline, its radius by angle
+    float spin = a + millis() / 1500.0, k = fabs(cos(fmod(spin, HALF_PI) - QUARTER_PI));
+    int r = constrain((int)(5.0 * 0.7071 / k), 1, 7);
+    col = CRGB(0, 180, 255);
+    return (uint8_t)(1 << (7 - r));
+  }
+  float k = 0.5 + 0.5 * cos(5 * a);                 // a five point star, filled
+  int r = constrain((int)(2 + 5 * k), 1, 7);
+  col = CRGB(255, 200, 0);
+  return (uint8_t)(0xFF << (7 - r));
+}
+
+void setup() {
+  Serial.begin(115200);
+  FastLED.addLeds<APA102, DATA_PIN, CLOCK_PIN, BGR, DATA_RATE_MHZ(12)>(leds, NUM_LEDS);
+  FastLED.setBrightness(96);
+  pinMode(HALL_PIN, INPUT_PULLUP);
+  attachInterrupt(digitalPinToInterrupt(HALL_PIN), atMagnet, FALLING);
+  Serial.println("Holo-Fan: send 0, 1 or 2 for the word, the cube or the star");
+}
+
+void loop() {
+  if (Serial.available()) { char k = Serial.read(); if (k >= '0' && k <= '2') mode = k - '0'; }
+  uint32_t t = micros() - lastPass, turn = turnUs;
+  if (turn > 200000 || t > 400000) { FastLED.clear(); FastLED.show(); return; } // not spinning: stay dark
+  int c = (t % turn) * COLUMNS / turn;              // where the right arm points (0 = up, at the magnet)
+  int c2 = (c + COLUMNS / 2) % COLUMNS;             // the left arm, half a turn away
+  CRGB colR, colL;
+  uint8_t right = slice(c, colR), left = slice(c2, colL);
+  for (int i = 0; i < 8; i++) {
+    leds[8 + i] = ((right >> (7 - i)) & 1) ? colR : CRGB::Black;  // LEDs 9 to 16: shaft out to the right tip
+    leds[7 - i] = ((left >> (7 - i)) & 1) ? colL : CRGB::Black;   // LEDs 8 to 1: shaft out to the left tip
+  }
+  FastLED.show();
+}
 `]] }
   );
   // Community picks (Reddit, Instructables, maker blogs): cheap and well documented.
@@ -637,6 +736,7 @@ void loop() {
     ['pudge', 'Pudge Cam (Mini)', 'Chunky chamfered two-tone body that stands up: snap-on top cap, raised screen or lens bezel on the left, 3 buttons on the right, side keychain loop. Fits the Retro Cam and Mini electronics, or holds a USB drive or card', 'slate'],
     ['trek', 'Trek Slate (Pocket)', 'A thin chamfered pocket shell: snap-in inner frame, three vent slots at the top, a button row at the bottom and a smooth, plain back', 'slate'],
     ['deck', 'Deck', 'Cyberdeck or laptop: big screen in the lid, keyboard and controls in the base. Measure your keyboard in Brain', 'clam'],
+    ['holo', 'Holo-Fan Ring', 'A 125 mm protective ring that stands on a desk foot: 3 spokes, a hub for a 130-size 5 V motor, a 6 x 3 mm magnet pocket at 12 o\'clock for the POV blade\'s Hall sensor', 'slate'],
     ['panel', 'Panel', 'A flat panel for a box you already have: screen window, holes, notches for wires', 'panel']
   ];
   // Printers: [id, name, bed wide, bed deep, tall, brand, speed]. Sizes are the makers' published build volumes (checked Nov 2026).
