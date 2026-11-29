@@ -1422,7 +1422,7 @@ const cv = $('view'), g = cv.getContext('2d'); decoWire(); deco3dWire();
 let view = null; // current 2D mapping for taps
 function fit() { const r = cv.getBoundingClientRect(), d = Math.min(2, devicePixelRatio || 1); cv.width = Math.max(1, Math.round(r.width * d)); cv.height = Math.max(1, Math.round(r.height * d)); }
 // The 3D box: steps that show a flat picture also show the case in 3D in the top right corner. Tap it to make it big.
-let BIG3D = false, miniTimer = 0, FLOCK = 'spin', HALF = 'upper', VRMIN = (() => { try { return localStorage.getItem('cz_vring_min') === '1'; } catch (e) { return false; } })(); /* DESIGN 3D Face Lock: spin freely, or look straight at one face and drag parts on it */
+let BIG3D = false, miniTimer = 0, FLOCK = 'spin', VRLAST = 'top', HALF = 'upper', VRMIN = (() => { try { return localStorage.getItem('cz_vring_min') === '1'; } catch (e) { return false; } })(); /* DESIGN 3D Face Lock: spin freely, or look straight at one face and drag parts on it */
 const FLOCKS = [['spin', 'Spin'], ['top', 'Top'], ['back', 'Back'], ['left', 'Left'], ['right', 'Right'], ['bottom', 'Bottom']];
 const flockOn = () => FLOCK !== 'spin' && (PAGES[S.page] || {}).room === 'design' && (native3d() || BIG3D) && !deco3d() && !mountView() && !play3d() && !isPanel();
 const lowerView = () => HALF === 'lower' && (PAGES[S.page] || {}).room === 'design' && (native3d() || BIG3D) && !deco3d() && !mountView() && !play3d() && !isPanel(); /* View-Ring Lower: the upper lid is out of the way, so the tray's inside, 4 sides and bottom read clean */
@@ -2060,17 +2060,23 @@ function draw3d(isMini) {
   const sb = $('sb'), flat = BIG3D && !native3d();
   const vr = $('vring'); if (vr) { const on = (PAGES[S.page] || {}).room === 'design' && !MV && !isPanel(); vr.hidden = !on; /* CAD View-Ring: arrows snap to a side, the centre picks the half you edit */
     if (on) { const lo = HALF === 'lower', A = (k, ch, n, c) => '<button type="button" class="vr-' + c + '" data-flk="' + k + '" aria-label="' + n + '" title="' + n + '" aria-pressed="' + (FLOCK === k) + '">' + ch + '</button>', H = (k, ic) => '<button type="button" data-half="' + k + '" aria-label="Inspect the ' + k + ' half" title="' + (k === 'upper' ? 'Upper' : 'Lower: the lid is ghosted away') + '" aria-pressed="' + (HALF === k) + '">' + ic + '</button>';
-      const I = (d, w) => '<svg viewBox="0 0 16 16" width="' + (w || 14) + '" height="' + (w || 14) + '" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + d + '</svg>', CH = { n: '<path d="M4 10l4-4 4 4"/>', s: '<path d="M4 6l4 4 4-4"/>', w: '<path d="M10 4l-4 4 4 4"/>', e: '<path d="M6 4l4 4-4 4"/>' };
-      const BOX = (f) => I('<path d="M8 2.5l5 2.5v6L8 13.5 3 11V5z"/>' + (f === 't' ? '<path d="M3 5l5 2.5L13 5 8 2.5z" fill="currentColor"/>' : '<path d="M3 11l5 2.5 5-2.5M8 7.5v6" opacity=".5"/><path d="M3 11l5-2.5 5 2.5-5 2.5z" fill="currentColor"/>'));
-      const HALFI = (k) => I('<rect x="2.5" y="2.5" width="11" height="4.5" rx="1"' + (k === 'upper' ? ' fill="currentColor"' : '') + '/><rect x="2.5" y="9" width="11" height="4.5" rx="1"' + (k === 'lower' ? ' fill="currentColor"' : '') + '/>', 16); /* two stacked halves: the one you inspect is filled */
-      const vh = VRMIN ? '<button type="button" class="vr-tab" data-vmin="0" aria-label="Show the View-Cube" title="Show the View-Cube" aria-expanded="false">' + I(CH.e, 10) + '</button>'
-        : A('top', BOX('t'), lo ? 'Top: inside the tray' : 'Top of the lid', 't') + A('back', I(CH.n), 'Back side', 'n') + A('bottom', BOX('b'), lo ? 'Bottom of the base' : 'Underside of the lid', 'b') + A('left', I(CH.w), 'Left side', 'w')
-        + '<span class="vr-c" role="group" aria-label="Upper or Lower half">' + H('upper', HALFI('upper')) + H('lower', HALFI('lower')) + '</span>' + A('right', I(CH.e), 'Right side', 'e') + A('front', I(CH.s), 'Front side', 's')
-        + '<button type="button" class="vr-r" data-flk="spin" aria-label="Spin freely in 3D" title="Spin freely in 3D" aria-pressed="' + (FLOCK === 'spin') + '">' + I('<ellipse cx="8" cy="8" rx="6" ry="2.6"/><path d="M8 2v12" opacity=".55"/><path d="M11.6 4.4l1.6.9-.6 1.7"/>', 16) + '</button>'
-        + '<button type="button" class="vr-tab" data-vmin="1" aria-label="Tuck the View-Cube to the edge" title="Tuck to the edge" aria-expanded="true">' + I(CH.w, 10) + '</button>';
+      const I = (d, w, h, sw) => '<svg viewBox="0 0 ' + w + ' ' + (h || w) + '" width="' + w + '" height="' + (h || w) + '" fill="none" stroke="currentColor" stroke-width="' + (sw || 1.5) + '" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + d + '</svg>';
+      const CH = { n: '<path d="M5 9.5l3-3 3 3"/>', s: '<path d="M5 6.5l3 3 3-3"/>', w: '<path d="M9.5 5l-3 3 3 3"/>', e: '<path d="M6.5 5l3 3-3 3"/>' }; /* 6 px chevrons, 1.5 px stroke, centred on the 16 px / 4 px grid */
+      const BOX = (f) => I('<path d="M8 3l4 2v6l-4 2-4-2V5z"/>' + (f === 't' ? '<path d="M4 5l4 2 4-2-4-2z" fill="currentColor"/>' : '<path d="M4 11l4-2 4 2-4 2z" fill="currentColor"/>'), 16, 16, 1.25);
+      const HALFI = (k) => I(k === 'upper' ? '<rect x="4.5" y="3.5" width="19" height="9" rx="1.5"' + (HALF === 'upper' ? ' fill="currentColor"' : '') + '/>' : '<rect x="4.5" y="1.5" width="19" height="9" rx="1.5"' + (HALF === 'lower' ? ' fill="currentColor"' : '') + '/>', 28, 14, 1); /* stacked box: the half you inspect is solid, the other a 1 px outline */
+      const locked = FLOCK !== 'spin', PAD = I(locked ? '<rect x="2.75" y="6.25" width="8.5" height="6.5" rx="1.25" fill="currentColor" stroke="none"/><path d="M4.75 6.25V4.5a2.25 2.25 0 0 1 4.5 0v1.75"/>' : '<rect x="2.75" y="6.25" width="8.5" height="6.5" rx="1.25"/><path d="M4.75 6.25V4.5a2.25 2.25 0 0 1 4.5 0"/>', 14); /* 1-colour padlock: shut on a face, open for Free 3D Spin */
+      const tab = '<button type="button" class="vr-tab" data-vmin="' + (VRMIN ? '0' : '1') + '" aria-label="' + (VRMIN ? 'Show the View-Cube' : 'Tuck the View-Cube to the edge') + '" title="' + (VRMIN ? 'Show the View-Cube' : 'Tuck to the edge') + '" aria-expanded="' + !VRMIN + '"></button>';
+      const vh = tab + (VRMIN ? '' : '<div class="vr-body">'
+        + A('top', BOX('t'), lo ? 'Top: inside the tray' : 'Top of the lid', 't') + A('back', I(CH.n, 16), 'Back side', 'n')
+        + '<button type="button" class="vr-k" data-lock="1" aria-pressed="' + locked + '" aria-label="' + (locked ? 'Locked to the ' + FLOCK + ' face: tap for Free 3D Spin' : 'Free 3D Spin: tap to lock to a face') + '" title="' + (locked ? 'Locked to ' + FLOCK + ' (tap to spin freely)' : 'Free 3D Spin (tap to lock)') + '">' + PAD + '</button>'
+        + A('left', I(CH.w, 16), 'Left side', 'w')
+        + '<span class="vr-c" role="group" aria-label="Upper or Lower half">' + H('upper', HALFI('upper')) + H('lower', HALFI('lower')) + '</span>'
+        + A('right', I(CH.e, 16), 'Right side', 'e')
+        + A('bottom', BOX('b'), lo ? 'Bottom of the base' : 'Underside of the lid', 'b') + A('front', I(CH.s, 16), 'Front side', 's') + '</div>');
       vr.classList.toggle('min', VRMIN);
       if (vr.dataset.h !== vh) { vr.innerHTML = vh; vr.dataset.h = vh;
-        vr.querySelectorAll('[data-flk]').forEach((b) => { b.onclick = (e) => { e.stopPropagation(); FLOCK = b.dataset.flk; if (!native3d()) BIG3D = true; render(); }; });
+        vr.querySelectorAll('[data-flk]').forEach((b) => { b.onclick = (e) => { e.stopPropagation(); FLOCK = VRLAST = b.dataset.flk; if (!native3d()) BIG3D = true; render(); }; });
+        vr.querySelectorAll('[data-lock]').forEach((b) => { b.onclick = (e) => { e.stopPropagation(); if (FLOCK === 'spin') FLOCK = VRLAST; else { VRLAST = FLOCK; FLOCK = 'spin'; } if (!native3d()) BIG3D = true; render(); }; });
         vr.querySelectorAll('[data-half]').forEach((b) => { b.onclick = (e) => { e.stopPropagation(); HALF = b.dataset.half; if (!native3d()) BIG3D = true; render(); }; });
         vr.querySelectorAll('[data-vmin]').forEach((b) => { b.onclick = (e) => { e.stopPropagation(); VRMIN = b.dataset.vmin === '1'; try { localStorage.setItem('cz_vring_min', VRMIN ? '1' : '0'); } catch (x) {} render(); }; }); } } }
   const flk = '';
