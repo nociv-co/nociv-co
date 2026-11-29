@@ -57,8 +57,19 @@ export function outline(style, W, D) {
   if (style === 'camera') return [rrect(0, 0, W, D, 10)];
   if (style === 'panel') return [rrect(0, 0, W, D, 3)];
   if (style === 'egg' || style === 'pudge' || style === 'trek') return keyOutline(style, W, D);
+  if (style === 'holo') return union([circle(W / 2, D - HOLO.R, HOLO.R, 128), rect(W / 2 - HOLO.TAB[0] / 2, D - 2 * HOLO.R - 8, W / 2 + HOLO.TAB[0] / 2, D - 2 * HOLO.R + 6)]); /* the ring's footprint, solid: what the layout and the bed see */
   return [rrect(0, 0, W, D, 6)];
 }
+// ---------- Mini Holo-Fan: the protective ring (125 mm shroud, Y spokes, 130-size 5 V motor hub, 6 x 3 mm Hall magnet at 12 o'clock) and its desk stand ----------
+export const HOLO = { R: 62.5, RIM: 5, HUB: 14, SPOKE: 10, DEPTH: 12, LIP: 2, BOSS: 7, MOTOR: [20.6, 15.6], MAGR: 46.5, MAGD: 6.3, MAGH: 3.2, TAB: [32, 10] };
+function holoBase(W, D) { const H = HOLO, cx = W / 2, cy = D - H.R, spoke = (a) => { const c = Math.cos(a), s = Math.sin(a), w = H.SPOKE / 2, r0 = H.HUB - 1, r1 = H.R - H.RIM + 1; return [[cx + c * r0 - s * w, cy + s * r0 + c * w], [cx + c * r1 - s * w, cy + s * r1 + c * w], [cx + c * r1 + s * w, cy + s * r1 - c * w], [cx + c * r0 + s * w, cy + s * r0 - c * w]]; };
+  return union(diff([circle(cx, cy, H.R, 128)], [circle(cx, cy, H.R - H.RIM, 128)]).concat([circle(cx, cy, H.HUB, 48), rect(cx - H.TAB[0] / 2, cy - H.R - 8, cx + H.TAB[0] / 2, cy - H.R + H.RIM + 1)], [90, 210, 330].map((d) => spoke(d * Math.PI / 180)))); } /* the rim, hub, 3 spokes and the foot tab that slots into the stand */
+export function holoRing(W, D) { const H = HOLO, cx = W / 2, cy = D - H.R, body = holoBase(W, D), mag = circle(cx, cy + H.MAGR, H.MAGD / 2, 32), motor = inter([circle(cx, cy, H.MOTOR[0] / 2, 64)], [rect(cx - H.MOTOR[0], cy - H.MOTOR[1] / 2, cx + H.MOTOR[0], cy + H.MOTOR[1] / 2)]);
+  return [{ polys: diff(body, [circle(cx, cy, H.BOSS / 2, 32), mag]), z0: 0, z1: H.LIP }, /* front face (on the bed): the lip the motor sits against, its boss and shaft through the 7 mm hole */
+    { polys: diff(body, motor.concat([mag])), z0: H.LIP, z1: H.MAGH }, /* the 6 x 3 mm magnet pocket opens on the front face of the 12 o'clock spoke, where the blade's Hall sensor passes */
+    { polys: diff(body, motor), z0: H.MAGH, z1: H.DEPTH }]; } /* the motor pocket: a 130-size motor body (20.4 x 15.2 mm with flats), push in from the back */
+export function holoStand() { const H = HOLO, sx = H.TAB[0] / 2 + 0.3, sy = H.DEPTH / 2 + 0.3, block = rrect(-sx - 4, -sy - 4, sx + 4, sy + 4, 2);
+  return [{ polys: [rrect(-55, -30, 55, 30, 8)], z0: 0, z1: 4 }, { polys: [block], z0: 4, z1: 6 }, { polys: diff([block], [rect(-sx, -sy, sx, sy)]), z0: 6, z1: 6 + H.TAB[1] - 2 }]; } /* a wide, low foot with a snug slot for the ring's tab */
 // The keychain and pocket shells (our own shapes, proportions only, no badges): a body, a solid lug with a 5.2 mm cord hole, all inside W x D.
 const chamf = (x0, y0, x1, y1, c) => [[x0 + c, y0], [x1 - c, y0], [x1, y0 + c], [x1, y1 - c], [x1 - c, y1], [x0 + c, y1], [x0, y1 - c], [x0, y0 + c]];
 export function keyBody(style, W, D) { // the shell without its lug or vents: what the trims follow
@@ -286,9 +297,9 @@ function marks(list) {
 // Battery / access hatch in the floor. kind: 'snap' (two flexing clips catch the lip) or 'screw' (two M3 screws into the lip frame).
 // The door drops into a pocket from below (flush with the floor); the floor above it has a smaller opening, the ledge between is the recessed lip.
 // Battery packs a hatch can be sized for: the pack (or its holder) footprint, mm
-export const PACKS = { lipo: ['LiPo Pouch', 56, 40], c18650: ['18650', 81, 25], aa2: ['2xAA', 58, 32], aa3: ['3xAA', 58, 47], aa4: ['4xAA', 63, 58] };
+export const PACKS = { lipo: ['LiPo Pouch', 56, 40], c18650: ['18650', 81, 25], aa2: ['2xAA', 58, 32], aa3: ['3xAA', 58, 47], aa4: ['4xAA', 63, 58], photo: ['Photo 26 mm', 26, 26] }; /* photo: the Photo Frame keychain's back door, wide enough to pass the 26 mm photo */
 export function hatchZone(out, kind, tol, pack) {
-  const R = RULE, t = tol == null ? R.CLR : tol, inn = bbox(offset(out, -(R.T + 6))), cx = (inn.x0 + inn.x1) / 2, cy = (inn.y0 + inn.y1) / 2, scr = kind === 'screw', dT = 1.6, top = R.F + (scr ? 4 : 1.6);
+  const R = RULE, t = tol == null ? R.CLR : tol, inn = bbox(offset(out, -(R.T + (pack === 'photo' ? 2 : 6)))), cx = (inn.x0 + inn.x1) / 2, cy = (inn.y0 + inn.y1) / 2, scr = kind === 'screw', dT = 1.6, top = R.F + (scr ? 4 : 1.6);
   const pk = pack && PACKS[pack];
   if (pk) { /* sized for the pack: the opening lets the pack through, a 1.5 mm rabbet lip round it holds the door. Screw doors get two ears at the ends for the M3 screws. */
     const lw = 1.5, ear = scr ? 9 : 0, fit = (a, b) => inn.w >= 2 * (a / 2 + 0.5 + lw + ear + 1.5) && inn.h >= 2 * (b / 2 + 0.5 + lw + 1.5);

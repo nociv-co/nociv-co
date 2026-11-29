@@ -3,10 +3,10 @@
 // Print: your printer and bed, material, how it joins, where the puzzle seams go. Files: STL per piece, wood templates, wiring.
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/OrbitControls.js';
-import * as G from './geo.js?v=41';
+import * as G from './geo.js?v=42';
 import { CARABINER_HOOK_OUTLINE_MM, CARABINER_DEFAULT_THICKNESS_MM } from './charm_carabiner_hook.js?v=1';
 import { openMeasure, GROUPS } from './capture.js?v=26';
-import { makeBoard, coreBoard, placeArt, textStrokes, CORE_PARTS, boardFiles, boardSvg, zip as zipFiles, dipOf } from './board.js?v=8';
+import { makeBoard, coreBoard, placeArt, textStrokes, CORE_PARTS, boardFiles, boardSvg, zip as zipFiles, dipOf, holoBlade, holoBomCpl, HOLO_LEDS } from './board.js?v=9';
 import { charParts, chSpec, charBuyList, CH_DEF, headDims, faceSpots, faceLimit, featPoly, flatParts, FEATS } from './char3d.js?v=5';
 import { powerPlan, POWER_MODES, micMain, planWiring, codeFor, PICO_LEFT, PICO_RIGHT, PICO_PINS, PICO_BRAINS, NEED, BOARDS, BOARD_OF, SCALES, LIBURL, preflight, DJFX, BEATS, DJMODE, libsFor, ACTS, ACTN, DJA, V33, BOARD_PROFILES, getStarterBundle, getRequiredIDE, getBoardWarnings, boardFamily } from './wiring.js?v=35';
 
@@ -16,7 +16,7 @@ const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&':
 if (window.self !== window.top) document.documentElement.classList.add('embedded');
 
 // ---------- state ----------
-const KEY = 'nociv-casezero-v7', SIZES = { clam: [9, 6], small: [5, 7], slate: [6, 4], calc: [5, 9], hand: [5, 8], pad: [10, 5], groove: [10, 5], face: [7, 7], camera: [6, 4], mini: [3, 3], egg: [2, 2], pudge: [3, 2], trek: [2, 3], panel: [15, 9], deck: [14, 10] };
+const KEY = 'nociv-casezero-v7', SIZES = { clam: [9, 6], small: [5, 7], slate: [6, 4], calc: [5, 9], hand: [5, 8], pad: [10, 5], groove: [10, 5], face: [7, 7], camera: [6, 4], mini: [3, 3], egg: [2, 2], pudge: [3, 2], trek: [2, 3], holo: [6, 6], panel: [15, 9], deck: [14, 10] };
 let S = { step: 2, tab: {}, cat: 'brain', items: [], mine: {}, style: 'clam', cols: 9, rows: 6, add: 0, hinge: 'printed', hside: 'back', magnets: true,
   printer: 'a1', bed: [256, 256], material: 'pla', join: 'snap', sdir: 'auto', sn: 'auto', tab3: 'dovetail', open: true, snap: false, spring: false,
   walls: 'normal', layer: 'normal', brand: null, look: null,
@@ -110,7 +110,7 @@ function keySize() { keyFit(); driveFit(); }
 // the trims each shell prints in its second color: the screen or photo bezel (snaps into the deck window), the cam's top cap, the slate's inner frame
 function fidSpots() { if (!eggFid()) return []; const d = dims(), bh = d.D - 9; return KEYSPOT.egg.btn.map(([fx, fy]) => [d.W * fx, bh * fy]); }
 function keyWindow() { const sc = S.items.find((i) => i.panel === homePanel() && PP(i) && PP(i).screen), d = dims(); if (sc) { const c = PP(sc).cut || { w: PP(sc).w, h: PP(sc).h }; return { x: sc.x, y: sc.y, w: c.w, h: c.h, r: sc.r || 0, own: false }; }
-  if (S.style !== 'egg') return null; const F = fidSpots(); if (F.length) { const lo = Math.max(...F.map((f) => f[1])) + 6.5, hi = d.D - 16, s = Math.floor(Math.min(26, hi - lo, d.W - 16)); return { x: d.W / 2, y: (lo + hi) / 2, w: s, h: s, r: 0, own: true }; }
+  if (S.style !== 'egg' || driveRow()) return null; /* Drive Holder: no photo window or bezel, a clean solid face for a DJ name or logo */ const F = fidSpots(); if (F.length) { const lo = Math.max(...F.map((f) => f[1])) + 6.5, hi = d.D - 16, s = Math.floor(Math.min(26, hi - lo, d.W - 16)); return { x: d.W / 2, y: (lo + hi) / 2, w: s, h: s, r: 0, own: true }; }
   const s = Math.min(26, d.W - 16, d.D - 26); return { x: d.W / 2, y: (d.D - 9) * 0.56, w: s, h: s, r: 0, own: true }; } /* Photo / SD Holder: a square photo window */
 function keyHtml() { if (!isKey()) return ''; const d = dims();
   return '<p class="note keep" style="margin:6px 0">' + Math.round(d.W) + ' x ' + Math.round(d.D) + ' x ' + geom().H + ' mm. Our own shell: smooth, plain back, no badges or text.</p>' + (S.style === 'egg' ? '<div class="row"><b>Back</b>' + seg('eggFat', [['0', 'Storage / Holder'], ['1', 'Fat-Back / Scale Up']], S.eggFat ? '1' : '0') + '</div>' + (S.eggFat ? '' : '<div class="row"><b>Fidget</b>' + seg('eggFid', [['0', 'None'], ['1', '3 buttons']], S.eggFid ? '1' : '0') + '</div><div class="row"><b>Slot</b>' + seg('eggSlot', [['0', 'None'], ['1', 'SD / USB slot']], S.ports.some((p) => p.key === 'eggslot') ? '1' : '0') + '</div>') : '') + (S.style === 'trek' || S.style === 'pudge' ? '<div class="row"><b>Use</b>' + seg('trekHold', [['0', 'Electronics'], ['1', 'Storage / Holder']], S.trekHold ? '1' : '0') + '</div>' : '')
@@ -405,6 +405,7 @@ function looksFor(panel) {
 // ---------- the halves ----------
 function halfFor(panel, h) {
   if (isPanel()) return panelBuilt();
+  if (S.style === 'holo') { const d = dims(); return { tray: G.holoRing(d.W, d.D), deck: [], extra: [], inlay: [], stick: [], plugs: [], out: G.outline('holo', d.W, d.D), deckZ: G.HOLO.DEPTH, H: G.HOLO.DEPTH }; } /* the Holo-Fan ring is its own solid piece: no deck, posts or lid */
   const d = dims(), lid = panel === 'lid', flip = (it) => ({ P: PP(it), x: lid ? d.W - it.x : it.x, y: lid ? d.D - it.y : it.y, r: ((it.r || 0) + (lid ? 2 : 0)) % 4, mt: it.mt || 'flush', riser: it.riser, fit: it.fit || 0 });
   const parts = itemsOn(panel).filter((i) => PP(i)).map((i) => Object.assign(flip(i), { spring: S.spring && i.type === 'tact12' })); { const kw = !lid && keyWindow(); if (kw && kw.own) parts.push({ P: { w: kw.w + 2, h: kw.h + 2, depth: 0, cut: { o: 'rect', w: kw.w, h: kw.h } }, x: kw.x, y: kw.y, r: 0, mt: 'flush', fit: 0 }); if (!lid) fidSpots().forEach(([x, y]) => parts.push({ P: { w: 10, h: 10, depth: 0, cut: { o: 'circle', d: 6 + 2 * tolOf() } }, x, y, r: 0, mt: 'flush', fit: 0 })); } let inside = lid ? [] : S.items.filter((i) => i.panel === 'inside' && PP(i) && i.of == null).map(flip);
   if (!lid && pcbOn()) { const Bd = boardBuild(); if (Bd.ok) { /* the Pico is soldered to the board: no posts for it. The board gets four posts for M2 screws. */
@@ -1304,6 +1305,7 @@ $('pane').addEventListener('click', (e) => {
   if (act === 'kbzip' || act === 'kbshow') { tag('Drawing the board...'); setTimeout(() => { const Bd = kbBoard(); if (!Bd.ok) { tag(Bd.errors[0] || 'The board could not be drawn.'); return; }
       if (act === 'kbshow') { const el = document.querySelector('[data-kbsvg]'); if (el) el.innerHTML = boardSvg(Bd) + '<p class="note" style="margin-top:4px">Gold lines are on the front, blue on the back. Checked: all ' + Bd.check.connected + ' pads joined, nothing closer than ' + Bd.check.minGap.toFixed(2) + ' mm.</p>'; tag('Board ' + Bd.box.w.toFixed(0) + ' x ' + Bd.box.h.toFixed(0) + ' mm'); return; }
       const nm = 'casezero-keyboard-' + Bd.kb.c + 'x' + Bd.kb.r; saveFile({ name: nm + '.zip', blob: new Blob([zipFiles(boardFiles(Bd, nm).concat([{ name: 'README.txt', text: kbReadme(Bd) }, { name: 'code.py', text: kbCode(Bd) }]))], { type: 'application/zip' }) }); tag('Saved ' + nm + '.zip'); }, 30); return; }
+  if (act === 'saveboard' && S.style === 'holo') { const Bd = holoBlade(S.pcbText); if (Bd.ok) saveFile({ name: 'casezero-holofan-blade.zip', blob: new Blob([zipFiles(boardFiles(Bd, 'casezero-holofan-blade').concat(holoBomCpl(Bd)))], { type: 'application/zip' }) }); return; }
   if (act === 'saveboard') { const Bd = boardBuild(); if (Bd.ok) saveFile({ name: 'casezero-board.zip', blob: new Blob([zipFiles(boardFiles(Bd, 'casezero-board').concat(bomCpl(Bd), [{ name: 'README.txt', text: boardReadme(Bd) }]))], { type: 'application/zip' }) }); return; }
   if (act === 'rot' && s && PP(s) && PP(s).board) { snapU(); s.r = ((s.r || 0) + 1) % 4; syncKids(s); if (problems(s).length) { autoPlace(s); syncKids(s); } save(); render(); return; }
   if (act === 'rot' && s) { s.r = ((s.r || 0) + 1) % 4; if (problems(s).length) { const keep = [s.x, s.y]; if (!autoPlace(s)) { s.x = keep[0]; s.y = keep[1]; } } save(); render(); return; }
@@ -3107,6 +3109,11 @@ function boardFit() {
   for (const s of [KEEP / 2, KEEP, KEEP * 1.5, KEEP * 2, KEEP * 2.5, KEEP * 3, KEEP * 4, KEEP * 5]) for (const [ux, uy] of dirs) { const t = Math.min(s, L * 1.5); br.x = x0 + ux * t; br.y = y0 + uy * t; if (!seat()) continue; const nb = boardBuild(); if (nb.ok) { save(); return nb; } back(); }
   br.x = x0; br.y = y0; back(); return boardBuild(); }
 function pcbHtml() {
+  if (S.style === 'holo') { const b = holoBlade(S.pcbText); /* Mini Holo-Fan: the spinning blade, laid out by hand */
+    if (!b.ok) return '<p class="note"><span class="bad">' + esc(b.errors[0]) + '</span></p>';
+    return '<p class="h" style="margin-top:0">The spinning blade</p><div data-pcbsvg>' + boardSvg(b, null, S.pcbColor) + '</div><p class="note"><span class="ok">All ' + b.check.connected + ' pads connected and checked.</span> ' + b.box.w.toFixed(0) + ' x ' + b.box.h.toFixed(0) + ' mm, 2 layers, 1.6 mm FR4, smallest copper gap ' + b.check.minGap.toFixed(2) + ' mm. Front: ' + HOLO_LEDS + ' APA102 LEDs in one chain across both arms. Back: ESP32-C3-MINI-1, 3.3 V regulator, DRV5032 Hall switch at the left tip, JST-PH battery plug, D+ D- GND pads for USB. Centre: a 2.0 mm press-fit hole for the motor shaft.</p>' +
+      '<div class="row"><b>PCB Color</b>' + seg('pcbColor', PCB_COLORS, S.pcbColor || 'black') + '</div><button class="btn dark" data-act="saveboard" style="width:100%;margin-top:8px">Save the blade files (Gerbers + BOM.csv + CPL.csv)</button>' +
+      '<div class="order5"><b>Order 5 Blades (JLCPCB / PCBWay)</b><ol><li>Upload <b>casezero-holofan-blade.zip</b>. Keep 2 layers, 1.6 mm, quantity <b>5</b>.</li><li>For assembly pick <b>both sides</b> and add BOM.csv and CPL.csv. Check the U1 land pattern against the ESP32-C3-MINI-1 datasheet in their preview: this board only draws the pads it uses.</li><li>Balance each blade on the shaft before it spins.</li></ol></div><p class="note"><span class="bad">Not factory tested yet.</span> Order one small batch first.</p>'; }
   let h = '<p class="h" style="margin-top:0">Clean it: one board, no nest of wires</p>';
   const prod = prodOn(), pw = prodWhy();
   h += '<div class="row"><b>Board Mode</b>' + seg('pcbMode', [['proto', 'Prototype (Plug-in)'], ['prod', 'Production (Slim All-in-One)']], S.pcbMode === 'prod' && !pw ? 'prod' : 'proto') + '</div>';
@@ -3368,7 +3375,8 @@ function loadRecipe(id) {
 function placeRecipe(r) { // a starter's own body size, parts, layout, mounts and wall ports
   S.items = []; S.pins = {}; S.power = null;
   S.style = r.style; const z = r.size || SIZES[r.style]; S.cols = z[0]; S.rows = z[1]; S.xw = S.xd = 0; S.add = r.add || 0; S.recipe = r.id; S.picked = true; S.started = true; S.pcb = false; S.wired = {};
-  if (isKey()) { const k = r.key || {}; S.eggFat = !!k.eggFat; S.eggFid = !!k.fidget; S.drive = k.drive || ''; S.trekHold = !!k.trekHold; keySize(); } /* a keychain starter: its own back, drive pocket and fidget spots */
+  if (isKey()) { const k = r.key || {}; S.eggFat = !!k.eggFat; S.eggFid = !!k.fidget; S.drive = k.drive || ''; S.trekHold = !!k.trekHold; S.hatch = k.hatch || 'none'; S.hpack = k.hpack || null; S.hatchAuto = false; keySize(); } /* a keychain starter: its own back, drive pocket and fidget spots */
+  if (S.style === 'holo') { S.xw = 5; S.xd = 13; S.hatch = 'none'; } /* the Holo-Fan ring: 125 mm across, its foot tab below */
   if (r.ch) xp().ch = Object.assign({}, xp().ch || {}, r.ch); /* e.g. Desk-Bot: screen eyes on the character's head */
   const mk = (t, x, y, rq) => { const P = CZ.PARTS[t]; if (P) S.items.push({ id: ++uid, type: t, panel: r.headScreen === t ? 'inside' : defaultPanel(P), head: r.headScreen === t || undefined, x, y, r: rq || 0 }); }; /* the head screen hangs in the head, not on the base */
   if (isKey() && r.parts.length) { const br = r.parts.find(([t]) => CZ.PARTS[t] && (CZ.PARTS[t].cat === 'brain' || CZ.PARTS[t].selfBrain)); keyStart(br ? br[0] : ''); } /* screen, brain under it and 3 buttons in the shell's measured spots */
@@ -3618,6 +3626,8 @@ function sliceSteps() { const f = fmtOf().toUpperCase();
     '<div class="it"><b>2. Open <a href="https://grid.space/kiri/" target="_blank" rel="noopener" style="display:inline;padding:0;border:0;text-decoration:underline;font-weight:800">Kiri:Moto</a></b> (free, in the browser). Tap <b>File &rarr; New</b> to clear the sample cube, then <b>File &rarr; Import</b> and pick your .' + fmtOf() + ' file. Tap <b>Setup &rarr; Machine</b> and pick your printer (for example Creality Ender 3). A desktop slicer works too: Creality Print, PrusaSlicer, Cura, Bambu Studio.</div>' +
     '<div class="it"><b>3. Slice and save</b>: 0.2 mm layers, 15% infill. Tap <b>Slice</b>, then <b>Export</b>, then <b>Download .gcode</b>. Put that .gcode file on your printer\'s SD card or USB stick.</div></div>'; }
 function filesOf(only) { /* only: just this panel's pieces, for the other measured panels */
+    if (S.style === 'holo') { const d = dims(), f = (label, name, L) => ({ label, name, blob: meshBlob(G.trisOf(G.layerGeos(L)), name.replace(/^casezero-|\.stl$/g, '')) }); /* Mini Holo-Fan: the ring (front face down) and its desk foot */
+      return [f('Holo-Fan ring (front face down)', 'casezero-holofan-ring.stl', G.holoRing(d.W, d.D)), f('Holo-Fan desk stand', 'casezero-holofan-stand.stl', G.holoStand()), { label: 'Electronics + build list', name: 'casezero-parts.txt', blob: new Blob([partsText()], { type: 'text/plain' }) }]; }
     const files = [], hs = halves(), wood = S.material === 'wood';
     hs.forEach((x) => {
       const pl = plan(x.built), n = pl.regs.length, nm = x.name.toLowerCase();
@@ -3935,11 +3945,12 @@ function tryUpload(files, at) { const c = auCtx(); if (!c || !files.length) retu
 // ---------- PLAY: live simulations of the open-source body presets (no links here: those live in Build, Guide & Code) ----------
 const simKind = () => { const r = recipe(); return (r && r.play) || ''; };
 const SIM = { k: '', st: {}, live: false, tp: 0 };
-const SIMSZ = { deskbot: [128, 64], scanner: [128, 64], retrocam: [128, 64], keycam: [128, 64], gamepad: [256, 128], cyd: [320, 240], arcade: [320, 240] };
+const SIMSZ = { deskbot: [128, 64], scanner: [128, 64], retrocam: [128, 64], keycam: [128, 64], holofan: [240, 240], gamepad: [256, 128], cyd: [320, 240], arcade: [320, 240] };
 const CYDT = [['Lights', '#ff4d4d'], ['Music', '#4dd36b'], ['Fan', '#4d8dff'], ['Timer', '#ff4d4d'], ['Scene', '#4dd36b'], ['Wi-Fi', '#4d8dff']];
 function simTone(f, d, type, at) { const c = auUnlock(); if (!c || !AU.on || !AU.out) return; const t = c.currentTime + (at || 0), o = c.createOscillator(), g = c.createGain(); o.type = type || 'square'; o.frequency.value = f;
   g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.2, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + d); o.connect(g); g.connect(AU.out); o.start(t); o.stop(t + d + 0.02); }
-function simInit(k) { if (k === 'scanner') return { ang: 0, dir: 1, mm: 400, run: true, pts: [], log: [], last: -1 };
+function simInit(k) { if (k === 'holofan') return { ang: 0, mode: 0, text: 'NOCIV', spin: true };
+  if (k === 'scanner') return { ang: 0, dir: 1, mm: 400, run: true, pts: [], log: [], last: -1 };
   if (k === 'gamepad') return { s: [{ x: 0, y: 0 }, { x: 0, y: 0 }], drag: -1, keys: {} };
   if (k === 'cyd') return { on: [false, false, false, false, false, false], led: '', msg: 'Tap a tile' };
   if (k === 'arcade') return { x: 152, y: 112, cx: 60, cy: 60, keys: {}, score: 0, walk: 0 };
@@ -3950,6 +3961,7 @@ const simDpad = (extra) => '<div class="simpad" style="display:grid;grid-templat
 function simCtl(k) {
   if (k === 'deskbot') return '<button type="button" class="btn red" data-sim="wake" style="width:100%">Wake button</button>';
   if (k === 'scanner') return '<label class="tknob"><span>Distance <output>400</output> mm</span><input type="range" min="30" max="1200" step="10" value="400" data-simr="mm" aria-label="Distance in mm"></label><button type="button" class="btn" data-sim="scan" style="width:100%">Button: pause the scan</button>';
+  if (k === 'holofan') return '<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px">' + [['NOCIV', 0], ['CUBE', 1], ['STAR', 2]].map(([n, m]) => '<button type="button" class="btn' + (m ? '' : ' red') + '" data-sim="m' + m + '">' + n + '</button>').join('') + '</div><label class="tknob" style="margin-top:6px"><span>Floating text</span><input type="text" class="txt" data-simt="text" maxlength="8" value="NOCIV" aria-label="Floating text" style="width:100%;height:38px;border:1.5px solid #1a1a1a;border-radius:10px;padding:0 8px;font:700 15px var(--sys);text-transform:uppercase"></label><button type="button" class="btn" data-sim="spin" aria-pressed="true" style="width:100%;margin-top:6px">Motor: on</button>';
   if (k === 'keycam') return '<div class="grid g3" style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px"><button type="button" class="btn red" data-sim="shutter">Shutter</button><button type="button" class="btn" data-sim="flash" aria-pressed="false">Flash</button><button type="button" class="btn" data-sim="filter">Filter</button></div>';
   if (k === 'retrocam') return '<div class="grid g2"><button type="button" class="btn red" data-sim="shutter">Shutter</button><button type="button" class="btn" data-sim="wiggle" aria-pressed="false">Wiggle mode (SG90)</button></div>';
   if (k === 'gamepad') { const gb = (id, c, rw, w) => '<button type="button" class="btn" data-sim="' + id + '" aria-label="Button ' + id + '" style="grid-column:' + c + ';grid-row:' + rw + ';padding:0;min-width:0;width:100%' + (w ? ';font-size:11px;height:30px' : '') + '">' + (w || id) + '</button>';
@@ -3965,6 +3977,7 @@ function simAct(a, down, b) { const st = SIM.st, k = SIM.k, now = performance.no
   if (k === 'arcade' && down && 'udlr'.indexOf(a) > -1 && a.length === 1) { const q = 8; st.x = Math.max(0, Math.min(304, st.x + (a === 'r' ? q : a === 'l' ? -q : 0))); st.y = Math.max(0, Math.min(224, st.y + (a === 'd' ? q : a === 'u' ? -q : 0))); } /* each tap moves the sprite at once; holding keeps it walking */
   if (k === 'deskbot' && a === 'wake' && down) { st.wake = now; simTone(880, 0.25, 'sine'); simTone(1318.5, 0.4, 'sine', 0.16); }
   else if (k === 'scanner' && a === 'scan' && down) { st.run = !st.run; if (b) b.textContent = st.run ? 'Button: pause the scan' : 'Button: start the scan'; }
+  else if (k === 'holofan' && down) { if (a === 'spin') { st.spin = !st.spin; if (b) { b.setAttribute('aria-pressed', String(st.spin)); b.textContent = 'Motor: ' + (st.spin ? 'on' : 'off'); } } else { st.mode = +a.slice(1); if (b) b.parentNode.querySelectorAll('button').forEach((x) => x.classList.toggle('red', x === b)); simTone(660 + st.mode * 220, 0.05, 'sine'); } }
   else if (k === 'keycam' && down) { if (a === 'shutter') { st.shots++; st.flash = now; simTone(2400, 0.03, 'square'); simTone(700, 0.05, 'square', 0.04); } else if (a === 'flash') { st.fl = !st.fl; if (b) b.setAttribute('aria-pressed', String(st.fl)); simTone(1200, 0.04, 'sine'); } else if (a === 'filter') { st.flt = (st.flt + 1) % 3; simTone(900, 0.04, 'sine'); } }
   else if (k === 'retrocam' && down) { if (a === 'shutter') { st.shots++; st.flash = now; simTone(2400, 0.03, 'square'); simTone(700, 0.05, 'square', 0.04); } else if (a === 'wiggle') { st.wig = !st.wig; if (b) b.setAttribute('aria-pressed', String(st.wig)); } }
   else if (k === 'gamepad' || k === 'arcade') { st.keys[a] = down; if (b) b.classList.toggle('hit', down);
@@ -3974,6 +3987,11 @@ function simPointer(e, type, cv) { const k = SIM.k, st = SIM.st, [W, H] = SIMSZ[
   if (k === 'gamepad') { if (type === 'down') st.drag = x < W / 2 ? 0 : 1; if (type === 'up') { if (st.drag > -1) st.s[st.drag] = { x: 0, y: 0 }; st.drag = -1; return; }
     if (st.drag < 0) return; const cx = GPS[st.drag][0], dx = (x - cx) / 22, dy = (y - GPS[st.drag][1]) / 22, m = Math.max(1, Math.hypot(dx, dy)); st.s[st.drag] = { x: dx / m, y: dy / m }; return; }
   if (k === 'cyd' && type === 'down' && y > 36) { const i = Math.min(2, Math.floor((x - 4) / 104)) + (y > 134 ? 3 : 0); if (i < 0) return; st.on[i] = !st.on[i]; st.led = st.on[i] ? CYDT[i][1] : (st.on.some(Boolean) ? CYDT[st.on.lastIndexOf(true)][1] : ''); st.msg = 'Touch x=' + Math.round(x) + ' y=' + Math.round(y) + ': ' + CYDT[i][0] + (st.on[i] ? ' ON' : ' OFF'); simTone(st.on[i] ? 1046 : 523, 0.05, 'square'); } }
+// Holo-Fan PLAY: the same picture the .ino draws, slice by slice (bit 7 = next to the shaft, bit 0 = the tip)
+const HFONT = [[0x7E,0x11,0x11,0x11,0x7E],[0x7F,0x49,0x49,0x49,0x36],[0x3E,0x41,0x41,0x41,0x22],[0x7F,0x41,0x41,0x22,0x1C],[0x7F,0x49,0x49,0x49,0x41],[0x7F,0x09,0x09,0x09,0x01],[0x3E,0x41,0x49,0x49,0x7A],[0x7F,0x08,0x08,0x08,0x7F],[0x00,0x41,0x7F,0x41,0x00],[0x20,0x40,0x41,0x3F,0x01],[0x7F,0x08,0x14,0x22,0x41],[0x7F,0x40,0x40,0x40,0x40],[0x7F,0x02,0x0C,0x02,0x7F],[0x7F,0x04,0x08,0x10,0x7F],[0x3E,0x41,0x41,0x41,0x3E],[0x7F,0x09,0x09,0x09,0x06],[0x3E,0x41,0x51,0x21,0x5E],[0x7F,0x09,0x19,0x29,0x46],[0x46,0x49,0x49,0x49,0x31],[0x01,0x01,0x7F,0x01,0x01],[0x3F,0x40,0x40,0x40,0x3F],[0x1F,0x20,0x40,0x20,0x1F],[0x3F,0x40,0x38,0x40,0x3F],[0x63,0x14,0x08,0x14,0x63],[0x07,0x08,0x70,0x08,0x07],[0x61,0x51,0x49,0x45,0x43]];
+function holoSlice(c, cols, mode, word, t) { if (mode === 0) { const i = (c + word.length * 3) % cols; if (i >= word.length * 6 || i % 6 === 5) return 0; const ch = word.charCodeAt(Math.floor(i / 6)) - 65; return ch >= 0 && ch < 26 ? HFONT[ch][i % 6] : 0; }
+  const a = c * Math.PI * 2 / cols; if (mode === 1) { const sp = a + t / 1.5, k = Math.abs(Math.cos((sp % (Math.PI / 2)) - Math.PI / 4)), r = Math.max(1, Math.min(7, Math.floor(5 * 0.7071 / k))); return 1 << (7 - r); }
+  const r = Math.max(1, Math.min(7, Math.floor(2 + 5 * (0.5 + 0.5 * Math.cos(5 * a))))); return (0xFF << (7 - r)) & 0xFF; }
 const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
 function simDraw(g, W, H, t, dt) { const k = SIM.k, st = SIM.st; let out = '';
   g.fillStyle = '#000'; g.fillRect(0, 0, W, H); g.fillStyle = '#e8f6ff'; g.strokeStyle = '#e8f6ff'; g.font = '8px monospace'; g.textBaseline = 'top';
@@ -3988,6 +4006,14 @@ function simDraw(g, W, H, t, dt) { const k = SIM.k, st = SIM.st; let out = '';
     st.pts.forEach((mm, i) => { if (mm) { const [x, y] = P(i * 5, mm); g.fillRect(Math.round(x) - 1, Math.round(y) - 1, 2, 2); } });
     const [ex, ey] = P(st.ang, 1200); g.beginPath(); g.moveTo(64, 63); g.lineTo(ex, ey); g.stroke(); g.fillText(st.mm + 'mm', 0, 0); g.fillText(Math.round(st.ang) + '°', 104, 0);
     out = 'Serial (angle, mm):\n' + st.log.join('\n'); }
+  else if (k === 'holofan') { const cx = W / 2, cy = H / 2, R0 = 12, R1 = 104, n = 8, step = (R1 - R0) / n, cols = 120; if (st.spin) st.ang = (st.ang + dt * 25 * Math.PI * 2) % (Math.PI * 2); /* 25 turns a second: the eye blends every slice */
+    const word = (st.text || '').toUpperCase().replace(/[^A-Z ]/g, ''), bits = (c) => holoSlice(c, cols, st.mode, word, t), hue = (c) => st.mode === 0 ? 'hsl(' + ((c * 3 + t * 60) % 360) + ',90%,60%)' : st.mode === 1 ? '#22b4ff' : '#ffc800';
+    g.strokeStyle = '#333'; g.lineWidth = 3; g.beginPath(); g.arc(cx, cy, 117, 0, 7); g.stroke(); g.lineWidth = 1; /* the printed ring */
+    g.fillStyle = '#d33'; g.beginPath(); g.arc(cx, cy - 92, 3, 0, 7); g.fill(); /* the magnet at 12 o\'clock */
+    if (st.spin) { for (let c = 0; c < cols; c++) { const b = bits(c), a0 = -Math.PI / 2 + (c / cols) * Math.PI * 2; if (!b) continue; g.fillStyle = hue(c); for (let i = 0; i < n; i++) if ((b >> (7 - i)) & 1) { const r = R0 + (i + 0.5) * step; g.globalAlpha = 0.85; g.beginPath(); g.arc(cx + Math.cos(a0) * r, cy + Math.sin(a0) * r, 3.4, 0, 7); g.fill(); } } g.globalAlpha = 1; g.shadowBlur = 0; }
+    g.save(); g.translate(cx, cy); g.rotate(st.ang); g.globalAlpha = st.spin ? 0.18 : 1; g.fillStyle = '#1f3d2a'; g.fillRect(-110, -6, 220, 12); g.fillStyle = '#fff'; for (let i = 0; i < 16; i++) { const x = (i < 8 ? -1 : 1) * (R0 + ((i < 8 ? 7 - i : i - 8) + 0.5) * step); g.fillRect(x - 2.5, -2.5, 5, 5); } g.restore(); g.globalAlpha = 1; /* the blade, a blur while it spins */
+    g.fillStyle = '#888'; g.beginPath(); g.arc(cx, cy, 5, 0, 7); g.fill();
+    out = 'Mode: ' + ['text "' + (word || ' ') + '"', 'turning cube', 'star'][st.mode] + '\nMotor: ' + (st.spin ? '1500 rpm, Hall pulse every 40 ms' : 'off, LEDs dark') + '\n16 x APA102, 120 slices a turn'; }
   else if (k === 'retrocam' || k === 'keycam') { const kc = k === 'keycam', off = st.wig ? (Math.floor(t * 4) % 2 ? 5 : -5) : 0, im = g.createImageData(W, H), d = im.data;
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const X = x + off; let l = y < 34 ? 0.85 - y / 60 : 0.35 + 0.25 * Math.sin(X / 9 + t * 0.8) * (y - 34) / 30;
       if (Math.hypot(X - 92, y - 16) < 10) l = 1; if (y > 30 + 6 * Math.sin(X / 14 + t * 0.5) && y < 34 + 6 * Math.sin(X / 14 + t * 0.5)) l = 0.15;
@@ -4020,6 +4046,7 @@ function simStage(el) { const k = simKind(); if (!k) return; if (k === 'print') 
       '<pre class="simread" style="color:#e8f6ff;font:12px/1.35 ui-monospace,monospace;margin:6px 0;white-space:pre-wrap;min-height:4em"></pre><div class="simctl">' + simCtl(k) + '</div></div>';
     const cv = el.querySelector('canvas');
     el.querySelectorAll('[data-sim]').forEach((b) => { b.addEventListener('pointerdown', (e) => { e.preventDefault(); auUnlock(); simAct(b.dataset.sim, true, b); }); ['pointerup', 'pointercancel', 'pointerleave'].forEach((ev) => b.addEventListener(ev, () => { if (b.classList.contains('hit')) simAct(b.dataset.sim, false, b); })); });
+    el.querySelectorAll('input[data-simt]').forEach((i) => i.addEventListener('input', () => { SIM.st[i.dataset.simt] = i.value.toUpperCase().replace(/[^A-Z ]/g, '').slice(0, 8); }));
     el.querySelectorAll('input[data-simr]').forEach((i) => i.addEventListener('input', () => { SIM.st[i.dataset.simr] = +i.value; const o = i.parentNode.querySelector('output'); if (o) o.textContent = i.value; }));
     cv.addEventListener('pointerdown', (e) => { auUnlock(); simLight('touch'); try { cv.setPointerCapture(e.pointerId); } catch (x) {} simPointer(e, 'down', cv); });
     cv.addEventListener('pointermove', (e) => simPointer(e, 'move', cv)); ['pointerup', 'pointercancel'].forEach((ev) => cv.addEventListener(ev, (e) => simPointer(e, 'up', cv))); }
@@ -4066,6 +4093,8 @@ function hwAudit() { // Shop and Guide & Code against BOARD_PROFILES: [] when ev
   if (paid.length) out.push('Counted twice (single and pack): ' + paid.map((r) => r.name).join(', '));
   return out; }
 function pcbAudit() { // 04 BOARD: does the board build, check clean, fit the sweet spot and write every file?
+  if (S.style === 'holo') { const b = holoBlade(S.pcbText); if (!b.ok) return { ok: false, why: b.errors[0] }; const f = boardFiles(b, 'casezero-holofan-blade').concat(holoBomCpl(b)), gb = f.filter((x) => /\.(gtl|gbl|gts|gbs|gto|gbo|gm1|gtp|gbp)$/.test(x.name));
+    return { ok: b.check.ok && gb.every((x) => /M02\*\s*$/.test(x.text)), mode: 'holo', w: b.box.w, h: b.box.h, sweet: true, minGap: b.check.minGap, gerbers: gb.length, drills: f.filter((x) => /\.drl$/.test(x.name)).length, bomRows: f.find((x) => x.name === 'BOM.csv').text.trim().split('\r\n').length - 1, cplRows: f.find((x) => x.name === 'CPL.csv').text.trim().split('\r\n').length - 1, leds: HOLO_LEDS, shaftHole: b.holes[0].d }; }
   if (pcbWhy()) return { ok: false, why: pcbWhy() };
   try { const Bd = boardFit(); if (!Bd.ok) return { ok: false, mode: prodOn() ? 'prod' : 'proto', why: Bd.errors[0] };
     const f = boardFiles(Bd, 'casezero-board').concat(bomCpl(Bd)), gb = f.filter((x) => /\.(gtl|gbl|gts|gbs|gto|gbo|gm1|gtp)$/.test(x.name)), bom = f.find((x) => x.name === 'BOM.csv').text.trim().split('\r\n'), cpl = f.find((x) => x.name === 'CPL.csv').text.trim().split('\r\n');

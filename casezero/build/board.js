@@ -377,7 +377,7 @@ export function makeBoard(spec) {
 // ---------- the second look: measure everything again without the grid ----------
 export function check(b) {
   const errors = [], F = []; // every piece of copper: { l: 0 top, 1 bottom, 2 both, net, c: [x, y, r] circle or s: [x1, y1, x2, y2] with half width w }
-  b.pads.forEach((p, n) => { if (p.smd || p.sh) { const [sg, r] = capsule(p); F.push({ l: p.sh ? 2 : 0, net: p.net, s: sg, w: r, pad: n }); } else F.push({ l: p.anchor ? 0 : 2, net: p.net, c: [p.x, p.y, (p.d || BR.PAD) / 2], pad: n }); });
+  b.pads.forEach((p, n) => { if (p.smd || p.sh) { const [sg, r] = capsule(p); F.push({ l: p.sh ? 2 : p.bot ? 1 : 0, net: p.net, s: sg, w: r, pad: n }); } else F.push({ l: p.anchor ? 0 : 2, net: p.net, c: [p.x, p.y, (p.d || BR.PAD) / 2], pad: n }); });
   (b.stubs || []).forEach((t) => F.push({ l: t.l || 0, net: t.net, s: [t.x1, t.y1, t.x2, t.y2], w: STUB / 2 }));
   (b.mvias || []).forEach((v) => F.push({ l: 2, net: v.net, c: [v.x, v.y, MV / 2] }));
   b.vias.forEach((v) => F.push({ l: 2, net: v.net, c: [v.x, v.y, BR.VIA / 2] }));
@@ -429,10 +429,11 @@ export function boardFiles(b, name) {
   const base = name || 'casezero-board', files = [];
   const top = (p) => p.smd || p.anchor; /* copper on the top side only */
   const copper = (l) => gerber('Copper,L' + (l + 1) + ',' + (l ? 'Bot' : 'Top'), (g) => { mergeTracks(b.tracks, l).forEach((t) => g.draw(t[0], t[1], t[2], t[3], BR.TRACK)); (b.stubs || []).forEach((t) => { if ((t.l || 0) === l) g.draw(t.x1, t.y1, t.x2, t.y2, STUB); }); (b.mvias || []).forEach((v) => g.flash(v.x, v.y, MV));
-    b.pads.forEach((p) => { if (l && top(p)) return; if (p.smd || p.sh) g.oval(p.x, p.y, p.w, p.h); else g.flash(p.x, p.y, p.d || BR.PAD); }); b.vias.forEach((v) => g.flash(v.x, v.y, BR.VIA)); }, b);
-  const mask = (l) => gerber('Soldermask,' + (l ? 'Bot' : 'Top'), (g) => { b.pads.forEach((p) => { if (p.anchor || (l && p.smd)) return; if (p.smd || p.sh) g.oval(p.x, p.y, p.w + 0.1, p.h + 0.1); else g.flash(p.x, p.y, (p.d || BR.PAD) + 0.1); }); b.mounts.forEach((m) => g.flash(m.x, m.y, (b.mountD || BR.MOUNT) + 0.4)); (b.holes || []).forEach((h) => g.flash(h.x, h.y, h.d + 0.3)); }, b);
+    b.pads.forEach((p) => { if (l ? top(p) && !p.bot : p.bot) return; if (p.smd || p.sh) g.oval(p.x, p.y, p.w, p.h); else g.flash(p.x, p.y, p.d || BR.PAD); }); b.vias.forEach((v) => g.flash(v.x, v.y, BR.VIA)); }, b);
+  const mask = (l) => gerber('Soldermask,' + (l ? 'Bot' : 'Top'), (g) => { b.pads.forEach((p) => { if (p.anchor || (l ? p.smd && !p.bot : p.bot)) return; if (p.smd || p.sh) g.oval(p.x, p.y, p.w + 0.1, p.h + 0.1); else g.flash(p.x, p.y, (p.d || BR.PAD) + 0.1); }); b.mounts.forEach((m) => g.flash(m.x, m.y, (b.mountD || BR.MOUNT) + 0.4)); (b.holes || []).forEach((h) => g.flash(h.x, h.y, h.d + 0.3)); }, b);
   files.push({ name: base + '-F_Cu.gtl', text: copper(0) }, { name: base + '-B_Cu.gbl', text: copper(1) }, { name: base + '-F_Mask.gts', text: mask(0) }, { name: base + '-B_Mask.gbs', text: mask(1) });
-  if (b.pads.some((p) => p.smd)) files.push({ name: base + '-F_Paste.gtp', text: gerber('Paste,Top', (g) => b.pads.forEach((p) => { if (p.smd) g.oval(p.x, p.y, p.w, p.h); }), b) }); /* the stencil, for factory assembly */
+  if (b.pads.some((p) => p.smd && !p.bot)) files.push({ name: base + '-F_Paste.gtp', text: gerber('Paste,Top', (g) => b.pads.forEach((p) => { if (p.smd && !p.bot) g.oval(p.x, p.y, p.w, p.h); }), b) }); /* the stencil, for factory assembly */
+  if (b.pads.some((p) => p.bot)) files.push({ name: base + '-B_Paste.gbp', text: gerber('Paste,Bot', (g) => b.pads.forEach((p) => { if (p.bot) g.oval(p.x, p.y, p.w, p.h); }), b) }); /* parts on the back (the Holo-Fan blade) */
   files.push({ name: base + '-F_Silkscreen.gto', text: gerber('Legend,Top', (g) => b.silk.forEach((s) => g.draw(s[0], s[1], s[2], s[3], BR.SILK)), b) });
   files.push({ name: base + '-B_Silkscreen.gbo', text: gerber('Legend,Bot', (g) => b.silkB.forEach((s) => g.draw(s[0], s[1], s[2], s[3], BR.SILK)), b) });
   files.push({ name: base + '-Edge_Cuts.gm1', text: gerber('Profile,NP', (g) => b.edges.forEach((poly) => poly.forEach((p, i) => { const q = poly[(i + 1) % poly.length]; g.draw(p[0], p[1], q[0], q[1], 0.1); })), b) });
@@ -449,6 +450,76 @@ export function boardFiles(b, name) {
   files.push({ name: base + '.drl', text: dr.join('\n') + '\n' });
   return files;
 }
+
+// ---------- Mini Holo-Fan: the spinning POV blade, 110 x 14 mm, 2 layers ----------
+// Top: 16 APA102-5050 in one straight chain across both arms (data and clock cross under each LED body and jog in the gaps), VBAT rail along the top edge, GND along the bottom.
+// Back: ESP32-C3-MINI-1, XC6206 3.3 V regulator, DRV5032 Hall switch at the left tip, EN pull-up, JST-PH battery plug on the right arm (the LiPo there balances the module), USB test pads.
+// Centre: a 2.0 mm press-fit hole for a 130-size motor shaft. Laid out by hand on a 0.1 mm grid; check() measures every gap and connection like any other board.
+export const HOLO_LEDS = 16;
+export function holoBlade(name) {
+  const NETS = ['', 'GND', 'VBAT', '3V3', 'LED_DI', 'LED_CI', 'HALL', 'EN', 'USB_DN', 'USB_DP'], N = {}; NETS.forEach((n, i) => { if (n) N[n] = i; });
+  for (let k = 0; k < 16; k++) { N['D' + k] = NETS.length; NETS.push('D' + k); N['C' + k] = NETS.length; NETS.push('C' + k); } /* the chain between LED k and k+1 */
+  const pads = [], tracks = [], vias = [], silk = [], silkB = [], parts = [], P = 6.3, HL = 55, HW = 7;
+  const pad = (ref, x, y, w, h, net, bot, label) => pads.push({ ref, x, y, w, h, net: N[net] || 0, smd: true, bot: !!bot, label: label || '' });
+  const T = (l, net, pts) => { for (let i = 0; i < pts.length - 1; i++) tracks.push({ l, net: N[net], x1: pts[i][0], y1: pts[i][1], x2: pts[i + 1][0], y2: pts[i + 1][1] }); };
+  const via = (x, y, net) => vias.push({ x, y, net: N[net] });
+  const cxs = []; for (let i = 7; i >= 0; i--) cxs.push(-(6.5 + P * i)); for (let i = 0; i < 8; i++) cxs.push(6.5 + P * i); /* LED 0 at the left tip ... LED 15 at the right tip */
+  cxs.forEach((cx, k) => { const ref = 'D' + (k + 1), inD = k ? 'D' + (k - 1) : 'LED_DI', inC = k ? 'C' + (k - 1) : 'LED_CI', oD = 'D' + k, oC = 'C' + k;
+    /* APA102-5050, pin 1 bottom left: 1 SDO 2 CKO 3 GND along y = -2.45, 6 SDI 5 CKI 4 VCC along y = +2.45 */
+    pad(ref, cx - 1.6, -2.45, 0.9, 1.2, k < 15 ? oD : '', 0, 'SDO'); pad(ref, cx, -2.45, 0.9, 1.2, k < 15 ? oC : '', 0, 'CKO'); pad(ref, cx + 1.6, -2.45, 0.9, 1.2, 'GND', 0, 'GND');
+    pad(ref, cx - 1.6, 2.45, 0.9, 1.2, inD, 0, 'SDI'); pad(ref, cx, 2.45, 0.9, 1.2, inC, 0, 'CKI'); pad(ref, cx + 1.6, 2.45, 0.9, 1.2, 'VBAT', 0, 'VCC');
+    parts.push({ ref, x: cx, y: 0, rot: 0, side: 'Top', k: 'led' });
+    T(0, 'GND', [[cx + 1.6, -2.45], [cx + 1.6, -5.5]]); T(0, 'VBAT', [[cx + 1.6, 2.45], [cx + 1.6, 5.5]]); /* to the rails */
+    T(0, inD, [[cx - 1.6, 1.2], [cx - 1.6, 2.45]]); T(0, inC, [[cx, 0.4], [cx, 2.45]]); /* in: data lane y 1.2, clock lane y 0.4 */
+    if (k < 15) { const nx = cxs[k + 1];
+      if (k === 7) { T(0, oD, [[cx - 1.6, -2.45], [cx - 1.6, -0.4], [-3.6, -0.4], [-3.6, 2.8], [3.6, 2.8], [3.6, 1.2], [nx - 1.6, 1.2]]); T(0, oC, [[cx, -2.45], [cx, -1.2], [-2.8, -1.2], [-2.8, 2.0], [2.8, 2.0], [2.8, 0.4], [nx, 0.4]]); } /* round the shaft hole */
+      else { const g1 = cx + 2.6, g2 = cx + 3.7; T(0, oD, [[cx - 1.6, -2.45], [cx - 1.6, -0.4], [g1, -0.4], [g1, 1.2], [nx - 1.6, 1.2]]); T(0, oC, [[cx, -2.45], [cx, -1.2], [g2, -1.2], [g2, 0.4], [nx, 0.4]]); } } });
+  T(0, 'GND', [[-53.4, -5.5], [53.4, -5.5]]); T(0, 'VBAT', [[-53.4, 5.5], [53.4, 5.5]]); /* the two rails */
+  const x0 = cxs[0]; via(-53.6, 1.6, 'LED_DI'); via(-53.6, -0.2, 'LED_CI'); T(0, 'LED_DI', [[-53.6, 1.6], [-53.6, 1.2], [x0 - 1.6, 1.2]]); T(0, 'LED_CI', [[-53.6, -0.2], [-53.6, 0.4], [x0, 0.4]]); /* the chain's input comes up from the back */
+  T(1, 'GND', [[-53.4, -6.0], [53.4, -6.0]]); [-44, -10, 10, 44].forEach((x) => { via(x, -5.75, 'GND'); }); /* back GND rail, stitched to the front one */
+  // ---- the back ----
+  const U = (x, y, net, w) => pad('U1', x, y, w || 0.9, w || 0.9, net, 1); /* ESP32-C3-MINI-1 (13.2 x 16.6 mm), the pads this board uses */
+  parts.push({ ref: 'U1', x: -30, y: 0, rot: 90, side: 'Bottom', k: 'mcu' });
+  U(-37.0, 5.0, 'LED_DI'); U(-35.4, 5.0, 'LED_CI'); U(-25.4, 5.0, 'USB_DN'); U(-23.8, 5.0, 'USB_DP'); U(-29, 1.0, '3V3'); U(-37.0, -4.6, 'HALL'); U(-23.8, -4.6, 'EN'); [-35, -31, -27].forEach((x) => U(x, -4.6, 'GND', 1.0));
+  T(1, 'LED_DI', [[-37.0, 5.0], [-53.6, 5.0], [-53.6, 1.6]]); T(1, 'LED_CI', [[-35.4, 5.0], [-35.4, 3.6], [-52.0, 3.6], [-52.0, -0.2], [-53.6, -0.2]]);
+  [-35, -31, -27].forEach((x) => T(1, 'GND', [[x, -4.6], [x, -6.0]]));
+  pad('U3', -47.45, -1.6, 0.8, 0.9, '3V3', 1); pad('U3', -45.55, -1.6, 0.8, 0.9, 'HALL', 1); pad('U3', -46.5, -3.6, 0.8, 0.9, 'GND', 1); parts.push({ ref: 'U3', x: -46.5, y: -2.6, rot: 180, side: 'Bottom', k: 'hall' }); /* DRV5032 SOT-23: 1 VCC 2 OUT 3 GND, over the ring's magnet */
+  T(1, 'GND', [[-46.5, -3.6], [-46.5, -6.0]]); T(1, 'HALL', [[-45.55, -1.6], [-40, -1.6], [-40, -4.6], [-37.0, -4.6]]);
+  T(1, '3V3', [[-47.45, -1.6], [-47.45, 1.0], [-9.95, 1.0], [-9.95, 2.4]]); /* the 3.3 V lane under the module, hall to regulator */
+  pad('U2', -9.95, 2.4, 0.8, 0.9, '3V3', 1); pad('U2', -8.05, 2.4, 0.8, 0.9, 'GND', 1); pad('U2', -9, 4.4, 0.8, 0.9, 'VBAT', 1); parts.push({ ref: 'U2', x: -9, y: 3.4, rot: 0, side: 'Bottom', k: 'ldo' }); /* XC6206P332MR SOT-23: 1 VSS 2 VOUT 3 VIN (seen from the front, mirrored) */
+  via(-9, 5.5, 'VBAT'); T(1, 'VBAT', [[-9, 4.4], [-9, 5.5]]); T(1, 'GND', [[-8.05, 2.4], [-4.5, 2.4]]); T(1, 'GND', [[-6.5, 2.4], [-6.5, -6.0]]);
+  const R0 = (ref, x, y, n1, n2, vert, k) => { if (vert) { pad(ref, x, y + 0.9125, 1.4, 1.025, n1, 1); pad(ref, x, y - 0.9125, 1.4, 1.025, n2, 1); } else { pad(ref, x - 0.9125, y, 1.025, 1.4, n1, 1); pad(ref, x + 0.9125, y, 1.025, 1.4, n2, 1); } parts.push({ ref, x, y, rot: vert ? 90 : 0, side: 'Bottom', k }); };
+  R0('C1', -4.5, 3.6, 'VBAT', 'GND', true, 'c1u'); via(-4.5, 5.5, 'VBAT'); T(1, 'VBAT', [[-4.5, 4.5125], [-4.5, 5.5]]); /* regulator input */
+  R0('C2', -12.0, 0, '3V3', 'GND', true, 'c1u'); T(1, 'GND', [[-12.0, -0.9125], [-12.0, -6.0]]); /* regulator output */
+  R0('R1', -17, -1.8, '3V3', 'EN', false, 'r10k'); T(1, '3V3', [[-17.9125, 1.0], [-17.9125, -1.8]]); T(1, 'EN', [[-23.8, -4.6], [-23.8, -3.4], [-14.5, -3.4], [-14.5, -3.3875]]); T(1, 'EN', [[-16.0875, -3.4], [-16.0875, -1.8]]);
+  R0('C4', -14.5, -4.3, 'EN', 'GND', true, 'c1u'); T(1, 'GND', [[-14.5, -5.2125], [-14.5, -6.0]]); /* EN: 10k up, 1 uF down, a clean reset at power on */
+  const TP = (ref, x, y, net, lab) => { pads.push({ ref, x, y, w: 1.5, h: 1.5, net: N[net], smd: true, bot: true, label: lab }); parts.push({ ref, x, y, rot: 0, side: 'Bottom', k: 'tp' }); };
+  TP('TP1', -19.0, 5.0, 'USB_DP', 'D+'); TP('TP2', -19.0, 3.0, 'USB_DN', 'D-'); TP('TP3', -19.0, -5.2, 'GND', 'GND'); T(1, 'USB_DP', [[-23.8, 5.0], [-19.0, 5.0]]); T(1, 'USB_DN', [[-25.4, 5.0], [-25.4, 3.0], [-19.0, 3.0]]); T(1, 'GND', [[-19.0, -5.2], [-19.0, -6.0]]); /* USB to flash it: D+, D-, GND */
+  pad('J1', 29, -1.0, 1.0, 3.0, 'GND', 1); pad('J1', 31, -1.0, 1.0, 3.0, 'VBAT', 1); pad('J1', 26.6, 3.4, 1.6, 3.0, '', 1); pad('J1', 33.4, 3.4, 1.6, 3.0, '', 1); parts.push({ ref: 'J1', x: 30, y: 1.2, rot: 180, side: 'Bottom', k: 'jst' }); /* JST-PH 2 pin SMD, right angle */
+  T(1, 'GND', [[29, -1.0], [29, -6.0]]); via(31, 5.5, 'VBAT'); T(1, 'VBAT', [[31, -1.0], [31, 5.5]]);
+  R0('C3', 36.5, 0, 'VBAT', 'GND', true, 'c10u'); via(36.5, 5.5, 'VBAT'); T(1, 'VBAT', [[36.5, 0.9125], [36.5, 5.5]]); T(1, 'GND', [[36.5, -0.9125], [36.5, -6.0]]); /* bulk cap for the 16 LEDs */
+  // ---- outline, hole, words ----
+  const edge = []; { const r = 3; [[HL - r, HW - r, 0], [-HL + r, HW - r, Math.PI / 2], [-HL + r, -HW + r, Math.PI], [HL - r, -HW + r, -Math.PI / 2]].forEach(([cx, cy, a0]) => { for (let i = 0; i <= 6; i++) { const a = a0 + i / 6 * Math.PI / 2; edge.push([cx + r * Math.cos(a), cy + r * Math.sin(a)]); } }); }
+  const holes = [{ x: 0, y: 0, d: 2.0 }];
+  const t1 = (name || 'NOCIV HOLO-FAN').toUpperCase().slice(0, 20), h1 = 1.4; textStrokes(t1, 46, -4.2, h1, 0, true).forEach((q) => silkB.push(q));
+  textStrokes('+', 31.6, -3.6, 1.2, 0, true).forEach((q) => silkB.push(q)); textStrokes('HALL', -44.2, 2.8, 1.0, 0, true).forEach((q) => silkB.push(q)); textStrokes('D+ D- GND', -16.6, 6.2, 0.8, 0, true).forEach((q) => silkB.push(q));
+  for (let i = 0; i < 16; i += 5) textStrokes(String(i + 1), cxs[i] - 0.6, 3.6, 1.0, 0).forEach((q) => silk.push(q));
+  [[-1.6, 0], [1.6, 0], [0, -1.6], [0, 1.6]].forEach(([dx, dy]) => silk.push([dx * 1.5, dy * 1.5, dx * 2, dy * 2])); /* centre mark round the shaft */
+  const res = { ok: true, errors: [], warnings: [], pads, vias, tracks, stubs: [], mvias: [], mountD: BR.MOUNT, core: null, mounts: [], holes, edges: [edge], silk, silkB, rows: [], diode: false, nets: NETS.slice(1), netIds: N, gndSeeds: [],
+    box: { x0: -HL, y0: -HW, x1: HL, y1: HW, w: 2 * HL, h: 2 * HW }, grid: null, holo: true, parts };
+  res.check = check(res); if (!res.check.ok) { res.ok = false; res.errors = res.check.errors.slice(0, 4); }
+  res.length = tracks.reduce((a, t) => a + Math.hypot(t.x2 - t.x1, t.y2 - t.y1), 0);
+  return res; }
+// BOM.csv + CPL.csv for the blade, JLCPCB columns. LCSC numbers only where they are the well known ones; the rest are blank to fill in at the factory.
+export function holoBomCpl(b) { const q = (v) => (/[",\n]/.test(String(v)) ? '"' + String(v).replace(/"/g, '""') + '"' : String(v)), mm = (v) => v.toFixed(2) + 'mm';
+  const K = { led: ['APA102C 5050 RGB LED (SPI)', 'LED_SMD:LED_APA102-5050', '', 'APA102C'], mcu: ['ESP32-C3-MINI-1-N4', 'RF_Module:ESP32-C3-MINI-1', 'C2838502', 'ESP32-C3-MINI-1-N4'], hall: ['Hall switch, omnipolar', 'Package_TO_SOT_SMD:SOT-23', '', 'DRV5032FBDBZR'],
+    ldo: ['3.3V LDO 200 mA', 'Package_TO_SOT_SMD:SOT-23', 'C5446', 'XC6206P332MR'], c1u: ['1uF', 'Capacitor_SMD:C_0805_2012Metric', 'C28323', ''], c10u: ['10uF', 'Capacitor_SMD:C_0805_2012Metric', 'C15850', ''], r10k: ['10k', 'Resistor_SMD:R_0805_2012Metric', 'C17414', ''],
+    jst: ['JST PH 2 pin, SMD right angle', 'Connector_JST:JST_PH_S2B-PH-SM4-TB_1x02-1MP_P2.00mm_Horizontal', 'C295747', 'S2B-PH-SM4-TB'], tp: ['Test pad 1.5 mm', 'TestPoint:TestPoint_Pad_D1.5mm', '', ''] };
+  const rows = {}, bom = [['Comment', 'Designator', 'Footprint', 'LCSC Part #', 'MPN', 'Qty']], cpl = [['Designator', 'Mid X', 'Mid Y', 'Layer', 'Rotation']];
+  b.parts.forEach((p) => { const k = K[p.k]; if (!rows[p.k]) { rows[p.k] = [k[0], [], k[1], k[2], k[3], 0]; bom.push(rows[p.k]); } rows[p.k][1].push(p.ref); rows[p.k][5]++; cpl.push([p.ref, mm(p.x - b.box.x0), mm(p.y - b.box.y0), p.side, p.rot]); });
+  Object.values(rows).forEach((r) => { r[1] = r[1].join(','); });
+  const csv = (L) => L.map((row) => row.map(q).join(',')).join('\r\n') + '\r\n';
+  return [{ name: 'BOM.csv', text: csv(bom) }, { name: 'CPL.csv', text: csv(cpl) }]; }
 
 // a plain zip (no compression): what board factories ask you to upload
 const CRC = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
