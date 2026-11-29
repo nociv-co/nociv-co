@@ -53,13 +53,14 @@ html.embedded .top{display:none}
 .stage .sb button{all:unset;cursor:pointer;padding:8px 11px;border:1.5px solid var(--ink);border-radius:10px;background:#fff;font:800 12px/1 var(--sys)}
 .stage .sb button[aria-pressed=true]{background:var(--ink);color:#fff}
 .stage .sb[hidden]{display:none}
-.stage .vring{position:absolute;left:8px;top:8px;z-index:3;display:grid;grid-template-columns:30px 62px 30px;grid-template-rows:26px 34px 26px;gap:2px;place-items:center;padding:4px;border:1.5px solid var(--ink);border-radius:18px;background:rgba(255,255,255,.92);box-shadow:0 2px 6px rgba(0,0,0,.15)}
+.stage .vring{position:absolute;left:8px;top:8px;z-index:3;display:grid;grid-template-columns:30px 84px 30px;grid-template-rows:26px 34px 26px;gap:2px;place-items:center;padding:4px;border:1.5px solid var(--ink);border-radius:18px;background:rgba(255,255,255,.92);box-shadow:0 2px 6px rgba(0,0,0,.15)}
 .stage .vring[hidden],.stage #v3[hidden]~.vring,.stage #v3.mini~.vring{display:none}
 .stage:has(#zm:not([hidden])) .vring{top:48px}
 .stage .vring button{all:unset;box-sizing:border-box;cursor:pointer;display:grid;place-items:center;width:28px;height:24px;border-radius:7px;color:var(--ink);font:900 13px/1 var(--sys)}
 .stage .vring button[aria-pressed=true]{background:#1d2b33;color:#fff}
 .stage .vring .vr-n{grid-area:1/2}.stage .vring .vr-w{grid-area:2/1}.stage .vring .vr-e{grid-area:2/3}.stage .vring .vr-s{grid-area:3/2}
-.stage .vring .vr-c{grid-area:2/2;width:62px;height:32px;border-radius:9px;background:#1d2b33;color:#fff;font:800 10px/1.1 var(--sys);text-align:center;white-space:normal}
+.stage .vring .vr-c{grid-area:2/2;display:flex;gap:2px;padding:2px;border-radius:9px;background:#fff;border:1px solid var(--line)}
+.stage .vring .vr-c button{width:auto;min-width:36px;height:28px;padding:0 4px;font:800 10.5px/1 var(--sys)}
 .stage .vring .vr-r{grid-area:3/3;width:22px;height:22px;border-radius:50%;border:1px solid var(--line);font-size:12px}
 .stage .vring .vr-r[aria-pressed=true]{border-color:#1d2b33}
 .con{flex:none;height:318px;display:flex;flex-direction:column;background:var(--panel);border-top:1.5px solid var(--ink)}
@@ -235,11 +236,11 @@ details.fold .list .it{border-color:var(--line)}
 @media (max-width:420px){.rooms button{padding:7px 7px;font-size:10.5px;letter-spacing:.02em}.top{gap:4px}}
 @media (max-width:350px){.rooms button{padding:7px 5px;font-size:10px;letter-spacing:0}}
 /* Brain stage: code box top right, full screen code, tap-a-part pills */
-.stage .cbx{all:unset;box-sizing:border-box;position:absolute;right:8px;top:8px;width:132px;max-height:76px;overflow:hidden;z-index:3;cursor:pointer;border:1.5px solid var(--ink);border-radius:10px;background:#10242c;color:#9ff0ff;box-shadow:0 2px 6px rgba(0,0,0,.18)}
-.stage .cbx[hidden]{display:none}
-.stage .cbx .ch{display:flex;align-items:center;justify-content:space-between;padding:4px 7px;background:var(--ink);color:#fff;font:900 10.5px/1 var(--sys);letter-spacing:.04em}
-.stage .cbx .ch i{font-style:normal;font-size:12px}
-.stage .cbx pre{margin:0;padding:4px 7px;font:600 8.5px/1.3 ui-monospace,Menlo,monospace;white-space:pre;overflow:hidden}
+.pbar .cbx{all:unset;box-sizing:border-box;position:static;flex:none;width:132px;max-height:76px;overflow:hidden;z-index:3;cursor:pointer;border:1.5px solid var(--ink);border-radius:10px;background:#10242c;color:#9ff0ff;box-shadow:0 2px 6px rgba(0,0,0,.18)}
+.pbar .cbx[hidden]{display:none}
+.pbar .cbx .ch{display:flex;align-items:center;justify-content:space-between;padding:4px 7px;background:var(--ink);color:#fff;font:900 10.5px/1 var(--sys);letter-spacing:.04em}
+.pbar .cbx .ch i{font-style:normal;font-size:12px}
+.pbar .cbx pre{margin:0;padding:4px 7px;font:600 8.5px/1.3 ui-monospace,Menlo,monospace;white-space:pre;overflow:hidden}
 .cfull{position:fixed;inset:0;z-index:60;display:flex;flex-direction:column;background:#10242c;color:#dff8ff}
 .cfull[hidden]{display:none}
 .cfh{display:flex;gap:6px;align-items:center;padding:8px 10px;padding-top:max(8px,env(safe-area-inset-top));background:var(--ink)}
@@ -283,7 +284,8 @@ svg.la{fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;strok
 .order5{margin:8px 0 0;padding:9px 11px;border:2px solid var(--ink);border-radius:12px;background:#fffbe9;font:500 12.5px/1.4 var(--sys)}.order5 b{font-weight:900}.order5 ol{margin:6px 0 4px 18px;padding:0}.order5 p{margin:4px 0 0;color:var(--mute)}.order5 a{color:var(--ink)}
 .cfull mark{background:#c8412f;color:#fff}
 .cfull pre{counter-reset:ln;padding-left:0}
-.cfull .cfh{flex-wrap:wrap}
+.cfull .cfh{flex-wrap:wrap;padding-right:104px}
+.cfh #cfX{position:absolute;top:max(8px,env(safe-area-inset-top));right:10px;z-index:2;padding:9px 14px;border:2px solid #fff;border-radius:999px;background:#fff;color:var(--ink);font:900 13px/1 var(--sys)}
 .cfull pre[hidden],.cfull textarea[hidden]{display:none}
 .cfull .cfmsg{display:block;padding:0 12px;font:700 12px/1.4 var(--sys)}
 .cfull .cfmsg:empty{display:none}
@@ -313,8 +315,12 @@ svg.la{fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;strok
 /* Try room: play first. The pretend device on the stage, Sound pill, pads and knobs */
 .stage .tryv{position:absolute;inset:0;z-index:2;overflow-y:auto;-webkit-overflow-scrolling:touch;display:flex;align-items:flex-start;justify-content:center;padding:8px 10px 26px}
 .stage .tryv[hidden]{display:none}
-.stage .pind{position:absolute;left:8px;top:8px;z-index:4;display:flex;gap:6px;align-items:center}.stage .pind[hidden]{display:none}.stage .pind button,.stage .pind span{all:unset;box-sizing:border-box;height:28px;padding:0 10px;display:inline-flex;align-items:center;border-radius:999px;border:1px solid var(--line);background:#fff;color:var(--ink);font:800 11.5px/1 var(--sys);white-space:nowrap}.stage .pind button{cursor:pointer}.stage .pind button.on{background:var(--green);border-color:var(--green);color:#fff}.stage .pind span.live{background:var(--ink);border-color:var(--ink);color:#fff}
-.stage .tryv{padding-top:44px}
+.pbar .pind{position:static;display:flex;gap:6px;align-items:center}.pbar .pind[hidden]{display:none}.pbar .pind button,.pbar .pind span{all:unset;box-sizing:border-box;height:28px;padding:0 10px;display:inline-flex;align-items:center;border-radius:999px;border:1px solid var(--line);background:#fff;color:var(--ink);font:800 11.5px/1 var(--sys);white-space:nowrap}.pbar .pind button{cursor:pointer}.pbar .pind button.on{background:var(--green);border-color:var(--green);color:#fff}.pbar .pind span.live{background:var(--ink);border-color:var(--ink);color:#fff}
+.stage .tryv{padding-top:8px}
+/* PLAY: Sound and Code live in a sticky 40 px bar above the stage, never over the board or its pins */
+.pbar{display:none}
+body[data-room=play] .pbar{display:flex;flex:none;height:40px;box-sizing:border-box;align-items:center;gap:6px;padding:0 8px;background:var(--paper);border-bottom:1px solid var(--line);position:relative;z-index:5}
+.pbar .sp{flex:1}
 .tdev{width:100%;max-width:440px;background:#1a1a1a;border-radius:16px;padding:8px;box-shadow:0 3px 10px rgba(0,0,0,.22);-webkit-user-select:none;user-select:none}
 .tscr{height:28px;margin:0 0 7px;padding:0 10px;border-radius:7px;background:#000;color:#9ff0ff;font:700 13px/28px ui-monospace,Menlo,monospace;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.tscr.dim{background:#2a2a2a;color:#ddd}
 .tpads{display:grid;gap:6px}
@@ -393,9 +399,10 @@ body{height:100dvh;overflow:hidden;display:flex;flex-direction:column}
 .sheet .in{background:var(--paper)}
 .cop{border:1px solid #E9C77F!important;border-radius:12px;background:#FFF8EA}
 /* Play: one Code chip, top right */
-.stage .cbx{width:auto;max-height:none;border:1px solid var(--line);border-radius:999px;background:#fff;color:var(--ink);box-shadow:none}
-.stage .cbx .ch{background:transparent;color:var(--ink);gap:6px;padding:7px 12px;font:800 13px/1 var(--sys)}
-.stage .cbx pre{display:none}
+.pbar .cbx{width:auto;max-height:none;border:1px solid var(--line);border-radius:999px;background:#fff;color:var(--ink);box-shadow:none}
+.pbar .cbx .ch{background:transparent;color:var(--ink);gap:6px;padding:7px 12px;font:800 13px/1 var(--sys)}
+.pbar .cbx pre{display:none}
+.pbar .cbx .ch{padding:6px 12px}
 .stage .sb button{border:1px solid var(--line)}
 .top .tb.ur{margin-right:-2px}.top .tb[disabled]{opacity:.3;cursor:default}
 .nxt{all:unset;box-sizing:border-box;position:fixed;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));z-index:8;cursor:pointer;background:var(--red);color:#fff;border-radius:999px;padding:12px 18px;font:900 13px/1 var(--sys);letter-spacing:.02em;box-shadow:0 4px 14px rgba(0,0,0,.22);white-space:nowrap}
@@ -448,6 +455,11 @@ body:has(#nxt:not([hidden])) .pane{padding-bottom:calc(84px + env(safe-area-inse
 </head>
 <body>
 <header class="top"><a class="back" href="/creator-tools.html" aria-label="Back to Tools">&lsaquo;</a><div class="rooms" id="rooms" role="group" aria-label="Design, Play or Build"></div><span class="sp"></span><button class="tb ur" id="undoTop" aria-label="Undo" title="Undo" disabled><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14L4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg></button><button class="tb ur" id="redoTop" aria-label="Redo" title="Redo" disabled><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 14l5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/></svg></button><button class="tb" id="freshTop" aria-label="Start fresh: clear this build" title="Start fresh"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3"/><path d="M4 3.5v4.6h4.6"/></svg></button><button class="tb" id="helpTop" aria-label="Help and Learn">?</button></header>
+<div class="pbar" id="pbar" role="toolbar" aria-label="Sound and code">
+  <div class="pind" id="pind" hidden aria-live="polite"></div>
+  <span class="sp"></span>
+  <button type="button" class="cbx" id="cbx" hidden aria-label="Open the code full screen"><span class="ch"><b id="cbxName">code.py</b><i aria-hidden="true">&#x2922;</i></span><pre id="cbxPre"></pre></button>
+</div>
 <section class="stage" id="stage" aria-label="Your device">
   <canvas id="view"></canvas>
   <div id="v3" hidden></div>
@@ -455,9 +467,7 @@ body:has(#nxt:not([hidden])) .pane{padding-bottom:calc(84px + env(safe-area-inse
   <div class="tryv" id="tryv" hidden aria-label="Try it: play the pads"></div>
   <div class="sb" id="sb" hidden></div>
   <div class="vring" id="vring" role="group" aria-label="View-Ring: pick a side and the half you edit" hidden></div>
-  <div class="pind" id="pind" hidden aria-live="polite"></div>
   <div class="zm" id="zm" hidden><button type="button" data-z="1" aria-label="Zoom in">+</button><button type="button" data-z="-1" aria-label="Zoom out">&minus;</button><button type="button" data-z="0">Fit</button><button type="button" data-z="u">Undo</button></div>
-  <button type="button" class="cbx" id="cbx" hidden aria-label="Open the code full screen"><span class="ch"><b id="cbxName">code.py</b><i aria-hidden="true">&#x2922;</i></span><pre id="cbxPre"></pre></button>
   <div class="selc" id="selc" hidden aria-live="polite"></div>
   <div class="tag" id="tag" role="status" aria-live="polite"></div>
 </section>
@@ -470,9 +480,9 @@ body:has(#nxt:not([hidden])) .pane{padding-bottom:calc(84px + env(safe-area-inse
 <nav class="bbar" id="bbar" aria-label="Steps"></nav>
 <button type="button" class="nxt" id="nxt" hidden></button>
 <input type="file" id="snapIn" accept="image/*" capture="environment" hidden>
-<div class="cfull" id="cfull" hidden role="dialog" aria-label="Your code"><div class="cfh"><span id="cfTabs"></span><span class="sp"></span><button type="button" id="cfEdit" hidden>Edit</button><button type="button" id="cfTest" hidden>Test</button><button type="button" id="cfCopy">Copy Code</button><button type="button" id="cfSave">Save</button><button type="button" id="cfX" aria-label="Close">&#x2715;</button></div><span id="cfMsg" class="cfmsg" aria-live="polite"></span><pre id="cfPre"></pre><textarea id="cfEd" hidden spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Edit the code"></textarea></div>
+<div class="cfull" id="cfull" hidden role="dialog" aria-label="Your code"><div class="cfh"><span id="cfTabs"></span><span class="sp"></span><button type="button" id="cfEdit" hidden>Edit</button><button type="button" id="cfTest" hidden>Test</button><button type="button" id="cfCopy">Copy Code</button><button type="button" id="cfSave">Save</button><button type="button" id="cfX" class="cfx" aria-label="Close the code">&#x2715; Close</button></div><span id="cfMsg" class="cfmsg" aria-live="polite"></span><pre id="cfPre"></pre><textarea id="cfEd" hidden spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Edit the code"></textarea></div>
 <div class="sheet" id="sheet" hidden><div class="in" id="sheetIn"></div></div>
-<script type="module" src="builder.js?v=94"></script>
+<script type="module" src="builder.js?v=95"></script>
 <script>if('serviceWorker' in navigator){addEventListener('load',function(){navigator.serviceWorker.register('sw.js',{scope:'./'}).catch(function(){})})}</script>
 </body>
 </html>
