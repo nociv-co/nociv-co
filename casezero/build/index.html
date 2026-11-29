@@ -462,7 +462,7 @@ body:has(#nxt:not([hidden])) .pane{padding-bottom:calc(84px + env(safe-area-inse
 .vtg button[aria-pressed=true]{background:var(--ink);color:#fff}
 </style>
 <script src="/vendor/clipper/clipper.js"></script>
-<script src="parts.js?v=42"></script>
+<script src="parts.js?v=43"></script>
 <script type="importmap">{ "imports": { "three": "/vendor/three/three.module.js", "three/addons/": "/vendor/three/" } }</script>
 </head>
 <body>
@@ -478,7 +478,7 @@ body:has(#nxt:not([hidden])) .pane{padding-bottom:calc(84px + env(safe-area-inse
   <button type="button" id="rlay" class="rlay" hidden aria-label="Reset layout: put every part back in its starting spot">Reset layout</button>
   <div class="tryv" id="tryv" hidden aria-label="Try it: play the pads"></div>
   <div class="sb" id="sb" hidden></div>
-  <div class="vring" id="vring" role="group" aria-label="View-Ring: pick a side and the half you edit" hidden></div>
+  <div class="vring" id="vring" role="group" aria-label="View-Cube: pick a side, the Upper or Lower half, and lock it with the Padlock" hidden></div>
   <div class="zm" id="zm" hidden><button type="button" data-z="1" aria-label="Zoom in">+</button><button type="button" data-z="-1" aria-label="Zoom out">&minus;</button><button type="button" data-z="0">Fit</button><button type="button" data-z="u">Undo</button></div>
   <div class="selc" id="selc" hidden aria-live="polite"></div>
   <div class="tag" id="tag" role="status" aria-live="polite"></div>
@@ -494,7 +494,7 @@ body:has(#nxt:not([hidden])) .pane{padding-bottom:calc(84px + env(safe-area-inse
 <input type="file" id="snapIn" accept="image/*" capture="environment" hidden>
 <div class="cfull" id="cfull" hidden role="dialog" aria-label="Your code"><div class="cfh"><span id="cfTabs"></span><span class="sp"></span><button type="button" id="cfEdit" hidden>Edit</button><button type="button" id="cfTest" hidden>Test</button><button type="button" id="cfCopy">Copy Code</button><button type="button" id="cfSave">Save</button><button type="button" id="cfX" class="cfx" aria-label="Close the code">&#x2715; Close</button></div><span id="cfMsg" class="cfmsg" aria-live="polite"></span><pre id="cfPre"></pre><textarea id="cfEd" hidden spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Edit the code"></textarea></div>
 <div class="sheet" id="sheet" hidden><div class="in" id="sheetIn"></div></div>
-<script type="module" src="builder.js?v=99"></script>
+<script type="module" src="builder.js?v=100"></script>
 <script>if('serviceWorker' in navigator){addEventListener('load',function(){navigator.serviceWorker.register('sw.js',{scope:'./'}).catch(function(){})})}</script>
 </body>
 </html>
