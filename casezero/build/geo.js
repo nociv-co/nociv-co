@@ -209,7 +209,7 @@ export function buildHalf(o) {
   botM.filter((m) => m.type === 'screw').forEach((m) => tray.push({ polys: diff([circle(m.x, m.y, R.POSTR + 0.4, 32)], [circle(m.x, m.y, R.PILOT / 2 + R.FIT, 20)]), z0: R.F, z1: R.F + 6, tag: 'mount' }));
   // magnet bosses at the front (clamshell closing), flush with the wall top, pocket on top
   if (o.magnets) {
-    const bosses = magnetSpots(out);
+    const bosses = magnetSpots(out, o.magMirror);
     const bp = bosses.map(([x, y]) => circle(x, y, R.MAG / 2 + 1.6, 36)), pk = bosses.map(([x, y]) => circle(x, y, R.MAG / 2, 32));
     tray.push({ polys: union(bp), z0: R.F, z1: H - R.MAGD - R.LT * (o.deckOnTop ? 0 : 0) });
     tray.push({ polys: diff(union(bp), pk), z0: H - R.MAGD, z1: H });
@@ -330,7 +330,12 @@ export function hatchDoor(z) {
   return L;
 }
 // where the closing magnets sit: two bosses near the front wall
-export function magnetSpots(out) { const R = RULE, innerWall = offset(out, -R.T), b = bbox(out), mx = [b.x0 + b.w * 0.3, b.x0 + b.w * 0.7], ins = R.T + R.MAG / 2 + 1.4; return mx.map((x) => nearestInside(innerWall, [x, b.y0 + ins])).filter(Boolean); }
+export function magnetSpots(out, mirror) { // mirror: the lid. It closes onto the base flipped left to right (x -> W - x), so its spots are the base's spots mirrored: each magnet then lands on its partner whatever the outline
+  const R = RULE, innerWall = offset(out, -R.T), b = bbox(out), mx = [b.x0 + b.w * 0.3, b.x0 + b.w * 0.7], ins = R.T + R.MAG / 2 + 1.4, base = mx.map((x) => nearestInside(innerWall, [x, b.y0 + ins])).filter(Boolean);
+  if (!mirror) return base;
+  const m = base.map(([x, y]) => [b.x0 + b.x1 - x, y]);
+  return m.every(([x, y]) => inside([circle(x, y, R.MAG / 2 + 1.6, 24)], offset(innerWall, 1.4))) ? m : base; /* a mirrored spot that would poke through the wall: keep the plain one */
+}
 // ---------- mounting a printed part on the case ----------
 // Screw: the same M3 fixing as the deck posts (a pilot hole the screw cuts its own thread in, R.PILOT, in a 6 mm boss), the part has a plate with a counterbored R.HOLE.
 // Snap: a printed snap pin, the same idea as the deck snap clips: a split arrow goes through a square hole in the part's plate and the wall, its lips catch behind the wall.

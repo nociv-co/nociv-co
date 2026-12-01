@@ -3,7 +3,7 @@
 // Print: your printer and bed, material, how it joins, where the puzzle seams go. Files: STL per piece, wood templates, wiring.
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/OrbitControls.js';
-import * as G from './geo.js?v=42';
+import * as G from './geo.js?v=43';
 import { CARABINER_HOOK_OUTLINE_MM, CARABINER_DEFAULT_THICKNESS_MM } from './charm_carabiner_hook.js?v=1';
 import { openMeasure, GROUPS } from './capture.js?v=26';
 import { makeBoard, coreBoard, placeArt, textStrokes, CORE_PARTS, boardFiles, boardSvg, zip as zipFiles, dipOf, holoBlade, holoBomCpl, HOLO_LEDS, MASKS as BMASKS } from './board.js?v=9';
@@ -439,7 +439,7 @@ function halfFor(panel, h) {
   const built = G.buildHalf({ noPosts: isKey(), inset: S.inset || 0, style: S.style, W: d.W, D: d.D, H: lid ? h.Hl : h.H, recess: lid ? h.recessL : h.recess, parts, inside, port, port2, deco: !lid && panel === homePanel() ? decoPolys() : [], decoOut: lid && isClam() ? decoPolys('lid') : [],
     top: lk.top, bottom: lk.bottom, walls: lk.walls, snap: S.snap, deckMag: !S.snap && !!S.deckMag, hatch: !lid && panel === homePanel() ? hatchKind() : null, hatchTol: tolOf(), hatchPack: hpack(),
     mounts: !lid && panel === homePanel() ? activeMounts() : lid && isClam() ? activeLidMounts() : [], art: !lid && panel === homePanel() ? wallArt() : [], ports: (!lid && panel === homePanel() ? activePorts().concat(autoPorts()) : []).concat(isClam() ? wireNotch(lid ? 'lid' : 'base') : []), duct: !lid && isClam() && S.wpass === 'channel' ? wireDuct() : null,
-    magnets: isClam() && S.magnets, hinge: { on: hingeOn, side: S.style === 'small' ? (S.hside === 'right' ? 'right' : 'left') : 'back' }, hingeSet: lid ? 'b' : 'a' });
+    magnets: isClam() && S.magnets, magMirror: !!lid, hinge: { on: hingeOn, side: S.style === 'small' ? (S.hside === 'right' ? 'right' : 'left') : 'back' }, hingeSet: lid ? 'b' : 'a' });
   if (!lid) { const pk = drivePocket(); if (pk) built.tray.push({ polys: pk.walls, z0: R.F, z1: Math.min(R.F + pk.t, built.deckZ - 0.3) }); } /* the drive's cradle on the floor */
   return built;
 }
@@ -930,16 +930,28 @@ $('nxt').addEventListener('click', (e) => { const g = e.currentTarget.dataset.pg
 $('rooms').addEventListener('click', (e) => { const r = e.target.closest('[data-room]'); if (r) goRoom(r.dataset.room); });
 $('parts').addEventListener('click', (e) => { const pr = e.target.closest('[data-pro]'); if (pr) { S.pro = pr.dataset.pro === '1'; if (!S.pro) { if (S.material !== 'wood') { S.material = 'pla'; S.join = 'snap'; } S.fil = 'pla'; const L = pageTabs(PAGES[S.page]), ex = PAGES[S.page].more || [], f = L.find((x) => ex.indexOf(x[1]) < 0); if (f && ex.indexOf(S.tab[S.step]) > -1) { S.step = f[0]; S.tab[f[0]] = f[1]; } } save(); render(); return; } const m = e.target.closest('[data-more]'); if (m) { if (!S.moreOn) S.moreOn = {}; S.moreOn[S.page] = m.dataset.more === '1'; if (!S.moreOn[S.page]) { const p = PAGES[S.page], f = pageTabs(p).find((x) => (p.more || []).indexOf(x[1]) < 0); if (f) { S.step = f[0]; S.tab[f[0]] = f[1]; } } save(); render(); return; }
   const b = e.target.closest('[data-t]'); if (!b) return; S.step = +b.dataset.st; S.tab[S.step] = b.dataset.t; BIG3D = false; save(); $('con').classList.remove('down'); render(); });
-(function () {
-  const st = document.createElement('style');
-  st.textContent = '#con.full{height:82vh!important;height:82dvh!important;max-height:none!important}#drop{position:relative}.drw-max{position:absolute;right:12px;top:50%;transform:translateY(-50%);border:1.5px solid #1a1a1a;background:#fff;color:#1a1a1a;border-radius:8px;padding:3px 8px;font:800 12px/1.1 var(--sys,sans-serif);cursor:pointer;z-index:2}#con.full .drw-max{background:#1a1a1a;color:#fff}';
+(function () { // the bottom drawer: normal, Full (the whole screen height, every detail readable) or Tucked (only the handle bar shows, the 3D case gets the whole stage)
+  const con = $('con'), dr = $('drop'), st = document.createElement('style'), IMP = 'important';
+  st.textContent = '#drop{position:relative}.drw-max{position:absolute;right:12px;top:50%;transform:translateY(-50%);border:1.5px solid #1a1a1a;background:#fff;color:#1a1a1a;border-radius:8px;padding:3px 8px;font:800 12px/1.1 var(--sys,sans-serif);cursor:pointer;z-index:2}#con.full .drw-max{background:#1a1a1a;color:#fff}';
   document.head.appendChild(st);
-  const dr = $('drop'), b = document.createElement('button');
-  b.type = 'button'; b.className = 'drw-max'; b.setAttribute('aria-label', 'Expand or collapse drawer'); b.textContent = '\u2922';
+  const b = document.createElement('button');
+  b.type = 'button'; b.className = 'drw-max'; b.setAttribute('aria-label', 'Expand or collapse drawer'); b.textContent = '⤢';
   dr.appendChild(b);
+  const FULL = ['position', 'inset', 'z-index', 'height', 'max-height', 'min-height'];
+  let refitT = [];
+  const refit = () => { refitT.forEach(clearTimeout); refitT = [0, 120, 320].map((ms) => setTimeout(() => { try { window.dispatchEvent(new Event('resize')); if (T3 && T3.fit) { T3.fit(); } draw(); } catch (e) {} }, ms)); }; /* the canvas and camera follow the space the drawer leaves */
+  const sync = () => { // Full = the drawer covers the whole screen (fixed, so the page layout under it is not squeezed). Tucked = the page CSS (.con.down) hides everything but the handle bar. Normal = the page CSS.
+    const full = con.classList.contains('full'), down = con.classList.contains('down');
+    if (full && down) con.classList.remove('down');
+    FULL.forEach((k) => con.style.removeProperty(k));
+    if (full) { con.style.setProperty('position', 'fixed', IMP); con.style.setProperty('inset', '0', IMP); con.style.setProperty('z-index', '60', IMP); con.style.setProperty('height', '100vh', IMP); con.style.setProperty('height', '100dvh', IMP); con.style.setProperty('max-height', 'none', IMP); con.style.setProperty('min-height', '0', IMP); }
+    b.textContent = full ? 'Collapse' : '\u2922'; b.setAttribute('aria-pressed', String(full)); dr.setAttribute('aria-expanded', String(!down)); refit();
+  };
+  new MutationObserver((ms) => { if (ms.some((m) => m.attributeName === 'class')) { const key = con.classList.contains('full') + '/' + con.classList.contains('down'); if (key !== sync.k) { sync.k = key; sync(); } } }).observe(con, { attributes: true, attributeFilter: ['class'] });
   b.addEventListener('pointerdown', (e) => e.stopPropagation());
   b.addEventListener('pointerup', (e) => e.stopPropagation());
-  b.addEventListener('click', (e) => { e.stopPropagation(); const c = $('con'); c.classList.remove('down'); c.classList.toggle('full'); b.textContent = c.classList.contains('full') ? 'Collapse' : '\u2922'; draw(); });
+  b.addEventListener('click', (e) => { e.stopPropagation(); con.classList.remove('down'); con.classList.toggle('full'); draw(); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && con.classList.contains('full')) { con.classList.remove('full'); draw(); } });
 })();
 let DRG = null, DRGSKIP = false; $('drop').addEventListener('pointerdown', (e) => { DRG = e.clientY; });
 $('drop').addEventListener('pointerup', (e) => { if (DRG == null) return; const dy = e.clientY - DRG; DRG = null; if (Math.abs(dy) > 24) { $('con').classList.remove('full'); $('con').classList.toggle('down', dy > 0); DRGSKIP = true; draw(); } });
@@ -1019,7 +1031,7 @@ function partsPane(P, c) {
     if (!fn) { const tile = (f) => { const n = Object.keys(c).reduce((q, k) => q + (P[k] && P[k].cat === f[0] ? c[k] : 0), 0); return '<button type="button" class="pick fn" data-fn="' + f[0] + '">' + (n ? '<span class="n">' + n + '</span>' : '') + (FICON[f[0]] || (f[3] && P[f[3]] ? lineArt(f[3], 0, FTINT[f[0]]) || partSvg(P[f[3]]) : ico('measure'))) + f[1] + '<small>' + f[2] + '</small></button>'; };
       return FGROUPS.map((g) => '<p class="h"' + (g[0] === 'Inputs' ? ' style="margin-top:0"' : '') + '>' + g[0] + ' <span style="font-weight:600;text-transform:none;letter-spacing:0">' + g[1] + '</span></p><div class="grid g3" style="margin-bottom:10px">' + g[2].map((k) => tile(FUNCS.find((f) => f[0] === k))).join('') + '</div>').join('') + chosenChips(); }
     const head = '<div class="fnh"><button type="button" class="btn" data-fn="" aria-label="Back to categories">&lsaquo; Back</button><b>' + fn[1] + '</b></div>';
-    const list = Object.keys(P).filter((k) => P[k].cat === fn[0]);
+    const list = Object.keys(P).filter((k) => P[k].cat === fn[0] && (S.pro || c[k] || !RAW_HIDE[k])); /* no raw screen sizes or LED matrix in the everyday flow: the starter's screen is already there, Pro still lists them */
     const cb = {}; list.forEach((k) => { cb[k] = compat(k); });
     return head + (fn[0] === 'power' ? powerPane() : '') + '<div class="hrow">' + (list.map((k) => pickOpen(k, c, (cb[k] && cb[k][0] === 'no' ? ' dim' : ''), cb[k] && cb[k][2] ? ' title="' + esc(cb[k][1] + ': ' + cb[k][2]) + '"' : '') + (cb[k] ? '<span class="cb ' + cb[k][0] + '">' + cb[k][1] + '</span>' : '') + '' + '<span class="lk ' + P[k].link + '">' + LK[P[k].link] + '</span>' + (lineArt(k) || partSvg(P[k])) + esc(P[k].short) + '<small>' + (P[k].price ? '$' + P[k].price : '') + '<span class="sz">' + esc((P[k].w + ' x ' + P[k].h).replace(/\.0\b/g, '')) + ' mm</span></small>' + qty(k, c) + pickClose(k, c)).join('') + (fn[0] === 'mine' || !list.length ? /* My own board: the presets, and measuring one with the phone */
         '<button type="button" class="pick" data-act="measure" style="grid-column:span 2">' + ico('measure') + 'Measure one with my phone<small>Card as the ruler</small></button>' : '')) + '</div>' +
@@ -1027,6 +1039,7 @@ function partsPane(P, c) {
       (fn[0] === 'brain' ? '<div class="btags">' + list.filter((k) => P[k].tag).map((k) => '<div><b>' + esc(P[k].short) + '</b> &middot; ' + esc(plainTag(P[k].tag)) + '</div>').join('') + '</div>' : '') + '<p class="note" id="partTip">' + (list[0] ? 'Tap + Add, then use - and + to change how many. ' + esc(P[list[0]].tip) : '') + '</p>' + (fn[0] === 'power' ? '<p class="note">' + powerNote() + '</p>' : '') + chosenChips();
   }
 }
+const RAW_HIDE = { tft28: 1, lcd1602: 1, hdmi5: 1, hdmi7: 1, mat8: 1 };
 function paneRest(t, P, c) {
   if (t === 'pins') return pinsHtml();
   if (t === 'picks') return '<p class="h">Cheap, loved by the maker community</p><div class="list">' + CZ.PICKS.map((p) => '<div class="it"><b>' + esc(p[1]) + (c[p[0].split('+')[0]] ? ' <span class="ok">added</span>' : '') + '</b>' + esc(p[2]) + '<div style="margin-top:6px"><button class="btn" data-add="' + p[0] + '" style="display:inline-block;padding:7px 12px">+ Add ' + esc(p[0].split('+').map((k) => P[k].short).join(' + ')) + '</button></div></div>').join('') + '</div><p class="note">From Reddit (r/esp32, r/raspberry_pi), Instructables and maker blogs. Sources in the ? help.</p>';
