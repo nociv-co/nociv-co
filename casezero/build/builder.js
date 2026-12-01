@@ -937,14 +937,14 @@ $('parts').addEventListener('click', (e) => { const pr = e.target.closest('[data
   const b = document.createElement('button');
   b.type = 'button'; b.className = 'drw-max'; b.setAttribute('aria-label', 'Expand or collapse drawer'); b.textContent = '⤢';
   dr.appendChild(b);
-  const FULL = ['position', 'inset', 'z-index', 'height', 'max-height', 'min-height'];
+  const FULL = ['padding-top', 'box-sizing', 'position', 'inset', 'z-index', 'height', 'max-height', 'min-height'];
   let refitT = [];
   const refit = () => { refitT.forEach(clearTimeout); refitT = [0, 120, 320].map((ms) => setTimeout(() => { try { window.dispatchEvent(new Event('resize')); if (T3 && T3.fit) { T3.fit(); } draw(); } catch (e) {} }, ms)); }; /* the canvas and camera follow the space the drawer leaves */
   const sync = () => { // Full = the drawer covers the whole screen (fixed, so the page layout under it is not squeezed). Tucked = the page CSS (.con.down) hides everything but the handle bar. Normal = the page CSS.
     const full = con.classList.contains('full'), down = con.classList.contains('down');
     if (full && down) con.classList.remove('down');
     FULL.forEach((k) => con.style.removeProperty(k));
-    if (full) { con.style.setProperty('position', 'fixed', IMP); con.style.setProperty('inset', '0', IMP); con.style.setProperty('z-index', '60', IMP); con.style.setProperty('height', '100vh', IMP); con.style.setProperty('height', '100dvh', IMP); con.style.setProperty('max-height', 'none', IMP); con.style.setProperty('min-height', '0', IMP); }
+    if (full) { con.style.setProperty('padding-top', 'env(safe-area-inset-top, 0px)', IMP); con.style.setProperty('box-sizing', 'border-box', IMP); con.style.setProperty('position', 'fixed', IMP); con.style.setProperty('inset', '0', IMP); con.style.setProperty('z-index', '60', IMP); con.style.setProperty('height', '100vh', IMP); con.style.setProperty('height', '100dvh', IMP); con.style.setProperty('max-height', 'none', IMP); con.style.setProperty('min-height', '0', IMP); }
     b.textContent = full ? 'Collapse' : '\u2922'; b.setAttribute('aria-pressed', String(full)); dr.setAttribute('aria-expanded', String(!down)); refit();
   };
   new MutationObserver((ms) => { if (ms.some((m) => m.attributeName === 'class')) { const key = con.classList.contains('full') + '/' + con.classList.contains('down'); if (key !== sync.k) { sync.k = key; sync(); } } }).observe(con, { attributes: true, attributeFilter: ['class'] });
@@ -2043,7 +2043,7 @@ function draw3d(isMini) {
       const c1 = new THREE.Color(S.look.c1).getHex(), c2 = new THREE.Color(S.look.c2).getHex();
       { const tm = mesh(G.layerGeos(x.built.tray, x.built.extra), c1); if (XR) ghost(tm); grp.add(tm); } /* X-Ray: the whole shell turns see-through */
       if (x.built.frame) { const fm = mesh(G.layerGeos(x.built.frame), 0x2f4a6b); fm.position.z = -swapLedge(); grp.add(fm); } /* swap panels: the frame the insert sits in */ (x.built.plugs || []).forEach((pg) => grp.add(mesh(G.plugGeos(pg), c1)));
-      { const dm = mesh(G.layerGeos(x.built.deck), x.key === 'lid' ? 0x2a2a2a : 0xc8412f); if (x.key === 'lid') dm.position.z = -0.1; /* the lid liner's inner face sat exactly on the screen frames: 0.1 mm apart, no flicker */ if (XR || GH) ghost(dm); grp.add(dm); }
+      { const dm = mesh(G.layerGeos(x.built.deck), x.key === 'lid' ? 0x2a2a2a : S.style === 'calc' ? 0xd9d1b9 /* vintage calculator: warm beige face like a 1990s desk calculator */ : 0xc8412f); if (x.key === 'lid') dm.position.z = -0.1; /* the lid liner's inner face sat exactly on the screen frames: 0.1 mm apart, no flicker */ if (XR || GH) ghost(dm); grp.add(dm); }
       if (x.built.inlay.length) grp.add(mesh(G.layerGeos(x.built.inlay.map((l) => ({ polys: l.polys, z0: l.z0 + (l.tag === 'inlayT' ? 0.02 : -0.02), z1: l.z1 + (l.tag === 'inlayT' ? 0.02 : -0.02) }))), c2));
       x.built.stick.forEach((st) => grp.add(mesh(G.layerGeos(st.layers), c2)));
       const hf = x.key === 'lid' ? (isClam() ? 'lid' : '') : x.key === homePanel() ? 'top' : ''; // the face reads dark, the arms and legs hang from their screws. One group each, so a piece can follow your finger.
