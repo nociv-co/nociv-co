@@ -189,7 +189,7 @@ function heightsFree() {
   const home = homePanel(), inside = S.items.filter((i) => i.panel === 'inside' && i.of == null).reduce((m, i) => Math.max(m, riserOf(i) + (PP(i) ? bDepth(i) : 0)), 0); /* Production: the brain is a 3.3 mm module + USB-C on the board, so the base gets shallower */
   const recess = isClam() ? Math.ceil(upOf(home) + 1) : 0, pcb = pcbOn(); /* with the carrier board: it lies on 5 mm posts and is 1.6 mm thick, so the brain rides 1.6 higher and every part on top has to clear the board */
   const H = Math.max(isClam() ? 18 : KEYH[S.style] ? KEYH[S.style]() : 20, Math.ceil(R.F + Math.max(depthOf(home) + (pcb ? 6.6 : 0), inside + (pcb ? 1.6 : 0)) + 3 + R.LT + recess)) + S.add;
-  const Hl = isClam() ? Math.max(12, Math.ceil(R.F + depthOf('lid') + 2 + R.LT + Math.ceil(upOf('lid')))) + (S.addL || 0) : 0; /* addL: the lid deeper on its own */
+  const Hl = isClam() ? Math.max(18, Math.ceil(R.F + depthOf('lid') + 2 + R.LT + Math.ceil(upOf('lid')))) + (S.addL || 0) : 0; /* addL: the lid deeper on its own */
   return { H, Hl, recess, recessL: isClam() ? Math.ceil(upOf('lid')) : 0 };
 }
 
@@ -2043,7 +2043,7 @@ function draw3d(isMini) {
       const c1 = new THREE.Color(S.look.c1).getHex(), c2 = new THREE.Color(S.look.c2).getHex();
       { const tm = mesh(G.layerGeos(x.built.tray, x.built.extra), c1); if (XR) ghost(tm); grp.add(tm); } /* X-Ray: the whole shell turns see-through */
       if (x.built.frame) { const fm = mesh(G.layerGeos(x.built.frame), 0x2f4a6b); fm.position.z = -swapLedge(); grp.add(fm); } /* swap panels: the frame the insert sits in */ (x.built.plugs || []).forEach((pg) => grp.add(mesh(G.plugGeos(pg), c1)));
-      { const dm = mesh(G.layerGeos(x.built.deck), x.key === 'lid' ? 0x2a2a2a : S.style === 'calc' ? 0xd9d1b9 /* vintage calculator: warm beige face like a 1990s desk calculator */ : 0xc8412f); if (x.key === 'lid') dm.position.z = -0.1; /* the lid liner's inner face sat exactly on the screen frames: 0.1 mm apart, no flicker */ if (XR || GH) ghost(dm); grp.add(dm); }
+      { const dm = mesh(G.layerGeos(x.built.deck), x.key === 'lid' ? 0x2a2a2a : S.style === 'calc' ? 0xd9d1b9 /* vintage calculator: warm beige face like a 1990s desk calculator */ : 0xc8412f); if (x.key === 'lid') dm.position.z = -0.1; /* the lid liner's inner face sat exactly on the screen frames: 0.1 mm apart, no flicker */ if (XR || GH || (x.key === 'lid' && OPEN)) ghost(dm); /* an open lid shows its depth like the base: the liner turns see-through so the walls, posts and parts inside it can be read */ grp.add(dm); }
       if (x.built.inlay.length) grp.add(mesh(G.layerGeos(x.built.inlay.map((l) => ({ polys: l.polys, z0: l.z0 + (l.tag === 'inlayT' ? 0.02 : -0.02), z1: l.z1 + (l.tag === 'inlayT' ? 0.02 : -0.02) }))), c2));
       x.built.stick.forEach((st) => grp.add(mesh(G.layerGeos(st.layers), c2)));
       const hf = x.key === 'lid' ? (isClam() ? 'lid' : '') : x.key === homePanel() ? 'top' : ''; // the face reads dark, the arms and legs hang from their screws. One group each, so a piece can follow your finger.
