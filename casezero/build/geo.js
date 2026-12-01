@@ -704,3 +704,21 @@ export function gcodeOf(piece, o) {
   G.splice(2, 0, ';FLAVOR:Marlin', ';TIME:' + Math.round(sec), ';LAYER_COUNT:' + n, ';Filament used: ' + (fil_mm / 1000).toFixed(3) + 'm', ';Layer height: ' + lh.toFixed(2)); void head; /* the printer screen reads these for its time and progress */
   return { text: G.join('\n') + '\n', layers: n, filament: fil_mm, grams: fil_mm * fil / 1000 * 1.24, sec };
 }
+
+// ---------- Printable Caps for 6x6 mm tactile switches (3.1 x 3.1 mm + tol stem socket) ----------
+export function calcKeycapLayers(tol) {
+  const c = tol > 0 ? +tol : 0.2, s = (3.1 + c) / 2, st = 3.1;
+  const top = [rrect(0, 0, 12, 12, 1.8)], skirt = diff(top, [rrect(1.4, 1.4, 10.6, 10.6, 1)]);
+  const stem = diff([rrect(6 - st, 6 - st, 6 + st, 6 + st, 0.8)], [rect(6 - s, 6 - s, 6 + s, 6 + s)]);
+  return [{ polys: top, z0: 0, z1: 1.4 }, { polys: union(skirt.concat(stem)), z0: 1.4, z1: 6.5 }];
+}
+export function arcadePlungerSets(d, tol) {
+  const c = tol > 0 ? +tol : 0.2, D = d === 24 ? 23.4 : 15.4, r = D / 2, s = (3.1 + c) / 2, st = 3.1;
+  const cap = [circle(0, 0, r, 48)], rim = diff(cap, [circle(0, 0, r - 1.5, 48)]);
+  const stem = diff([rrect(-st, -st, st, st, 0.8)], [rect(-s, -s, s, s)]);
+  const bezel = diff([circle(0, 0, r + 2.2, 48)], [circle(0, 0, r + c * 0.75, 48)]);
+  return [
+    { layers: [{ polys: cap, z0: 0, z1: 1.6 }, { polys: union(rim.concat(stem)), z0: 1.6, z1: 7.0 }] },
+    { layers: [{ polys: bezel, z0: 0, z1: 3.0 }] }
+  ];
+}

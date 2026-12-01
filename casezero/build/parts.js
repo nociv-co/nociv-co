@@ -175,9 +175,9 @@
       place: [['pico', 31, 76, 0], ['oled096', 82, 76, 0], ['encoder', 165, 76, 0]].concat([0, 1, 2, 3, 4, 5, 6, 7].map(function (i) { return ['tact12', 26 + i * 22.2, 32, 0]; })),
       credit: { project: 'PicoStepSeq', by: 'Tod Kurt (todbot)', url: 'https://github.com/todbot/picostepseq', license: 'GPL-3.0' },
       note: 'Their build uses step switches with a light in each one. This layout uses plain small buttons in their place.' },
-    { id: 'midi', name: 'DJ pad', level: 'Easy', short: '16 arcade pads for any music app', group: 'music', style: 'slate', line: '16 arcade buttons that play notes and samples in any music app over USB.',
+    { id: 'midi', name: 'DJ pad', level: 'Easy', short: '16 arcade pads for any music app', group: 'music', style: 'slate', line: '16 arcade buttons that play notes and samples in any music app over USB. Long front and back walls stay open for a Handle.',
       parts: [['pico', 1], ['oled096', 1], ['arcade24', 16]], size: [9, 7],
-      place: [['pico', 20, 62, 1], ['oled096', 20, 121, 0]].concat([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15].map(function (i) { return ['arcade24', 52 + (i % 4) * 33, 121 - Math.floor(i / 4) * 33, 0]; })),
+      place: [['pico', 21, 56, 1], ['oled096', 21, 118, 0]].concat([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15].map(function (i) { return ['arcade24', 60 + (i % 4) * 33, 123.2 - Math.floor(i / 4) * 33, 0]; })),
       credit: { project: 'Pico LED Arcade Button MIDI Controller', by: 'Ruiz Brothers and Liz Clark, Adafruit', url: 'https://learn.adafruit.com/raspberry-pi-pico-led-arcade-button-midi-controller-fighter', license: 'see the guide' },
       note: 'Their build uses lit arcade buttons, a 1.5 in screen and an extra board for the lights. This layout uses plain 24 mm buttons and the small screen.' },
     { id: 'gb', name: 'Game handheld', level: 'Medium', short: 'Plays the Game Boy games you own', group: 'games', style: 'hand', line: 'A pocket handheld that plays original Game Boy games you own.',
@@ -210,10 +210,10 @@
       ports: [{ kind: 'p_vent', face: 'right', u: 2 }],
       credit: { project: 'Case Zero starter code', by: 'this builder, made from your wiring', url: 'https://nociv.co/casezero/build/', license: 'free to use and change' },
       note: 'Its code.py plays a note per key on the speaker; knob 1 moves the pitch, knob 2 the tempo of the arpeggio while you hold a key. The 2 click wheels are free for your own ideas: each one already prints its count.' }
-    ,{ id: 'sampler', name: 'Voice Sampler', level: 'Medium', short: '16-key keypad (12 pads + 4 controls)', group: 'music', style: 'groove', starter: true, fn: 'sampler', line: '16-key keypad (12 pads + 4 controls): 12 pads that play sounds, 3 modes (Chopper, Drum, Ambient), Pitch and Effect wheels, a stick to scrub and set the level. Plays out of a headphone jack and over USB MIDI.',
-      parts: [['pico', 1], ['keypad44', 1], ['encoder', 2], ['thumb', 1], ['oled096', 1], ['mat8', 1], ['jack35', 1]], size: [10, 7],
-      place: [['keypad44', 45, 72, 0], ['oled096', 100, 112, 0], ['mat8', 140, 112, 0], ['encoder', 107, 60, 0], ['encoder', 152, 60, 0], ['thumb', 182, 112, 0], ['pico', 60, 18, 0], ['jack35', 174, 138, 0]],
-      ports: [{ kind: 'p_jack', face: 'back', u: 8 }],
+    ,{ id: 'sampler', name: 'Voice Sampler', level: 'Medium', short: 'Pocket Calculator sampler (16 pads + mic + speaker)', group: 'music', style: 'calc', starter: true, fn: 'sampler', line: 'Upright Calculator sampler: 0.96 in OLED, speaker and click wheel up top, centered 4x4 keypad below, I2S mic and 3.5mm headphone jack on the side wall.',
+      parts: [['pico', 1], ['keypad44', 1], ['oled096', 1], ['speaker28', 1], ['encoder', 1], ['inmp441', 1], ['jack35', 1]], size: [5, 9],
+      place: [['oled096', 32, 152, 0], ['speaker28', 75, 152, 0], ['encoder', 53.7, 120, 0], ['inmp441', 21, 120, 0], ['keypad44', 53.7, 56, 0], ['pico', 53.7, 18, 0], ['jack35', 94, 118, 1]],
+      ports: [{ kind: 'p_jack', face: 'right', u: 5 }],
       credit: { project: 'Case Zero starter code', by: 'this builder, made from your wiring', url: 'https://nociv.co/casezero/build/', license: 'free to use and change' },
       note: 'Its code.py plays a sound per pad out of the jack and sends it as a USB MIDI note. The keypad\'s right column is Mode (Chopper, Drum, Ambient), Bank, Record and Stop. Wheel 1 is Pitch, wheel 2 Effect; the stick scrubs left and right and sets the level up and down. With the I2S mic, main.py (MicroPython) records it.' }
   ];
