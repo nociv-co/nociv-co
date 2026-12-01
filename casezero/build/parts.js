@@ -725,6 +725,7 @@ void loop() {
     ['small', 'Small Case Zero', 'Opens like a book', 'clam'],
     ['slate', 'Slate', 'No lid, add height', 'slate'],
     ['calc', 'Calculator', 'Vintage, tall, screen on top', 'slate'],
+    ['vcalc', 'Vintage Calculator', 'Old desk calculator: beige, soft shoulders, a long display above the keys, room underneath for a board, speaker and batteries', 'slate'],
     ['hand', 'Handheld', 'Tall, screen on top, buttons below', 'slate'],
     ['pad', 'Controller', 'Two grips', 'slate'],
     ['groove', 'Groovebox', 'Flat, rows of knobs', 'slate'],

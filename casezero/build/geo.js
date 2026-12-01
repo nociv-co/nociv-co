@@ -47,6 +47,7 @@ const rot = (p, a, cx, cy) => p.map(([x, y]) => { const c = Math.cos(a), s = Mat
 export function outline(style, W, D) {
   if (style === 'face') return [circle(W / 2, D / 2, Math.min(W, D) / 2, 96).map(([x, y]) => [W / 2 + (x - W / 2) * (W / Math.min(W, D)), D / 2 + (y - D / 2) * (D / Math.min(W, D))])];
   if (style === 'calc') return [rrect(0, 0, W, D, 10)];
+  if (style === 'vcalc') return [rrect(0, 0, W, D, 12, [10, 10, Math.min(W, D) * 0.2, Math.min(W, D) * 0.2])]; /* vintage desk calculator: square at the keys, soft rounded shoulders at the display end */
   if (style === 'hand') return [rrect(0, 0, W, D, 6, [Math.min(W, D) * 0.2, 6, 6, 6].map((v, i) => (i === 1 ? Math.min(W, D) * 0.22 : v)))];
   if (style === 'pad') {
     const g = Math.min(W * 0.26, D * 0.62), body = rrect(g * 0.35, D * 0.18, W - g * 0.35, D, 14);
