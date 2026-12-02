@@ -3,7 +3,7 @@
 // Print: your printer and bed, material, how it joins, where the puzzle seams go. Files: STL per piece, wood templates, wiring.
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/OrbitControls.js';
-import * as G from './geo.js?v=47';
+import * as G from './geo.js?v=48';
 import { CARABINER_HOOK_OUTLINE_MM, CARABINER_DEFAULT_THICKNESS_MM } from './charm_carabiner_hook.js?v=1';
 import { openMeasure, GROUPS } from './capture.js?v=26';
 import { makeBoard, coreBoard, placeArt, textStrokes, CORE_PARTS, boardFiles, boardSvg, zip as zipFiles, dipOf, holoBlade, holoBomCpl, HOLO_LEDS, MASKS as BMASKS } from './board.js?v=9';
@@ -16,7 +16,7 @@ const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&':
 if (window.self !== window.top) document.documentElement.classList.add('embedded');
 
 // ---------- state ----------
-const KEY = 'nociv-casezero-v7', SIZES = { clam: [9, 6], small: [5, 7], slate: [6, 4], calc: [5, 9], hand: [5, 8], pad: [10, 5], groove: [10, 5], face: [7, 7], camera: [6, 4], mini: [3, 3], egg: [2, 2], pudge: [3, 2], trek: [2, 3], holo: [6, 6], panel: [15, 9], deck: [14, 10] };
+const KEY = 'nociv-casezero-v7', SIZES = { clam: [9, 6], small: [5, 7], slate: [6, 4], calc: [5, 9], vcalc: [6, 9], hand: [5, 8], pad: [10, 5], groove: [10, 5], face: [7, 7], camera: [6, 4], mini: [3, 3], egg: [2, 2], pudge: [3, 2], trek: [2, 3], holo: [6, 6], panel: [15, 9], deck: [14, 10] };
 let S = { step: 2, tab: {}, cat: 'brain', items: [], mine: {}, style: 'clam', cols: 9, rows: 6, add: 0, hinge: 'printed', hside: 'back', magnets: true,
   printer: 'a1', bed: [256, 256], material: 'pla', join: 'snap', sdir: 'auto', sn: 'auto', tab3: 'dovetail', open: true, snap: false, spring: false,
   walls: 'normal', layer: 'normal', brand: null, look: null,
@@ -1023,7 +1023,7 @@ function pane(t) {
 const plainTag = (t) => String(t || '').replace('CircuitPython (code.py)', 'Beginner-friendly').replace('Arduino (.ino)', 'Uses the free Arduino app'); /* no jargon on the Brain tags */
 const SIMPLE = { camera: ['tact12', 'oled096', 'arducam', 'esp32cam', 'tp4056'], mini: ['vl53', 'pir', 'tact12', 'oled096', 'pico'], groove: ['tact12', 'pot', 'slider', 'oled096', 'speaker28'],
   clam: ['pico', 'tft28', 'tact12', 'dpad', 'speaker28', 'lipo500'], hand: ['pico', 'tft28', 'dpad', 'tact12', 'speaker28', 'lipo500'], small: ['pico', 'oled096', 'tact12', 'led5', 'tp4056'], slate: ['pico', 'tft28', 'tact12', 'speaker28', 'lipo1200', 'tp4056'],
-  calc: ['pico', 'keypad44', 'oled096', 'tact12', 'tp4056'], pad: ['pico', 'button16', 'arcade24', 'oled096', 'ring12'], face: ['esp32s3', 'round128', 'tact12', 'speaker28', 'ring12'], deck: ['pico', 'button16', 'pot', 'slider', 'oled096', 'arcade24'],
+  calc: ['pico', 'keypad44', 'oled096', 'tact12', 'tp4056'], vcalc: ['pico', 'keypad44', 'oled096', 'speaker28', 'tp4056'], pad: ['pico', 'button16', 'arcade24', 'oled096', 'ring12'], face: ['esp32s3', 'round128', 'tact12', 'speaker28', 'ring12'], deck: ['pico', 'button16', 'pot', 'slider', 'oled096', 'arcade24'],
   panel: ['uno', 'tact12', 'pot', 'lcd1602', 'led5', 'servo'], _: ['pico', 'tact12', 'oled096', 'pot', 'speaker28', 'tp4056'] };
 const SNAME = { camera: { tact12: 'Shutter Button', esp32cam: 'ESP32-CAM-MB', oled096: '0.96" OLED' }, mini: { tact12: 'Capture Button', oled096: '0.96" OLED', vl53: 'VL53L0X', pir: 'HC-SR501' }, groove: { tact12: 'Buttons', pot: 'Knobs', oled096: 'OLED', speaker28: 'Speaker' } };
 // a part card: tap it to add the first one; once you have it, a clear - n + stepper is the only way to change how many (the card itself does nothing)
@@ -2076,7 +2076,7 @@ function draw3d(isMini) {
       const c1 = new THREE.Color(S.look.c1).getHex(), c2 = new THREE.Color(S.look.c2).getHex();
       { const tm = mesh(G.layerGeos(x.built.tray, x.built.extra), c1); if (XR) ghost(tm); grp.add(tm); } /* X-Ray: the whole shell turns see-through */
       if (x.built.frame) { const fm = mesh(G.layerGeos(x.built.frame), 0x2f4a6b); fm.position.z = -swapLedge(); grp.add(fm); } /* swap panels: the frame the insert sits in */ (x.built.plugs || []).forEach((pg) => grp.add(mesh(G.plugGeos(pg), c1)));
-      { const dm = mesh(G.layerGeos(x.built.deck), x.key === 'lid' ? 0x2a2a2a : 0xc8412f); if (x.key === 'lid') dm.position.z = -0.1; /* the lid liner's inner face sat exactly on the screen frames: 0.1 mm apart, no flicker */ if (XR || GH) ghost(dm); grp.add(dm); }
+      { const dm = mesh(G.layerGeos(x.built.deck), x.key === 'lid' ? 0x2a2a2a : (S.style === 'calc' || S.style === 'vcalc') ? 0xd9d1b9 /* vintage calculator: warm beige face like a 1990s desk calculator */ : 0xc8412f); if (x.key === 'lid') dm.position.z = -0.1; /* the lid liner's inner face sat exactly on the screen frames: 0.1 mm apart, no flicker */ if (XR || GH) ghost(dm); grp.add(dm); }
       if (x.built.inlay.length) grp.add(mesh(G.layerGeos(x.built.inlay.map((l) => ({ polys: l.polys, z0: l.z0 + (l.tag === 'inlayT' ? 0.02 : -0.02), z1: l.z1 + (l.tag === 'inlayT' ? 0.02 : -0.02) }))), c2));
       x.built.stick.forEach((st) => grp.add(mesh(G.layerGeos(st.layers), c2)));
       const hf = x.key === 'lid' ? (isClam() ? 'lid' : '') : x.key === homePanel() ? 'top' : ''; // the face reads dark, the arms and legs hang from their screws. One group each, so a piece can follow your finger.
