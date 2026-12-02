@@ -66,7 +66,7 @@ export const NEED = {
   tft28: { spi: true, w: 320, h: 240, driver: 'ili9341', what: 'screen' },
   round128: { spi: true, w: 240, h: 240, driver: 'gc9a01', what: 'screen' },
   oled096: { i2c: true, w: 128, h: 64, driver: 'ssd1306', what: 'screen', note: 'Qwiic or STEMMA QT version: one plug, no soldering.' },
-  hdmi5: { pi: true }, hdmi7: { pi: true },
+  hdmi5: { pi: true }, hdmi7: { pi: true }, touchpad: { pi: true },
   pir: { pins: [['out', 'd']], power: 'VBUS', what: 'motion', note: 'Power it from VBUS (5 V). Its OUT pin gives 3.3 V, safe for the Pico. The two small screws set the range and how long it stays on.' },
   vl53: { i2c: true, what: 'distance', note: 'Shares the two I2C wires with any other I2C part. Most VL53L0X boards take 3V3.' },
   dfplayer: { pins: [['tx+rx', 'uart']], power: 'VBUS', what: 'mp3', note: 'The brain TX (first pin) through a 1K resistor to the DFPlayer RX, the DFPlayer TX to the brain RX (second pin). VCC to 5V. A small speaker on SPK1 and SPK2.' },

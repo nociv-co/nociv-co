@@ -435,6 +435,7 @@ body{height:100dvh;overflow:hidden;display:flex;flex-direction:column}
 .stage .selc b{display:block;font:900 12.5px/1.25 var(--sys);color:#2563EB;white-space:normal;overflow-wrap:anywhere}
 .stage .selc .d{display:block;margin-top:3px;color:var(--mute);white-space:normal;overflow-wrap:anywhere}
 /* Simple | Pro gets its own row above the page tabs */
+.pane .detail{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin:14px 0 4px;padding:12px 2px 2px;border-top:1px solid var(--line)}.pane .detail .sprl{font:800 12px/1 var(--sys);color:var(--mute)}.pane .detail .spro{display:inline-flex;flex:none;border:1.5px solid var(--ink);border-radius:999px;overflow:hidden}.pane .detail .spro button{all:unset;cursor:pointer;height:31px;padding:0 12px;font:900 12px/31px var(--sys);background:#fff;color:var(--ink);white-space:nowrap}.pane .detail .spro button + button{border-left:1.5px solid var(--ink)}.pane .detail .spro button[aria-pressed=true]{background:var(--ink);color:#fff}.pane .detail .sprh{flex:1 1 100%;font:600 12px/1.35 var(--sys);color:var(--mute)}
 .tabs:has(.tl.hasp){overflow:visible}
 .tabs .tl.hasp{flex:1 1 auto;min-width:0;flex-direction:column;gap:6px}
 .tabs .tl.hasp .sprow{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:0 2px 7px;border-bottom:1px solid var(--line)}
@@ -462,7 +463,7 @@ body:has(#nxt:not([hidden])) .pane{padding-bottom:calc(84px + env(safe-area-inse
 .vtg button[aria-pressed=true]{background:var(--ink);color:#fff}
 </style>
 <script src="/vendor/clipper/clipper.js"></script>
-<script src="parts.js?v=50"></script>
+<script src="parts.js?v=51"></script>
 <script type="importmap">{ "imports": { "three": "/vendor/three/three.module.js", "three/addons/": "/vendor/three/" } }</script>
 </head>
 <body>
@@ -495,7 +496,7 @@ body:has(#nxt:not([hidden])) .pane{padding-bottom:calc(84px + env(safe-area-inse
 <input type="file" id="snapIn" accept="image/*" capture="environment" hidden>
 <div class="cfull" id="cfull" hidden role="dialog" aria-label="Your code"><div class="cfh"><span id="cfTabs"></span><span class="sp"></span><button type="button" id="cfEdit" hidden>Edit</button><button type="button" id="cfTest" hidden>Test</button><button type="button" id="cfCopy">Copy Code</button><button type="button" id="cfSave">Save</button><button type="button" id="cfX" class="cfx" aria-label="Close the code">&#x2715; Close</button></div><span id="cfMsg" class="cfmsg" aria-live="polite"></span><pre id="cfPre"></pre><textarea id="cfEd" hidden spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Edit the code"></textarea></div>
 <div class="sheet" id="sheet" hidden><div class="in" id="sheetIn"></div></div>
-<script type="module" src="builder.js?v=113"></script>
+<script type="module" src="builder.js?v=114"></script>
 <script>if('serviceWorker' in navigator){addEventListener('load',function(){navigator.serviceWorker.register('sw.js',{scope:'./'}).catch(function(){})})}</script>
 </body>
 </html>

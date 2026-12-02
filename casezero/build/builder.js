@@ -888,7 +888,7 @@ function render() {
   const pills = (mains.length > 1 || opn ? mains.map(pill).join('') : '') + (opn ? rest.map(pill).join('') : '') + (rest.length && !body ? '<button type="button" class="mo" data-more="' + (open ? '0' : '1') + '"><span>' + (open ? 'Less' : 'More options') + '</span></button>' : '');
   const wireT = ['map', 'wire', 'pins'], playP = pg.room === 'play' && !printOnlyB() ? '<button type="button" data-st="5" data-t="test" aria-pressed="' + (t === 'test') + '"><span>Play</span></button><button type="button" data-st="5" data-t="' + (wireT.indexOf(S.wireV) > -1 ? S.wireV : 'map') + '" aria-pressed="' + (wireT.indexOf(t) > -1) + '"><span>Wire</span></button>' : ''; /* PLAY: two modes, Play and Wire */
   if (wireT.indexOf(t) > -1) S.wireV = t;
-  $('parts').classList.toggle('hasp', !!sp); $('parts').innerHTML = sp ? '<div class="sprow"><span class="sprl">Detail</span>' + sp + '</div><div class="pills">' + pills + '</div>' : pg.room === 'play' && printOnlyB() ? '' : playP || pills; /* Simple | Pro on its own row, the page tabs under it */
+  DETAIL_HTML = sp ? '<div class="sprow detail"><span class="sprl">Detail</span>' + sp + '<span class="sprh">Simple keeps the smart defaults. Pro adds exact mm, filament and joins, and every part.</span></div>' : ''; $('parts').classList.toggle('hasp', false); $('parts').innerHTML = pg.room === 'play' && printOnlyB() ? '' : playP || pills; /* Simple | Pro now sits at the bottom of the pane (syncDetail) */
   $('parts').parentNode.hidden = !!pg.bare || (!body && mains.length < 2 && !rest.length) || (pg.room === 'play' && printOnlyB()); /* print only: no Play | Wire */
   const prev = mine[at - 1], next = mine[at + 1];
   if (0) $('bbar').innerHTML = '<button type="button" data-pg="' + (prev ? prev[1] : '') + '"' + (prev ? '' : ' disabled') + '>Back</button><span class="dots">' + mine.map((x) => '<b role="button" data-pg="' + x[1] + '" aria-label="' + x[0].name + '" title="' + x[0].name + '"' + (x[1] === S.page ? ' class="on" aria-current="step"' : '') + '></b>').join('') + '</span>' +
@@ -901,7 +901,7 @@ function render() {
   $('pane').classList.toggle('padb', t === 'map'); $('stage').classList.toggle('wmap', t === 'map'); $('pane').innerHTML = (pg.name === 'Parts' && (S.step === 0 || S.step === 1) ? viewTgl() : '') + playHead(pg, t) + pane(t); const now = $('pane').querySelectorAll('details'); if (now.length === was.length) now.forEach((x, i) => { x.open = was[i]; });
   if (pg.room !== 'build') $('pane').querySelectorAll('a[href^="http"]').forEach((x) => { const sp = document.createElement('span'); sp.innerHTML = x.innerHTML; x.replaceWith(sp); }); /* outside links live in BUILD only */
   else $('pane').innerHTML = '<div class="bcard"><h3>' + (at + 1) + '. ' + pg.name + '</h3>' + $('pane').innerHTML + '</div>' + (S.items.length ? shareCard() : '');
-  $('pane').scrollTop = top; after(t); tidy(); draw(); stat(); syncVMode();
+  $('pane').scrollTop = top; after(t); tidy(); draw(); stat(); syncVMode(); syncDetail();
 }
 // Less to read: long grey notes show two lines with a 'more' you can tap. Warnings (red) always show in full.
 // PLAY, Play: one line on what to do. PLAY, Wire: Diagram (the map and every pin) or Steps (one wire at a time)
@@ -928,7 +928,11 @@ $('ph').addEventListener('click', (e) => { const b = e.target.closest('[data-pg]
 $('bbar').addEventListener('click', (e) => { const r = e.target.closest('[data-room]'); if (r) { goRoom(r.dataset.room); return; } const b = e.target.closest('[data-pg]'); if (b && b.dataset.pg !== '') openPage(+b.dataset.pg); });
 $('nxt').addEventListener('click', (e) => { const g = e.currentTarget.dataset.pg; if (g) openPage(+g); });
 $('rooms').addEventListener('click', (e) => { const r = e.target.closest('[data-room]'); if (r) goRoom(r.dataset.room); });
-$('parts').addEventListener('click', (e) => { const pr = e.target.closest('[data-pro]'); if (pr) { S.pro = pr.dataset.pro === '1'; if (!S.pro) { if (S.material !== 'wood') { S.material = 'pla'; S.join = 'snap'; } S.fil = 'pla'; const L = pageTabs(PAGES[S.page]), ex = PAGES[S.page].more || [], f = L.find((x) => ex.indexOf(x[1]) < 0); if (f && ex.indexOf(S.tab[S.step]) > -1) { S.step = f[0]; S.tab[f[0]] = f[1]; } } save(); render(); return; } const m = e.target.closest('[data-more]'); if (m) { if (!S.moreOn) S.moreOn = {}; S.moreOn[S.page] = m.dataset.more === '1'; if (!S.moreOn[S.page]) { const p = PAGES[S.page], f = pageTabs(p).find((x) => (p.more || []).indexOf(x[1]) < 0); if (f) { S.step = f[0]; S.tab[f[0]] = f[1]; } } save(); render(); return; }
+let DETAIL_HTML = '';
+function setPro(v) { S.pro = v; if (!S.pro) { if (S.material !== 'wood') { S.material = 'pla'; S.join = 'snap'; } S.fil = 'pla'; const L = pageTabs(PAGES[S.page]), ex = PAGES[S.page].more || [], f = L.find((x) => ex.indexOf(x[1]) < 0); if (f && ex.indexOf(S.tab[S.step]) > -1) { S.step = f[0]; S.tab[f[0]] = f[1]; } } save(); render(); }
+function syncDetail() { const pn = $('pane'), old = pn.querySelector(':scope > .detail'); if (old) old.remove(); if (DETAIL_HTML && !pn.querySelector('.cfull')) pn.insertAdjacentHTML('beforeend', DETAIL_HTML); } /* the Simple | Pro switch, last in the pane */
+$('pane').addEventListener('click', (e) => { const pr = e.target.closest('.detail [data-pro]'); if (pr) setPro(pr.dataset.pro === '1'); });
+$('parts').addEventListener('click', (e) => { const pr = e.target.closest('[data-pro]'); if (pr) { setPro(pr.dataset.pro === '1'); return; } const m = e.target.closest('[data-more]'); if (m) { if (!S.moreOn) S.moreOn = {}; S.moreOn[S.page] = m.dataset.more === '1'; if (!S.moreOn[S.page]) { const p = PAGES[S.page], f = pageTabs(p).find((x) => (p.more || []).indexOf(x[1]) < 0); if (f) { S.step = f[0]; S.tab[f[0]] = f[1]; } } save(); render(); return; }
   const b = e.target.closest('[data-t]'); if (!b) return; S.step = +b.dataset.st; S.tab[S.step] = b.dataset.t; BIG3D = false; save(); $('con').classList.remove('down'); render(); });
 (function () {
   const st = document.createElement('style');
@@ -1152,7 +1156,7 @@ function paneRest(t, P, c) {
   return '';
 }
 function summaryLine() { const d = geom(); if (isPanel()) return 'Panel, ' + d.W + ' x ' + d.D + ' x ' + S.pt + ' mm. ' + S.items.length + ' electronics.'; return esc(styleRow()[1]) + ', ' + d.W.toFixed(0) + ' x ' + d.D.toFixed(0) + ' x ' + d.closed + ' mm closed. ' + S.items.length + ' electronics.'; }
-const WIRES = { arducam: 8, pir: 3, vl53: 4, esp32cam: 0, tact12: 2, button16: 2, arcade24: 2, arcade30: 2, dpad: 5, pot: 3, encoder: 5, thumb: 5, stick: 5, slider: 3, led5: 2, ring12: 3, speaker28: 2, servo: 3, tft28: 9, round128: 8, oled096: 4, cyd: 0, hdmi5: 0, hdmi7: 0, lipo1200: 0, lipo500: 0, liposhim: 0, tp4056: 4, rocker: 2 };
+const WIRES = { arducam: 8, pir: 3, vl53: 4, esp32cam: 0, tact12: 2, button16: 2, arcade24: 2, arcade30: 2, dpad: 5, pot: 3, encoder: 5, thumb: 5, stick: 5, slider: 3, led5: 2, ring12: 3, speaker28: 2, servo: 3, tft28: 9, round128: 8, oled096: 4, cyd: 0, hdmi5: 0, hdmi7: 0, touchpad: 0, lipo2500: 0, powerboost: 0, lipo1200: 0, lipo500: 0, liposhim: 0, tp4056: 4, rocker: 2 };
 // ---------- Wire it: one wire at a time, no breadboard ----------
 // A wire goes from a part to a pin, the pin has a job, and you test it before the next one. Three ways to join: push-on wires, solder, or the board.
 const PIN_OF = {}; PICO_LEFT.forEach((n, i) => { if (PIN_OF[n] == null) PIN_OF[n] = i + 1; }); PICO_RIGHT.forEach((n, j) => { if (PIN_OF[n] == null) PIN_OF[n] = 40 - j; });
@@ -3365,7 +3369,7 @@ function cost(light) {
   return { rows, ex, parts, extras, plastic, total: parts + extras + plastic };
 }
 // How much power each part pulls, in mA. Rough, typical numbers: good enough to tell 3 hours from 30.
-const DRAW = { pico: 30, picow: 60, pico2: 30, esp32: 90, zero2: 250, pi5: 900, cyd: 150, tft28: 80, round128: 40, oled096: 15, hdmi5: 300, hdmi7: 500, ring12: 80, led5: 10, speaker28: 60, servo: 150 };
+const DRAW = { pico: 30, picow: 60, pico2: 30, esp32: 90, zero2: 250, pi5: 900, cyd: 150, tft28: 80, round128: 40, oled096: 15, hdmi5: 300, hdmi7: 500, touchpad: 20, ring12: 80, led5: 10, speaker28: 60, servo: 150 };
 function powerInfo() {
   const P = PARTS(), list = S.items.filter((i) => P[i.type]), mah = list.reduce((a, i) => a + (P[i.type].mah || 0), 0), bi = brainInfo();
   const ma = Math.max(30, list.reduce((a, i) => a + (DRAW[i.type] || 0), 0) + (bi && !list.some((i) => i.type === bi.type) ? DRAW[bi.type] || 30 : 0));
