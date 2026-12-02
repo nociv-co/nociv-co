@@ -3,7 +3,7 @@
 // Print: your printer and bed, material, how it joins, where the puzzle seams go. Files: STL per piece, wood templates, wiring.
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/OrbitControls.js';
-import * as G from './geo.js?v=45';
+import * as G from './geo.js?v=46';
 import { CARABINER_HOOK_OUTLINE_MM, CARABINER_DEFAULT_THICKNESS_MM } from './charm_carabiner_hook.js?v=1';
 import { openMeasure, GROUPS } from './capture.js?v=26';
 import { makeBoard, coreBoard, placeArt, textStrokes, CORE_PARTS, boardFiles, boardSvg, zip as zipFiles, dipOf, holoBlade, holoBomCpl, HOLO_LEDS, MASKS as BMASKS } from './board.js?v=9';
@@ -16,7 +16,7 @@ const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&':
 if (window.self !== window.top) document.documentElement.classList.add('embedded');
 
 // ---------- state ----------
-const KEY = 'nociv-casezero-v7', SIZES = { clam: [9, 6], small: [5, 7], slate: [6, 4], calc: [5, 9], vcalc: [6, 9], hand: [5, 8], pad: [10, 5], groove: [10, 5], face: [7, 7], camera: [6, 4], mini: [3, 3], egg: [2, 2], pudge: [3, 2], trek: [2, 3], holo: [6, 6], panel: [15, 9], deck: [14, 10] };
+const KEY = 'nociv-casezero-v7', SIZES = { clam: [9, 6], small: [5, 7], slate: [6, 4], calc: [5, 9], hand: [5, 8], pad: [10, 5], groove: [10, 5], face: [7, 7], camera: [6, 4], mini: [3, 3], egg: [2, 2], pudge: [3, 2], trek: [2, 3], holo: [6, 6], panel: [15, 9], deck: [14, 10] };
 let S = { step: 2, tab: {}, cat: 'brain', items: [], mine: {}, style: 'clam', cols: 9, rows: 6, add: 0, hinge: 'printed', hside: 'back', magnets: true,
   printer: 'a1', bed: [256, 256], material: 'pla', join: 'snap', sdir: 'auto', sn: 'auto', tab3: 'dovetail', open: true, snap: false, spring: false,
   walls: 'normal', layer: 'normal', brand: null, look: null,
@@ -189,7 +189,7 @@ function heightsFree() {
   const home = homePanel(), inside = S.items.filter((i) => i.panel === 'inside' && i.of == null).reduce((m, i) => Math.max(m, riserOf(i) + (PP(i) ? bDepth(i) : 0)), 0); /* Production: the brain is a 3.3 mm module + USB-C on the board, so the base gets shallower */
   const recess = isClam() ? Math.ceil(upOf(home) + 1) : 0, pcb = pcbOn(); /* with the carrier board: it lies on 5 mm posts and is 1.6 mm thick, so the brain rides 1.6 higher and every part on top has to clear the board */
   const H = Math.max(isClam() ? 18 : KEYH[S.style] ? KEYH[S.style]() : 20, Math.ceil(R.F + Math.max(depthOf(home) + (pcb ? 6.6 : 0), inside + (pcb ? 1.6 : 0)) + 3 + R.LT + recess)) + S.add;
-  const Hl = isClam() ? Math.max(18, Math.ceil(R.F + depthOf('lid') + 2 + R.LT + Math.ceil(upOf('lid')))) + (S.addL || 0) : 0; /* addL: the lid deeper on its own */
+  const Hl = isClam() ? Math.max(12, Math.ceil(R.F + depthOf('lid') + 2 + R.LT + Math.ceil(upOf('lid')))) + (S.addL || 0) : 0; /* addL: the lid deeper on its own */
   return { H, Hl, recess, recessL: isClam() ? Math.ceil(upOf('lid')) : 0 };
 }
 
@@ -245,7 +245,7 @@ function autoPlace(it) {
 function defaultPanel(P) { if (P.inside) return 'inside'; if (isClam() && (P.screen || P.front || P.lid)) return 'lid'; return homePanel(); } /* front: looks out of the front, like a camera or a sensor */
 // Swap part: the same kind of control, in the same spot. Wiring, code.py, Test It and the Shop all follow the new type by themselves.
 /* knobs, sliders, click wheels and buttons swap across types; 'step' is a Stepped Button: each press steps 1/4 -> 2/4 -> 3/4 -> 4/4, read like a knob */
-const SWAPS = [['pot', 'slider', 'encoder', 'step', 'tact12', 'button16', 'arcade24', 'arcade30'], ['tft28', 'round128', 'oled096']], BTNS = ['tact12', 'button16', 'arcade24', 'arcade30'], STEPN = 'Stepped Button (step on press 1/4 -> 2/4 -> 3/4 -> 4/4)';
+const SWAPS = [['pot', 'slider', 'encoder', 'step', 'tact12', 'button16', 'arcade24', 'arcade30'], ['tft28', 'round128', 'oled096', 'lcd1602', 'mat8']], BTNS = ['tact12', 'button16', 'arcade24', 'arcade30'], STEPN = 'Stepped Button (step on press 1/4 -> 2/4 -> 3/4 -> 4/4)';
 const swapGroup = (t) => SWAPS.find((g) => g.indexOf(t) > -1);
 const swapCur = (it) => (it.step && BTNS.indexOf(it.type) > -1 ? 'step' : it.type);
 function swapBar(it) { const g = it && it.of == null && swapGroup(it.type); if (!g) return ''; const P = PARTS(), c = swapCur(it);
@@ -439,7 +439,7 @@ function halfFor(panel, h) {
   const built = G.buildHalf({ noPosts: isKey(), inset: S.inset || 0, style: S.style, W: d.W, D: d.D, H: lid ? h.Hl : h.H, recess: lid ? h.recessL : h.recess, parts, inside, port, port2, deco: !lid && panel === homePanel() ? decoPolys() : [], decoOut: lid && isClam() ? decoPolys('lid') : [],
     top: lk.top, bottom: lk.bottom, walls: lk.walls, snap: S.snap, deckMag: !S.snap && !!S.deckMag, hatch: !lid && panel === homePanel() ? hatchKind() : null, hatchTol: tolOf(), hatchPack: hpack(),
     mounts: !lid && panel === homePanel() ? activeMounts() : lid && isClam() ? activeLidMounts() : [], art: !lid && panel === homePanel() ? wallArt() : [], ports: (!lid && panel === homePanel() ? activePorts().concat(autoPorts()) : []).concat(isClam() ? wireNotch(lid ? 'lid' : 'base') : []), duct: !lid && isClam() && S.wpass === 'channel' ? wireDuct() : null,
-    magnets: isClam() && S.magnets, magMirror: !!lid, hinge: { on: hingeOn, side: S.style === 'small' ? (S.hside === 'right' ? 'right' : 'left') : 'back' }, hingeSet: lid ? 'b' : 'a' });
+    magnets: isClam() && S.magnets, hinge: { on: hingeOn, side: S.style === 'small' ? (S.hside === 'right' ? 'right' : 'left') : 'back' }, hingeSet: lid ? 'b' : 'a' });
   if (!lid) { const pk = drivePocket(); if (pk) built.tray.push({ polys: pk.walls, z0: R.F, z1: Math.min(R.F + pk.t, built.deckZ - 0.3) }); } /* the drive's cradle on the floor */
   return built;
 }
@@ -660,7 +660,7 @@ function xmeta(id) { // one printed part: [short name, what it is and how it goe
     caps: ['Printable Caps', 'Keycaps and arcade plungers that snap onto cheap 6 x 6 mm tactile switches (~$7 for 150 on Amazon). The 3.1 x 3.1 mm stem socket uses your clearance (' + tolOf().toFixed(2) + ' mm) so each cap fits snug.' + NEWP, '<div class="row"><b>Cap Style</b>' + seg('xc_kind', [['calc', 'Calculator Keycaps'], ['arcade', 'Arcade Plunger Caps']], X.caps.kind) + '</div>' + (X.caps.kind === 'arcade' ? '<div class="row"><b>Plunger Size</b>' + seg('xc_size', [['16', '16 mm'], ['24', '24 mm']], X.caps.size) + '</div>' : '') + stepper('xc_cnt', 'Count', X.caps.count + ' caps'), 'caps STL'],
     standoff: ['Standoffs', 'Lift a board off the floor. The screw cuts its own thread in the plastic.', '<div class="row"><b>Screw</b>' + seg('xo_s', [['m25', 'M2.5 (Pi)'], ['m3', 'M3']], X.standoff.s) + '</div>' + stepper('xo_h', 'Tall', X.standoff.h + ' mm')],
     clip: ['Cable clips', 'Keep wires tidy inside. Stick on with tape or glue.', stepper('xc_d', 'Cable', X.clip.d + ' mm')],
-    shroud: ['Raised shroud', 'More depth for a shallow box: cut a hole, screw this frame over it, and drop the piece you cut out back in as its lid. Room for a microcontroller, a battery or a switch.', stepper('xsh_w', 'Wide', X.shroud.w + ' mm') + stepper('xsh_h', 'Tall', X.shroud.h + ' mm') + stepper('xsh_d', 'Deeper', X.shroud.d + ' mm') + stepper('xsh_c', 'Cover', X.shroud.ct + ' mm thick') + stepper('xsh_r', 'Slope', X.shroud.r ? X.shroud.r + ' mm in (vintage wedge)' : 'Off: straight box') + shroudCtl() + '<p class="note keep" style="margin:4px 0 0">The hole is ' + X.shroud.w + ' x ' + X.shroud.h + ' mm; the cut-out piece drops into a ' + (X.shroud.w + 2 * tolOf()).toFixed(1) + ' x ' + (X.shroud.h + 2 * tolOf()).toFixed(1) + ' mm rabbet at the top.</p>'],
+    shroud: ['Raised shroud', 'More depth for a shallow box: cut a hole, screw this frame over it, and drop the piece you cut out back in as its lid. Room for a microcontroller, a battery or a switch.', stepper('xsh_w', 'Wide', X.shroud.w + ' mm') + stepper('xsh_h', 'Tall', X.shroud.h + ' mm') + stepper('xsh_d', 'Deeper', X.shroud.d + ' mm') + stepper('xsh_c', 'Cover', X.shroud.ct + ' mm thick') + shroudCtl() + '<p class="note keep" style="margin:4px 0 0">The hole is ' + X.shroud.w + ' x ' + X.shroud.h + ' mm; the cut-out piece drops into a ' + (X.shroud.w + 2 * tolOf()).toFixed(1) + ' x ' + (X.shroud.h + 2 * tolOf()).toFixed(1) + ' mm rabbet at the top.</p>'],
     lens: ['Lens ring', 'A ring round a camera lens or a sensor window. Mount it on the front (the lid) over the opening.', stepper('xln_d', 'Lens', X.lens.d + ' mm across')],
     grip: ['Grip', 'A pad with finger dips, to hold a camera or a scanner steady. Mount it on the back (the base) or a side.', stepper('xgr_l', 'Long', X.grip.l + ' mm')],
     tripod: ['Tripod mount', 'Puts a standard 1/4 in tripod thread on the bottom: a 1/4-20 hex nut sits in a pocket inside it. Push the nut in, then mount it with an M3 screw or a snap pin. The nut is on your Shop list.', ''],
@@ -919,7 +919,7 @@ function tidy() { /* long explanations sit behind a small i next to their sectio
   const on = $('pane').querySelector('.hrow [aria-pressed=true]'); if (on && on.scrollIntoView) { const r = on.parentNode; r.scrollLeft = Math.max(0, on.offsetLeft - r.clientWidth / 2 + on.offsetWidth / 2); }
 }
 $('pane').addEventListener('click', (e) => { const r = e.target.closest('.ibrow'), i = r ? r.querySelector('.ib') : e.target.closest('.ib'); if (!i) return; e.stopPropagation(); const o = i.classList.toggle('on'); $('pane').querySelectorAll('[data-tip="' + i.dataset.ib + '"]').forEach((x) => x.classList.toggle('open', o)); }, true);
-function stat() { let d = null; try { d = dims(); } catch (e) {} const n = S.items.filter((i) => i.of == null).length; STAT = S.style === 'holo' && S.step === 5 && curTab() === 'pcb' ? 'Blade 110 \u00d7 14 mm \u00b7 ' + (PCB_COLORS.find((c) => c[0] === (S.pcbColor || 'black')) || PCB_COLORS[1])[1] : ((d && !boardOnly() ? Math.round(d.W) + ' \u00d7 ' + Math.round(d.D) + ' mm \u00b7 ' : '') + n + ' part' + (n === 1 ? '' : 's')); if (!TAGT) $('tag').textContent = STAT; }
+function stat() { let d = null; try { d = dims(); } catch (e) {} const n = S.items.filter((i) => i.of == null).length, pnm = (recipe() && recipe().name) || styleRow()[1]; STAT = S.style === 'holo' && S.step === 5 && curTab() === 'pcb' ? 'Blade 110 \u00d7 14 mm \u00b7 ' + (PCB_COLORS.find((c) => c[0] === (S.pcbColor || 'black')) || PCB_COLORS[1])[1] : (pnm + ' \u00b7 ' + (d && !boardOnly() ? Math.round(d.W) + ' \u00d7 ' + Math.round(d.D) + ' mm \u00b7 ' : '') + n + ' part' + (n === 1 ? '' : 's')); if (!TAGT) $('tag').textContent = STAT; }
 let STAT = '', TAGT = 0;
 function nextBtn() { return ''; }
 function go(step) { S.step = step; BIG3D = false; save(); $('con').classList.remove('down'); render(); }
@@ -930,32 +930,42 @@ $('nxt').addEventListener('click', (e) => { const g = e.currentTarget.dataset.pg
 $('rooms').addEventListener('click', (e) => { const r = e.target.closest('[data-room]'); if (r) goRoom(r.dataset.room); });
 $('parts').addEventListener('click', (e) => { const pr = e.target.closest('[data-pro]'); if (pr) { S.pro = pr.dataset.pro === '1'; if (!S.pro) { if (S.material !== 'wood') { S.material = 'pla'; S.join = 'snap'; } S.fil = 'pla'; const L = pageTabs(PAGES[S.page]), ex = PAGES[S.page].more || [], f = L.find((x) => ex.indexOf(x[1]) < 0); if (f && ex.indexOf(S.tab[S.step]) > -1) { S.step = f[0]; S.tab[f[0]] = f[1]; } } save(); render(); return; } const m = e.target.closest('[data-more]'); if (m) { if (!S.moreOn) S.moreOn = {}; S.moreOn[S.page] = m.dataset.more === '1'; if (!S.moreOn[S.page]) { const p = PAGES[S.page], f = pageTabs(p).find((x) => (p.more || []).indexOf(x[1]) < 0); if (f) { S.step = f[0]; S.tab[f[0]] = f[1]; } } save(); render(); return; }
   const b = e.target.closest('[data-t]'); if (!b) return; S.step = +b.dataset.st; S.tab[S.step] = b.dataset.t; BIG3D = false; save(); $('con').classList.remove('down'); render(); });
-(function () { // the bottom drawer: normal, Full (the whole screen height, every detail readable) or Tucked (only the handle bar shows, the 3D case gets the whole stage)
-  const con = $('con'), dr = $('drop'), st = document.createElement('style'), IMP = 'important';
-  st.textContent = '#drop{position:relative}.drw-max{position:absolute;right:12px;top:50%;transform:translateY(-50%);border:1.5px solid #1a1a1a;background:#fff;color:#1a1a1a;border-radius:8px;padding:3px 8px;font:800 12px/1.1 var(--sys,sans-serif);cursor:pointer;z-index:2}#con.full .drw-max{background:#1a1a1a;color:#fff}';
+(function () {
+  const st = document.createElement('style');
+  st.textContent = [
+    '#con.full{position:fixed!important;inset:0!important;width:100%!important;height:100vh!important;height:100dvh!important;max-height:100dvh!important;z-index:9999!important;background:var(--bg,#f4f1ea)!important;display:flex!important;flex-direction:column!important;border-radius:0!important}',
+    '#con.full #drop{position:sticky!important;top:0!important;flex:0 0 auto!important;background:var(--bg,#f4f1ea)!important;z-index:3!important;min-height:40px}',
+    '#con.full #pane{flex:1 1 auto!important;overflow-y:auto!important;padding-bottom:calc(32px + env(safe-area-inset-bottom,0px))!important}',
+    '#con.down{height:42px!important;min-height:42px!important;max-height:42px!important;overflow:hidden!important}',
+    '#drop{position:relative}',
+    '.drw-ctl{position:absolute;right:12px;top:50%;transform:translateY(-50%);display:inline-flex;gap:6px;z-index:4}',
+    '.drw-btn{border:1.5px solid #1a1a1a;background:#fff;color:#1a1a1a;border-radius:8px;padding:4px 9px;font:800 12px/1.1 var(--sys,sans-serif);cursor:pointer}',
+    '#con.full .drw-max,#con.down .drw-tuck{background:#1a1a1a;color:#fff}',
+    '.it ol li b,.it li b{display:inline!important;width:auto!important;white-space:nowrap}',
+    '.pick{overflow-wrap:anywhere}.pick .lk,.pick small{position:static!important;display:inline-block;margin-top:2px}'
+  ].join('');
   document.head.appendChild(st);
-  const b = document.createElement('button');
-  b.type = 'button'; b.className = 'drw-max'; b.setAttribute('aria-label', 'Expand or collapse drawer'); b.textContent = '⤢';
-  dr.appendChild(b);
-  const FULL = ['padding-top', 'box-sizing', 'position', 'inset', 'z-index', 'height', 'max-height', 'min-height'];
-  let refitT = [];
-  const refit = () => { refitT.forEach(clearTimeout); refitT = [0, 120, 320].map((ms) => setTimeout(() => { try { window.dispatchEvent(new Event('resize')); if (T3 && T3.fit) { T3.fit(); } draw(); } catch (e) {} }, ms)); }; /* the canvas and camera follow the space the drawer leaves */
-  const sync = () => { // Full = the drawer covers the whole screen (fixed, so the page layout under it is not squeezed). Tucked = the page CSS (.con.down) hides everything but the handle bar. Normal = the page CSS.
-    const full = con.classList.contains('full'), down = con.classList.contains('down');
-    if (full && down) con.classList.remove('down');
-    FULL.forEach((k) => con.style.removeProperty(k));
-    if (full) { con.style.setProperty('padding-top', 'env(safe-area-inset-top, 0px)', IMP); con.style.setProperty('box-sizing', 'border-box', IMP); con.style.setProperty('position', 'fixed', IMP); con.style.setProperty('inset', '0', IMP); con.style.setProperty('z-index', '60', IMP); con.style.setProperty('height', '100vh', IMP); con.style.setProperty('height', '100dvh', IMP); con.style.setProperty('max-height', 'none', IMP); con.style.setProperty('min-height', '0', IMP); }
-    b.textContent = full ? 'Collapse' : '\u2922'; b.setAttribute('aria-pressed', String(full)); dr.setAttribute('aria-expanded', String(!down)); refit();
+  const dr = $('drop'), box = document.createElement('span');
+  box.className = 'drw-ctl';
+  const bt = document.createElement('button');
+  bt.type = 'button'; bt.className = 'drw-btn drw-tuck'; bt.setAttribute('aria-label', 'Tuck or show drawer'); bt.textContent = 'Tuck';
+  const bm = document.createElement('button');
+  bm.type = 'button'; bm.className = 'drw-btn drw-max'; bm.setAttribute('aria-label', 'Expand or collapse drawer'); bm.textContent = '\u2922';
+  box.appendChild(bt); box.appendChild(bm); dr.appendChild(box);
+  const syncBtns = () => {
+    const c = $('con');
+    bm.textContent = c.classList.contains('full') ? 'Exit Full' : '\u2922';
+    bt.textContent = c.classList.contains('down') ? 'Open' : 'Tuck';
+    requestAnimationFrame(() => { window.dispatchEvent(new Event('resize')); if (typeof T3 !== 'undefined' && T3 && T3.fit) { T3.fit(); T3.draw(); } draw(); });
   };
-  new MutationObserver((ms) => { if (ms.some((m) => m.attributeName === 'class')) { const key = con.classList.contains('full') + '/' + con.classList.contains('down'); if (key !== sync.k) { sync.k = key; sync(); } } }).observe(con, { attributes: true, attributeFilter: ['class'] });
-  b.addEventListener('pointerdown', (e) => e.stopPropagation());
-  b.addEventListener('pointerup', (e) => e.stopPropagation());
-  b.addEventListener('click', (e) => { e.stopPropagation(); con.classList.remove('down'); con.classList.toggle('full'); draw(); });
-  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && con.classList.contains('full')) { con.classList.remove('full'); draw(); } });
+  [bt, bm].forEach((el) => { el.addEventListener('pointerdown', (e) => e.stopPropagation()); el.addEventListener('pointerup', (e) => e.stopPropagation()); });
+  bt.addEventListener('click', (e) => { e.stopPropagation(); const c = $('con'); c.classList.remove('full'); c.classList.toggle('down'); syncBtns(); });
+  bm.addEventListener('click', (e) => { e.stopPropagation(); const c = $('con'); c.classList.remove('down'); c.classList.toggle('full'); syncBtns(); });
+  window.__czSyncDrw = syncBtns;
 })();
 let DRG = null, DRGSKIP = false; $('drop').addEventListener('pointerdown', (e) => { DRG = e.clientY; });
-$('drop').addEventListener('pointerup', (e) => { if (DRG == null) return; const dy = e.clientY - DRG; DRG = null; if (Math.abs(dy) > 24) { $('con').classList.remove('full'); $('con').classList.toggle('down', dy > 0); DRGSKIP = true; draw(); } });
-$('drop').addEventListener('click', () => { if (DRGSKIP) { DRGSKIP = false; return; } $('con').classList.remove('full'); $('con').classList.toggle('down'); draw(); });
+$('drop').addEventListener('pointerup', (e) => { if (DRG == null) return; const dy = e.clientY - DRG; DRG = null; if (Math.abs(dy) > 24) { $('con').classList.remove('full'); $('con').classList.toggle('down', dy > 0); DRGSKIP = true; if (window.__czSyncDrw) window.__czSyncDrw(); else draw(); } });
+$('drop').addEventListener('click', () => { if (DRGSKIP) { DRGSKIP = false; return; } $('con').classList.remove('full'); $('con').classList.toggle('down'); if (window.__czSyncDrw) window.__czSyncDrw(); else draw(); });
 
 // ---------- panes ----------
 function seg(name, opts, val) { return '<div class="seg" data-sg="' + name + '">' + opts.map((o) => '<button type="button" data-v="' + o[0] + '" aria-pressed="' + (String(o[0]) === String(val)) + '">' + o[1] + '</button>').join('') + '</div>'; }
@@ -983,7 +993,7 @@ function chosenChips(lean) { lean = true; /* the tray and the right column alrea
 let PSEL = null; /* the wall port picked in Parts */
 // Face: which side the picked part sits on. Electronics: the top they poke through (lid or base), or the floor when inside. Ports: their wall.
 function faceRow(s) { if (!s || (PP(s) && PP(s).board)) return '';
-  const o = s.panel === 'inside' ? [['inside', 'Bottom (floor)']] : panels().map((p) => [p, p === 'lid' ? 'Lid' : 'Top']);
+  const o = s.panel === 'inside' ? [['inside', 'Bottom (floor)']] : panels().map((p) => [p, p === 'lid' ? 'Lid' : (isClam() ? 'Base' : 'Top')]);
   return '<div class="selbar"><b>Face</b>' + o.map((m) => '<button data-act="pan_' + m[0] + '"' + (s.panel === m[0] ? ' style="background:#1a1a1a;color:#fff"' : '') + '>' + m[1] + '</button>').join('') + '</div>'; }
 function portSelHtml() { const p = S.ports.find((q) => q.id === PSEL); if (!p || !PORTS[p.kind]) return ''; const why = portBlocked(p), hf = hingeFace();
   return '<div class="selbar" style="flex-wrap:wrap"><b style="flex:1 0 100%">' + esc(PORTS[p.kind][0]) + ' &middot; Outside wall</b>' + PFACES.filter((x) => x[0] !== hf).map((x) => '<button type="button" data-pf="' + x[0] + '"' + (p.face === x[0] ? ' style="background:#1a1a1a;color:#fff"' : '') + '>' + x[1] + '</button>').join('') + '</div>' +
@@ -1013,7 +1023,7 @@ function pane(t) {
 const plainTag = (t) => String(t || '').replace('CircuitPython (code.py)', 'Beginner-friendly').replace('Arduino (.ino)', 'Uses the free Arduino app'); /* no jargon on the Brain tags */
 const SIMPLE = { camera: ['tact12', 'oled096', 'arducam', 'esp32cam', 'tp4056'], mini: ['vl53', 'pir', 'tact12', 'oled096', 'pico'], groove: ['tact12', 'pot', 'slider', 'oled096', 'speaker28'],
   clam: ['pico', 'tft28', 'tact12', 'dpad', 'speaker28', 'lipo500'], hand: ['pico', 'tft28', 'dpad', 'tact12', 'speaker28', 'lipo500'], small: ['pico', 'oled096', 'tact12', 'led5', 'tp4056'], slate: ['pico', 'tft28', 'tact12', 'speaker28', 'lipo1200', 'tp4056'],
-  calc: ['pico', 'keypad44', 'oled096', 'tact12', 'tp4056'], vcalc: ['pico', 'keypad44', 'oled096', 'speaker28', 'tp4056'], pad: ['pico', 'button16', 'arcade24', 'oled096', 'ring12'], face: ['esp32s3', 'round128', 'tact12', 'speaker28', 'ring12'], deck: ['pico', 'button16', 'pot', 'slider', 'oled096', 'arcade24'],
+  calc: ['pico', 'keypad44', 'oled096', 'tact12', 'tp4056'], pad: ['pico', 'button16', 'arcade24', 'oled096', 'ring12'], face: ['esp32s3', 'round128', 'tact12', 'speaker28', 'ring12'], deck: ['pico', 'button16', 'pot', 'slider', 'oled096', 'arcade24'],
   panel: ['uno', 'tact12', 'pot', 'lcd1602', 'led5', 'servo'], _: ['pico', 'tact12', 'oled096', 'pot', 'speaker28', 'tp4056'] };
 const SNAME = { camera: { tact12: 'Shutter Button', esp32cam: 'ESP32-CAM-MB', oled096: '0.96" OLED' }, mini: { tact12: 'Capture Button', oled096: '0.96" OLED', vl53: 'VL53L0X', pir: 'HC-SR501' }, groove: { tact12: 'Buttons', pot: 'Knobs', oled096: 'OLED', speaker28: 'Speaker' } };
 // a part card: tap it to add the first one; once you have it, a clear - n + stepper is the only way to change how many (the card itself does nothing)
@@ -1021,7 +1031,11 @@ const pickOpen = (k, c, cls, at) => c[k] ? '<div class="pick has' + cls + '"' + 
 const pickClose = (k, c) => c[k] ? '</div>' : '</button>';
 const qty = (k, c) => c[k] ? '<span class="qs" role="group" aria-label="How many"><span role="button" tabindex="0" data-sub="' + k + '" aria-label="Take one out">&minus;</span><b>' + c[k] + '</b><span role="button" tabindex="0" data-add="' + k + '" aria-label="Add one more">+</span></span>' : '<span class="qa">+ Add</span>';
 function simplePicks(P, c) { const ids = (SIMPLE[S.style] || SIMPLE._).filter((k) => P[k]), nm = styleRow()[1];
-  return '<p class="h bfh" style="margin-top:0">Best for your ' + esc(nm) + '<span>The ' + ids.length + ' parts most builds use</span></p><div class="grid g3 simp">' + ids.map((k) => pickOpen(k, c, '') + (lineArt(k) || partSvg(P[k])) + esc((SNAME[S.style] || {})[k] || P[k].short) + '<small>' + (P[k].price ? '$' + P[k].price : '') + '</small>' + qty(k, c) + pickClose(k, c)).join('') + '</div>' + namedLine() +
+  const scrIds = ['oled096', 'round128', 'tft28', 'lcd1602', 'mat8'].filter((k) => P[k] && ids.indexOf(k) < 0);
+  return '<p class="h bfh" style="margin-top:0">Best for your ' + esc(nm) + '<span>The ' + ids.length + ' parts most builds use</span></p><div class="grid g3 simp">' + ids.map((k) => pickOpen(k, c, '') + (lineArt(k) || partSvg(P[k])) + esc((SNAME[S.style] || {})[k] || P[k].short) + '<small>' + (P[k].price ? '$' + P[k].price : '') + '</small>' + qty(k, c) + pickClose(k, c)).join('') + '</div>' +
+    (scrIds.length ? '<p class="h" style="margin-top:10px">Screens &amp; LED Matrix</p><div class="grid g3 simp">' + scrIds.map((k) => pickOpen(k, c, '') + (lineArt(k) || partSvg(P[k])) + esc(P[k].short) + '<small>' + (P[k].price ? '$' + P[k].price : '') + '</small>' + qty(k, c) + pickClose(k, c)).join('') + '</div>' : '') + namedLine() +
+    (S.items.some((i) => i.type === 'mat8') ? '<div class="it" style="margin-top:8px"><b>8x8 Matrix Animation</b><div class="row" style="margin-top:6px">' + seg('matAnim', MAT_ANIMS, S.matAnim || 'eyes') + '</div>' + ((S.matAnim || 'eyes') === 'scroll' ? '<div class="row" style="margin-top:6px"><b>Text</b><input class="txt" id="matTxt" maxlength="16" value="' + esc(S.matText || 'NOCIV') + '" style="flex:1;height:36px;border:1.5px solid #1a1a1a;border-radius:8px;padding:0 8px"></div>' : '') + '</div>' : '') +
+    deckLinuxCard() +
     '<button type="button" class="btn" data-fn="power" style="margin-top:8px">Power: USB, AA or LiPo' + (pwrMode() ? ' &middot; ' + esc(POWER_MODES[pwrMode()][0]) : '') + '</button><button type="button" class="btn" data-act="allparts" style="margin-top:8px">See every part (Pro)</button>' + chosenChips(true); } /* the tray above already lists what you picked */
 function partsPane(P, c) {
   {
@@ -1031,7 +1045,7 @@ function partsPane(P, c) {
     if (!fn) { const tile = (f) => { const n = Object.keys(c).reduce((q, k) => q + (P[k] && P[k].cat === f[0] ? c[k] : 0), 0); return '<button type="button" class="pick fn" data-fn="' + f[0] + '">' + (n ? '<span class="n">' + n + '</span>' : '') + (FICON[f[0]] || (f[3] && P[f[3]] ? lineArt(f[3], 0, FTINT[f[0]]) || partSvg(P[f[3]]) : ico('measure'))) + f[1] + '<small>' + f[2] + '</small></button>'; };
       return FGROUPS.map((g) => '<p class="h"' + (g[0] === 'Inputs' ? ' style="margin-top:0"' : '') + '>' + g[0] + ' <span style="font-weight:600;text-transform:none;letter-spacing:0">' + g[1] + '</span></p><div class="grid g3" style="margin-bottom:10px">' + g[2].map((k) => tile(FUNCS.find((f) => f[0] === k))).join('') + '</div>').join('') + chosenChips(); }
     const head = '<div class="fnh"><button type="button" class="btn" data-fn="" aria-label="Back to categories">&lsaquo; Back</button><b>' + fn[1] + '</b></div>';
-    const list = Object.keys(P).filter((k) => P[k].cat === fn[0] && (S.pro || c[k] || !RAW_HIDE[k])); /* no raw screen sizes or LED matrix in the everyday flow: the starter's screen is already there, Pro still lists them */
+    const list = Object.keys(P).filter((k) => P[k].cat === fn[0]);
     const cb = {}; list.forEach((k) => { cb[k] = compat(k); });
     return head + (fn[0] === 'power' ? powerPane() : '') + '<div class="hrow">' + (list.map((k) => pickOpen(k, c, (cb[k] && cb[k][0] === 'no' ? ' dim' : ''), cb[k] && cb[k][2] ? ' title="' + esc(cb[k][1] + ': ' + cb[k][2]) + '"' : '') + (cb[k] ? '<span class="cb ' + cb[k][0] + '">' + cb[k][1] + '</span>' : '') + '' + '<span class="lk ' + P[k].link + '">' + LK[P[k].link] + '</span>' + (lineArt(k) || partSvg(P[k])) + esc(P[k].short) + '<small>' + (P[k].price ? '$' + P[k].price : '') + '<span class="sz">' + esc((P[k].w + ' x ' + P[k].h).replace(/\.0\b/g, '')) + ' mm</span></small>' + qty(k, c) + pickClose(k, c)).join('') + (fn[0] === 'mine' || !list.length ? /* My own board: the presets, and measuring one with the phone */
         '<button type="button" class="pick" data-act="measure" style="grid-column:span 2">' + ico('measure') + 'Measure one with my phone<small>Card as the ruler</small></button>' : '')) + '</div>' +
@@ -1039,7 +1053,6 @@ function partsPane(P, c) {
       (fn[0] === 'brain' ? '<div class="btags">' + list.filter((k) => P[k].tag).map((k) => '<div><b>' + esc(P[k].short) + '</b> &middot; ' + esc(plainTag(P[k].tag)) + '</div>').join('') + '</div>' : '') + '<p class="note" id="partTip">' + (list[0] ? 'Tap + Add, then use - and + to change how many. ' + esc(P[list[0]].tip) : '') + '</p>' + (fn[0] === 'power' ? '<p class="note">' + powerNote() + '</p>' : '') + chosenChips();
   }
 }
-const RAW_HIDE = { tft28: 1, lcd1602: 1, hdmi5: 1, hdmi7: 1, mat8: 1 };
 function paneRest(t, P, c) {
   if (t === 'pins') return pinsHtml();
   if (t === 'picks') return '<p class="h">Cheap, loved by the maker community</p><div class="list">' + CZ.PICKS.map((p) => '<div class="it"><b>' + esc(p[1]) + (c[p[0].split('+')[0]] ? ' <span class="ok">added</span>' : '') + '</b>' + esc(p[2]) + '<div style="margin-top:6px"><button class="btn" data-add="' + p[0] + '" style="display:inline-block;padding:7px 12px">+ Add ' + esc(p[0].split('+').map((k) => P[k].short).join(' + ')) + '</button></div></div>').join('') + '</div><p class="note">From Reddit (r/esp32, r/raspberry_pi), Instructables and maker blogs. Sources in the ? help.</p>';
@@ -1212,6 +1225,16 @@ $('pane').addEventListener('input', (e) => {
   if (t.id === 'c1') { S.look.c1 = t.value; save(); if (T3) T3.key = ''; draw(); }
   if (t.id === 'c2') { S.look.c2 = t.value; save(); if (T3) T3.key = ''; draw(); }
 });
+$('pane').addEventListener('input', (e) => { if (e.target && e.target.id === 'matTxt') { S.matText = e.target.value; save(); } });
+$('pane').addEventListener('change', (e) => {
+  if (!e.target || e.target.id !== 'inBodyPre' || !e.target.value) return;
+  const pr = (CZ.RECIPES || []).find((x) => x.id === e.target.value); if (!pr) return;
+  snapU(); const keepStyle = S.style;
+  S.items = []; S.pins = {}; S.recipe = pr.id;
+  pr.parts.forEach(([t, n]) => { const P = CZ.PARTS[t]; if (!P) return; for (let k = 0; k < n; k++) S.items.push({ id: ++uid, type: t, panel: defaultPanel(P), x: -999, y: -999, r: 0 }); });
+  S.style = keepStyle; reflow(); if (allProblems().length) fitAll(); save(); render();
+  tag('Previewing ' + pr.name + ' in ' + styleRow()[1] + ' (tap Undo to revert)');
+});
 $('pane').addEventListener('change', (e) => { if (e.target.dataset && e.target.dataset.drive) { setDrive(e.target.value); return; }
   if (e.target.dataset && e.target.dataset.bcat) { S.bcat = e.target.value; const bc = BCAT.find((c) => c[0] === S.bcat); if (bc && bc[2] && bc[2].indexOf(recipeFn() || 'test') < 0) { S.beh = bc[2][0]; actsFill(true); testReset(); } save(); render(); return; }
   if (e.target.dataset && e.target.dataset.swapto) { swapType(S.items.find((i) => i.id === +e.target.dataset.swapto), e.target.value); return; }
@@ -1278,7 +1301,7 @@ $('pane').addEventListener('click', (e) => {
   if (d.sel) { sel = +d.sel; HL = sel; PSEL = null; render(); return; }
   if (d.delmine) { delete S.mine[d.delmine]; S.items = S.items.filter((i) => i.type !== d.delmine); save(); render(); return; }
   if (d.style && S.lockBox) { tag('The box is kept. Unlock it below to pick another shape.'); return; }
-  if (d.style) { S.picked = true; S.style = d.style; const z = SIZES[S.style]; S.cols = z[0]; S.rows = z[1]; S.xw = S.xd = 0; keySize(); if (UPRIGHT[S.style]) S.snap = true; /* the front plate snaps on */ reflow(); if (allProblems().length) fitAll(); /* the new shape is too small for what is in it: grow it until everything fits */ save(); render(); return; }
+  if (d.style) { const empty = !S.items.length; S.picked = true; S.style = d.style; const z = SIZES[S.style]; S.cols = z[0]; S.rows = z[1]; S.xw = S.xd = 0; keySize(); if (UPRIGHT[S.style]) S.snap = true; if (empty) { const sp = shapePreset(); if (sp) { placeRecipe(sp); save(); render(); return; } } reflow(); if (allProblems().length) fitAll(); save(); render(); return; }
   if (d.printer) { setPrinter(d.printer); QRMSG = ''; save(); render(); return; }
   if (d.mat) { S.material = d.mat; const m = CZ.MATERIALS.find((x) => x[0] === d.mat); if (m[3].indexOf(S.join) < 0) S.join = m[3][0]; if (S.join === 'dovetail') S.tab3 = 'dovetail'; save(); render(); return; }
   if (d.tex) { S.look.tex[S.look.texFace].kind = d.tex; save(); render(); return; }
@@ -1295,6 +1318,15 @@ $('pane').addEventListener('click', (e) => {
         list.push({ name: 'START HERE.txt', text: txt }); saveFile({ name: 'casezero-character.zip', blob: new Blob([zipFiles(list)], { type: 'application/zip' }) }); tag('Saved casezero-character.zip'); }); }, 30); return; }
   if (d.xsave) { const f = addonFile(d.xsave); if (f && f.pending) f.pending.then((blob) => saveFile({ name: f.name, blob })); else if (f) saveFile(f); return; }
   if (act === 'start') { showStart(); return; }
+  if (act === 'decklinux_swap' || act === 'decklinux_dual') {
+    snapU();
+    if (act === 'decklinux_swap') S.items = S.items.filter((i) => !(PP(i) && PP(i).cat === 'brain'));
+    if (!S.items.some((i) => i.type === 'zero2' || i.type === 'pi5')) addPart('zero2');
+    if (!S.items.some((i) => PP(i) && PP(i).screen)) addPart('hdmi5');
+    fitAll(); save(); render();
+    tag(act === 'decklinux_swap' ? 'Swapped to Pi Zero 2 W (Linux ready)' : 'Dual-Brain Cyberdeck: Pico keyboard + Pi Zero 2 W Linux');
+    return;
+  }
   if (act === 'clearall') { if (Date.now() - CLEARARM < 4000) { backup(); snapU(); S.items = S.items.filter((i) => i.of != null || (PP(i) && PP(i).board)); /* a board you measured from a photo stays, with the parts on it */ sel = null; LAST = null; CLEARARM = 0; CLEARED = true; } else CLEARARM = Date.now(); save(); render(); return; }
   if (act === 'savemic') { const t = micMain(wiring(), plainTxt(summaryLine()), CODEB()); if (t) saveFile({ name: 'main.py', blob: new Blob([t], { type: 'text/x-python' }) }); return; }
   if (act === 'savecode') { const c = codeFor(wiring(), summaryLine(), recipeFn(), CODEB(), TW()); saveFile({ name: c.file || 'code.py', blob: new Blob([c.text], { type: 'text/plain' }) }); return; }
@@ -1407,7 +1439,7 @@ $('pane').addEventListener('click', (e) => {
     if (['kh', 'btop', 'bund'].includes(k)) snapU();
     { const si = S.items.find((i) => i.id === sel); if (si && k === 'riser') si.riser = Math.max(0, Math.min(20, (si.riser == null && !(PP(si) && PP(si).holes && PP(si).holes.length) ? 0 : riserOf(si)) + v)); /* a part on the floor starts its slate from 0 */ if (si && k === 'kh') si.h = Math.max(0, Math.min(60, kidH(si) + v * 0.5)); if (si && k === 'btop' && PP(si) && PP(si).board) setBoardTop(PP(si), (PP(si).top || 9) + v * 0.5); if (si && k === 'bund' && PP(si) && PP(si).board) { const B = PP(si); B.under = Math.max(0, Math.min(40, (B.under != null ? B.under : 8.5) + v * 0.5)); setBoardTop(B, B.top || 9); } }
     const X = xp(); if (k === 'xc_cnt') { X.caps.count = Math.max(1, Math.min(32, (X.caps.count || 16) + v)); save(); render(); return; } if (k === 'xs_t') { X.stand.t = Math.max(6, Math.min(80, X.stand.t + v)); X.stand.auto = X.stand.t === caseThick(); /* back on the case's own size: it follows the case again */ } if (k === 'xf_h') X.feet.h = Math.max(2, Math.min(15, X.feet.h + v)); if (k === 'xo_h') X.standoff.h = Math.max(2, Math.min(40, X.standoff.h + v)); if (k === 'xc_d') X.clip.d = Math.max(2, Math.min(16, X.clip.d + v)); if (k === 'xh_l') X.handle.l = Math.max(50, Math.min(140, X.handle.l + v * 10)); if (k === 'xl_l') X.limbs.l = Math.max(25, Math.min(90, X.limbs.l + v * 5)); const cl = (o, f, lo, hi, st) => { o[f] = Math.max(lo, Math.min(hi, o[f] + v * st)); };
-    if (k === 'xb_h') cl(X.body, 'h', 45, 100, 5); if (k === 'xds_w') cl(X.dstand, 'w', 25, 80, 5); if (k === 'xsh_w') cl(X.shroud, 'w', 20, 200, 5); if (k === 'xsh_h') cl(X.shroud, 'h', 20, 200, 5); if (k === 'xsh_d') cl(X.shroud, 'd', 6, 80, 2); if (k === 'xsh_c') cl(X.shroud, 'ct', 1, 8, 0.5); if (k === 'xsh_r') cl(X.shroud, 'r', 0, 60, 5); if (k === 'xln_d') cl(X.lens, 'd', 8, 80, 1); if (k === 'xgr_l') cl(X.grip, 'l', 40, 120, 5); if (k === 'xg_n') cl(X.gears, 'n', 18, 54, 9); if (k === 'xhi_l') cl(X.hinge, 'l', 15, 60, 5); if (k === 'xsp_n') cl(X.spring, 'n', 3, 12, 1); if (k === 'xcl_t') cl(X.clamp, 't', 10, 45, 5); if (k === 'xp_w') cl(X.panel, 'w', 30, 200, 10); if (k === 'xp_h') cl(X.panel, 'h', 30, 200, 10); if (k === 'xk_c') cl(X.keys, 'c', 3, 12, 1); if (k === 'xk_r') cl(X.keys, 'r', 1, 6, 1);
+    if (k === 'xb_h') cl(X.body, 'h', 45, 100, 5); if (k === 'xds_w') cl(X.dstand, 'w', 25, 80, 5); if (k === 'xsh_w') cl(X.shroud, 'w', 20, 200, 5); if (k === 'xsh_h') cl(X.shroud, 'h', 20, 200, 5); if (k === 'xsh_d') cl(X.shroud, 'd', 6, 80, 2); if (k === 'xsh_c') cl(X.shroud, 'ct', 1, 8, 0.5); if (k === 'xln_d') cl(X.lens, 'd', 8, 80, 1); if (k === 'xgr_l') cl(X.grip, 'l', 40, 120, 5); if (k === 'xg_n') cl(X.gears, 'n', 18, 54, 9); if (k === 'xhi_l') cl(X.hinge, 'l', 15, 60, 5); if (k === 'xsp_n') cl(X.spring, 'n', 3, 12, 1); if (k === 'xcl_t') cl(X.clamp, 't', 10, 45, 5); if (k === 'xp_w') cl(X.panel, 'w', 30, 200, 10); if (k === 'xp_h') cl(X.panel, 'h', 30, 200, 10); if (k === 'xk_c') cl(X.keys, 'c', 3, 12, 1); if (k === 'xk_r') cl(X.keys, 'r', 1, 6, 1);
     if (nn && k === 'nw') nn.w = Math.max(4, Math.min(120, nn.w + v * 2)); if (nn && k === 'nd') nn.d = Math.max(2, Math.min(60, nn.d + v)); if (nn && k === 'nat') nn.at = Math.max(0, Math.min(nn.edge === 'left' || nn.edge === 'right' ? dims().D : dims().W, nn.at + v * 5));
     if (k === 'txsp') { const tx = S.look.tex[S.look.texFace]; tx.sp = Math.max(2, Math.min(30, tx.sp + v)); }
     if (k === 'cols' || k === 'rows') reflow();
@@ -1422,6 +1454,7 @@ $('pane').addEventListener('click', (e) => {
     if (k === 'fil') { S.fil = v; save(); render(); return; } if (k === 'pq') { S.pq = v; S.psOpen = true; save(); render(); return; }
     { const X = xp(); if (k.indexOf('xatt_') === 0) { const id = k.slice(5); X[id].box = v === 'box'; save(); render(); tag(v === 'box' ? 'For a box you already have: countersunk holes for #4 wood screws' : 'For your Case Zero'); return; } if (k === 'xkview') { X.keys.view = v; save(); render(); return; } if (k === 'xc_kind') { X.caps.kind = v; save(); render(); return; } if (k === 'xc_size') { X.caps.size = v; save(); render(); return; } if (k === 'xc_auto') { X.caps.auto6x6 = v === '1'; save(); render(); return; } if (k === 'xkf') { X.keys.f = +v; save(); render(); return; } if (k === 'xksp') { X.keys.sp = v === '1' ? 1 : 0; save(); render(); return; } if (k === 'xkp') { X.keys.preset = v === '60' ? '60' : 'custom'; KBC = null; save(); render(); return; } if (k === 'xs_a') { X.stand.a = +v; save(); render(); return; } if (k === 'xsh_f') { const was = !!shroudOn(); let why = ''; if (shroudFace() !== v) { snapU(); shroudRemove(); xp().shroud.face = v; why = was ? shroudPlace() : ''; } else xp().shroud.face = v; save(); render(); if (why) tag('No room on the back wall: ' + why + '. It is off until you move or resize it.'); return; } if (k === 'xds_m') { xp().dstand.m = v; save(); render(); return; } if (k === 'xds_a') { xp().dstand.a = +v; save(); render(); return; } if (k === 'xch_s' || k === 'xch_h') { X.charm[k === 'xch_s' ? 'size' : 'hook'] = v; if (k === 'xch_h') S.attachedParts.forEach((m) => { if (m.partId === 'charm' && m.charm) m.charm.hook = v; }); MPC = {}; save(); render(); return; } if (k === 'xf_hole') { X.feet.hole = v === '1'; save(); render(); return; } if (k === 'xo_s') { X.standoff.s = v; save(); render(); return; } }
     if (k === 'brand') { S.brand = v; save(); render(); return; }
+    if (k === 'matAnim') { S.matAnim = v; save(); render(); tag('Matrix preset: ' + (MAT_ANIMS.find((x) => x[0] === v) || [v, v])[1]); return; }
     if (k === 'pcbMode') { snapU(); S.pcbMode = v; LAST = null; save(); render(); tag(v === 'prod' ? 'Slim Pro Board (5+ Units): all-in-one ESP32-S3 built in' : 'Easy Plug-In Board: $5-$10 board snaps onto headers'); return; }
     if (k === 'walls') { S.walls = v; S.wallT = null; applyWalls(); reflow(); save(); render(); return; }
     if (k === 'wpass') { S.wpass = v; save(); render(); return; }
@@ -2043,7 +2076,7 @@ function draw3d(isMini) {
       const c1 = new THREE.Color(S.look.c1).getHex(), c2 = new THREE.Color(S.look.c2).getHex();
       { const tm = mesh(G.layerGeos(x.built.tray, x.built.extra), c1); if (XR) ghost(tm); grp.add(tm); } /* X-Ray: the whole shell turns see-through */
       if (x.built.frame) { const fm = mesh(G.layerGeos(x.built.frame), 0x2f4a6b); fm.position.z = -swapLedge(); grp.add(fm); } /* swap panels: the frame the insert sits in */ (x.built.plugs || []).forEach((pg) => grp.add(mesh(G.plugGeos(pg), c1)));
-      { const dm = mesh(G.layerGeos(x.built.deck), x.key === 'lid' ? 0x2a2a2a : (S.style === 'calc' || S.style === 'vcalc') ? 0xd9d1b9 /* vintage calculator: warm beige face like a 1990s desk calculator */ : 0xc8412f); if (x.key === 'lid') dm.position.z = -0.1; /* the lid liner's inner face sat exactly on the screen frames: 0.1 mm apart, no flicker */ if (XR || GH || (x.key === 'lid' && OPEN)) ghost(dm); /* an open lid shows its depth like the base: the liner turns see-through so the walls, posts and parts inside it can be read */ grp.add(dm); }
+      { const dm = mesh(G.layerGeos(x.built.deck), x.key === 'lid' ? 0x2a2a2a : 0xc8412f); if (x.key === 'lid') dm.position.z = -0.1; /* the lid liner's inner face sat exactly on the screen frames: 0.1 mm apart, no flicker */ if (XR || GH) ghost(dm); grp.add(dm); }
       if (x.built.inlay.length) grp.add(mesh(G.layerGeos(x.built.inlay.map((l) => ({ polys: l.polys, z0: l.z0 + (l.tag === 'inlayT' ? 0.02 : -0.02), z1: l.z1 + (l.tag === 'inlayT' ? 0.02 : -0.02) }))), c2));
       x.built.stick.forEach((st) => grp.add(mesh(G.layerGeos(st.layers), c2)));
       const hf = x.key === 'lid' ? (isClam() ? 'lid' : '') : x.key === homePanel() ? 'top' : ''; // the face reads dark, the arms and legs hang from their screws. One group each, so a piece can follow your finger.
@@ -2462,9 +2495,64 @@ function simTap(k) { const L = simList(k); if (!L.length) { tag('No ' + k.replac
   if (h.kind === 'pot') { TEST.val[h.i] = ((TEST.val[h.i] || 0) + 25) % 125 > 100 ? 0 : ((TEST.val[h.i] || 0) + 25) % 125; testAct(h, true); return; }
   if (h.kind === 'tof') TEST.dist[h.i] = (TEST.dist[h.i] || 300) >= 1000 ? 100 : (TEST.dist[h.i] || 300) + 300;
   testAct(h, true); }
+
+const MAT_ANIMS = [['eyes', 'Expressive Eyes'], ['bars', 'Beat Bars'], ['scroll', 'Scrolling Text'], ['heart', 'Heartbeat'], ['rain', 'Rain Cascade'], ['snake', 'Mini Snake']];
+function matrixAnimCode() {
+  const m = S.matAnim || 'eyes', txt = (S.matText || 'NOCIV').toUpperCase().replace(/[^A-Z0-9 !]/g, ' ').trim() || 'NOCIV';
+  const br = brainItem(), ino = br && ['uno', 'nano', 'promicro', 'esp32', 'esp32s3', 'esp32c3'].indexOf(br.type) > -1;
+  const frames = {
+    eyes: 'FRAMES = [[0x00,0x3C,0x42,0x5A,0x5A,0x42,0x3C,0x00],[0x00,0x00,0x00,0x7E,0x7E,0x00,0x00,0x00],[0x00,0x3C,0x42,0x4E,0x4E,0x42,0x3C,0x00]]',
+    bars: 'FRAMES = [[0x00,0x80,0xC0,0xE0,0xC0,0x80,0xE0,0xC0],[0x00,0xE0,0xF0,0xC0,0xF8,0xE0,0x80,0xF0],[0x00,0xC0,0x80,0xF8,0xE0,0xF0,0xC0,0x80]]',
+    heart: 'FRAMES = [[0x00,0x66,0xFF,0xFF,0xFF,0x7E,0x3C,0x18],[0x00,0x00,0x66,0x7E,0x3C,0x18,0x00,0x00]]',
+    rain: 'FRAMES = [[0x84,0x10,0x42,0x08,0x21,0x84,0x10,0x42],[0x42,0x84,0x10,0x42,0x08,0x21,0x84,0x10],[0x10,0x42,0x84,0x21,0x42,0x08,0x10,0x84]]',
+    snake: 'FRAMES = [[0x00,0x00,0x0E,0x02,0x02,0x40,0x00,0x00],[0x00,0x00,0x0C,0x04,0x06,0x40,0x00,0x00],[0x00,0x00,0x08,0x0C,0x06,0x00,0x00,0x00]]',
+    scroll: 'TEXT = ' + JSON.stringify(txt) + '\nFRAMES = [[0x7E,0x11,0x11,0x11,0x7E,0x00,0x3E,0x41],[0x41,0x41,0x3E,0x00,0x7F,0x08,0x14,0x22]]'
+  };
+  if (ino) {
+    return ['matrix_anim.ino', [
+      '// MAX7219 8x8 LED Matrix preset: ' + m + ' (DIN=11, CS=10, CLK=13)',
+      '#include <SPI.h>',
+      'const int CS_PIN = 10;',
+      'const byte FRAMES[][8] = {{0x00,0x3C,0x42,0x5A,0x5A,0x42,0x3C,0x00},{0x00,0x00,0x00,0x7E,0x7E,0x00,0x00,0x00}};',
+      'void sendReg(byte r, byte v){ digitalWrite(CS_PIN, LOW); SPI.transfer(r); SPI.transfer(v); digitalWrite(CS_PIN, HIGH); }',
+      'void setup(){ pinMode(CS_PIN, OUTPUT); SPI.begin(); sendReg(0x09,0); sendReg(0x0A,4); sendReg(0x0B,7); sendReg(0x0C,1); sendReg(0x0F,0); }',
+      'void loop(){ for(int f=0; f<2; f++){ for(int r=0; r<8; r++) sendReg(r+1, FRAMES[f][r]); delay(' + (m === 'bars' ? 140 : 450) + '); } }'
+    ].join('\n')];
+  }
+  return ['matrix_anim.py', [
+    '# MAX7219 8x8 LED Matrix preset: ' + m + ' (CircuitPython on Pico: DIN GP19, CS GP17, CLK GP18)',
+    'import time, board, busio, digitalio',
+    'spi = busio.SPI(board.GP18, MOSI=board.GP19)',
+    'cs = digitalio.DigitalInOut(board.GP17)',
+    'cs.direction = digitalio.Direction.OUTPUT',
+    'def reg(r, v):',
+    '    while not spi.try_lock(): pass',
+    '    cs.value = False; spi.write(bytes([r, v])); cs.value = True; spi.unlock()',
+    'for r, v in ((9,0),(10,4),(11,7),(12,1),(15,0)): reg(r, v)',
+    frames[m] || frames.eyes,
+    'while True:',
+    '    for fr in FRAMES:',
+    '        for row, val in enumerate(fr, 1): reg(row, val)',
+    '        time.sleep(' + (m === 'bars' || m === 'rain' ? '0.14' : '0.42') + ')'
+  ].join('\n')];
+}
+function deckLinuxCard() {
+  if (S.style !== 'deck') return '';
+  const hasPico = S.items.some((i) => i.type === 'pico' || i.type === 'picow' || i.type === 'pico2');
+  const hasPi = S.items.some((i) => i.type === 'zero2' || i.type === 'pi5');
+  if (!hasPico && !hasPi) return '';
+  if (hasPi && !hasPico) return '<div class="it" style="margin-top:8px"><b>Linux Cyberdeck Ready</b>Your Deck has a Linux Raspberry Pi inside. See <b>BUILD &rarr; Guide &amp; Code</b> for Raspberry Pi OS setup.</div>';
+  if (hasPi && hasPico) return '<div class="it" style="margin-top:8px"><b>Dual-Brain Linux Cyberdeck</b>Pico handles your keys/knobs over USB HID while the Pi Zero 2 W runs full Linux.</div>';
+  return '<div class="it" style="margin-top:8px"><b>Want Linux on this Cyberdeck?</b>A Pico is a microcontroller (it cannot boot Linux on its own). Pick one:<div class="grid g2" style="margin-top:6px"><button type="button" class="btn" data-act="decklinux_swap">Swap Pico &rarr; Pi Zero 2 W ($15)</button><button type="button" class="btn dark" data-act="decklinux_dual">Dual-Brain (Pico Keys + Pi Zero 2 W)</button></div></div>';
+}
+
 function codeNow() { const out = []; try { const c = codeFor(wiring(), summaryLine(), recipeFn(), CODEB(), TW()); out.push([c.file || 'code.py', c.text]); } catch (e) { out.push([CFILE(), '# Add parts in Parts and wire them to see your code.py']); }
   try { const mm = micMain(wiring(), plainTxt(summaryLine()), CODEB()); if (mm) out.push(['main.py', mm]); } catch (e) {}
   const r = recipe(); (r && r.code || []).forEach((c) => out.push([out.some((o) => o[0] === c[0]) ? r.id + '_' + c[0] : c[0], c[1]]));
+  if (S.items.some((i) => i.type === 'mat8')) out.push(matrixAnimCode());
+  if (S.style === 'deck' && S.items.some((i) => i.type === 'zero2' || i.type === 'pi5')) {
+    out.push(['cyberdeck_linux.txt', 'CASE ZERO LINUX CYBERDECK GUIDE\n1. Flash Raspberry Pi OS (32-bit or 64-bit) onto a microSD card using Raspberry Pi Imager.\n2. Connect your HDMI screen to the Pi mini-HDMI/HDMI port and power via 5V USB-C.\n3. If using Dual-Brain (Pico + Pi): plug the Pico micro-USB into the Pi USB OTG port so the Pico works instantly as a USB keyboard/macro pad.']);
+  }
   const U = S.ucode || {}; if (customCode()) out.forEach((o) => { if (typeof U[o[0]] === 'string') o[1] = U[o[0]]; }); /* your own edits win */ return out; }
 function codeCheck(t, ino) { const L = String(t).split('\n'), st = []; const pr = { ')': '(', ']': '[', '}': '{' };
   for (let n = 0; n < L.length; n++) { const l = L[n].replace(ino ? /\/\/.*$/ : /#.*$/, '').replace(/"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'/g, '');
@@ -2600,7 +2688,7 @@ async function scanPrinter(file) {
 
 // ---------- add-ons: one piece at a time ----------
 const caseThick = () => (isPanel() ? 20 : Math.round(geom().closed)); /* what a clip-on part has to grab: the case, closed */
-function xp() { if (!S.xp) S.xp = {}; const X = S.xp; X.stand = X.stand || { t: null, a: 25 }; if (X.stand.t == null) X.stand.auto = true; if (X.stand.auto) X.stand.t = caseThick(); /* follows the case until she sets it */ X.feet = X.feet || { hole: true, h: 4 }; X.standoff = X.standoff || { s: 'm25', h: 8 }; X.charm = Object.assign({ size: 'mini', hook: 'lug' }, X.charm || {}); X.shroud = Object.assign({ w: 60, h: 40, d: 20, ct: 3, r: 0 }, X.shroud || {}); X.dstand = Object.assign({ m: 'm3', a: 25, w: 40, on: false }, X.dstand || {}); X.lens = X.lens || { d: 30 }; X.grip = X.grip || { l: 60 }; X.clip = X.clip || { d: 6 }; X.handle = X.handle || { l: 80 }; X.limbs = X.limbs || { l: 45 }; X.body = X.body || { h: 60 }; X.gears = X.gears || { n: 36 }; X.gears.n = Math.max(18, Math.min(54, Math.round(X.gears.n / 9) * 9)); X.hinge = X.hinge || { l: 30 }; X.spring = X.spring || { n: 6 }; X.clamp = X.clamp || { t: 20 }; X.panel = X.panel || { w: 80, h: 60 }; X.ch = Object.assign({}, CH_DEF, X.ch || {}); X.keys = X.keys || { c: 4, r: 3 }; if (X.keys.c < 3) X.keys.c = 3; if (X.keys.f == null) X.keys.f = 0.1; X.caps = Object.assign({ kind: S.recipe === 'midi' ? 'arcade' : 'calc', count: 16, size: S.recipe === 'midi' ? '24' : '16', auto6x6: false }, X.caps || {}); return X; }
+function xp() { if (!S.xp) S.xp = {}; const X = S.xp; X.stand = X.stand || { t: null, a: 25 }; if (X.stand.t == null) X.stand.auto = true; if (X.stand.auto) X.stand.t = caseThick(); /* follows the case until she sets it */ X.feet = X.feet || { hole: true, h: 4 }; X.standoff = X.standoff || { s: 'm25', h: 8 }; X.charm = Object.assign({ size: 'mini', hook: 'lug' }, X.charm || {}); X.shroud = Object.assign({ w: 60, h: 40, d: 20, ct: 3 }, X.shroud || {}); X.dstand = Object.assign({ m: 'm3', a: 25, w: 40, on: false }, X.dstand || {}); X.lens = X.lens || { d: 30 }; X.grip = X.grip || { l: 60 }; X.clip = X.clip || { d: 6 }; X.handle = X.handle || { l: 80 }; X.limbs = X.limbs || { l: 45 }; X.body = X.body || { h: 60 }; X.gears = X.gears || { n: 36 }; X.gears.n = Math.max(18, Math.min(54, Math.round(X.gears.n / 9) * 9)); X.hinge = X.hinge || { l: 30 }; X.spring = X.spring || { n: 6 }; X.clamp = X.clamp || { t: 20 }; X.panel = X.panel || { w: 80, h: 60 }; X.ch = Object.assign({}, CH_DEF, X.ch || {}); X.keys = X.keys || { c: 4, r: 3 }; if (X.keys.c < 3) X.keys.c = 3; if (X.keys.f == null) X.keys.f = 0.1; X.caps = Object.assign({ kind: S.recipe === 'midi' ? 'arcade' : 'calc', count: 16, size: S.recipe === 'midi' ? '24' : '16', auto6x6: false }, X.caps || {}); return X; }
 const XINFO = { deco: () => { const n = (S.deco || []).length; return n ? n + ' on your case' : 'nothing added yet'; }, char: () => { const C = charCache(); return C.parts.reduce((n, q) => n + q.n, 0) + ' pieces, ' + Math.round(C.tall) + ' mm tall'; }, body: () => '7 pieces: torso on its side, the rest flat', gears: () => '3 pieces, print flat', hinge: () => '2 leaves, print standing as saved', spring: () => '2 springs, print flat', clamp: () => '1 clamp and 1 wedge, print flat', panel: () => { const X = xp(); return '1 panel, ' + X.panel.w + ' x ' + X.panel.h + ' mm, 2.4 mm thick'; }, keys: () => { const K = kb(); return '1 plate, ' + K.w.toFixed(0) + ' x ' + K.h.toFixed(0) + ' mm, print it rim side up'; }, caps: () => { const C = xp().caps; return C.count + ' ' + (C.kind === 'arcade' ? C.size + ' mm arcade plungers + bezels' : 'calculator keycaps') + ', print top down'; }, handle: () => '1 handle, print on its side', limbs: () => '8 pieces, print flat', stand: () => '2 stands, print on their side', dstand: () => '1 cradle, print flat on its side', shroud: () => '1 frame, flange down', lens: () => '1 ring, print flat', grip: () => '1 grip, print flat', tripod: () => '1 block, print flat, nut pocket down', charm: () => '1 lug, print on its side' + (xp().charm.hook === 'hook' ? ', 1 hook, print flat' : ''), feet: () => '4 feet', standoff: () => '4 standoffs', clip: () => '6 clips' };
 // ---------- mounting printed parts on the case ----------
 // S.attachedParts: [{ id, partId, face: back | left | right | bottom, anchor: { u, v } (20 mm grid squares), mountType: screw | snap }]
@@ -2879,11 +2967,6 @@ function addonPolys(id, opt) {
   if (id === 'shroud') { // over a hole in a shallow box: a flange to screw down, 4 walls for the extra depth, and a rabbet at the top the cut-out piece drops back into
     const Q = Object.assign({}, X.shroud, S.ports.some((p) => p.kind === 'p_shroud') ? { h: shroudBackWH().h } : {}), c = tolOf(), w = Q.w / 2, h = Q.h / 2, F = 12, Wl = 3, top = Q.d + Q.ct, rr = (a, b, r) => G.rrect(-a, -b, a, b, r);
     const flange = G.diff([rr(w + F, h + F, 4)], [G.rect(-w + 4, -h + 4, w - 4, h - 4)].concat([[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([sx, sy]) => G.circle(sx * (w + F / 2 + 1), sy * (h + F / 2 + 1), 1.7, 24))));
-    if (Q.r > 0) { // Slope: a vintage-calculator wedge. Open underneath over the hole, flat top, the front and both sides step in as they rise, the back stays upright. Steps of 0.8 mm, each ring overlapping the last, so it prints flange down with no supports.
-      const r = Math.min(Q.r, Math.min(w, h) * 0.8), z0 = 2.4, zt = Q.d, tp = 2, dz = 0.8, L = [{ polys: flange, z0: 0, z1: 2.5 }], k = (z) => r * Math.max(0, Math.min(1, (z - z0) / (zt - z0))), box = (z, e) => G.rect(-(w + Wl) + k(z) + e, -(h + Wl) + k(z) + e, (w + Wl) - k(z) - e, (h + Wl) - e);
-      for (let z = z0; z < zt - tp - 0.01; z += dz) L.push({ polys: G.diff([box(z, 0)], [box(z, Wl)]), z0: z, z1: Math.min(z + dz + 0.1, zt - tp + 0.1) });
-      const top = box(zt, 0), b = G.bbox([top]), win = G.rrect(b.x0 + b.w * 0.25, b.y0 + b.h * 0.3, b.x1 - b.w * 0.25, b.y1 - b.h * 0.15, 3); /* a window in the flat top: the display, or the wires out */
-      L.push({ polys: G.diff([top], [win]), z0: zt - tp, z1: zt }); return { layers: L, n: 1 }; }
     return { layers: [{ polys: flange, z0: 0, z1: 2.5 }, { polys: G.diff([rr(w + Wl, h + Wl, 2)], [G.rect(-w + 4, -h + 4, w - 4, h - 4)]), z0: 2.4, z1: Q.d }, { polys: G.diff([rr(w + Wl, h + Wl, 2)], [G.rect(-w - c, -h - c, w + c, h + c)]), z0: Q.d - 0.1, z1: top }], n: 1 }; /* the 4 mm ledge inside holds the cover; each band overlaps the one under it 0.1 mm */ }
   if (id === 'lens') { const d = X.lens.d; return { polys: G.diff([G.circle(0, 0, d / 2 + 4, 96)], [G.circle(0, 0, d / 2 + tolOf(), 96)]), h: 6, n: 1 }; } /* a ring round a lens of that size, with the clearance */
   if (id === 'grip') { const L = X.grip.l, W = 30; return { polys: G.diff([G.rrect(0, 0, L, W, 8)], [0.25, 0.5, 0.75].map((f) => G.circle(L * f, W + 5, 8, 40))), h: 8, n: 1 }; } /* a pad with three finger dips along one edge */
@@ -3295,8 +3378,12 @@ function creditHtml() {
   return '<details class="fold"><summary>Code: ' + esc(r.credit.project) + ' by ' + esc(r.credit.by) + '</summary><div class="list"><div class="it"><b>' + esc(r.name) + ': the code</b>Comes from <a href="' + esc(r.credit.url) + '" target="_blank" rel="noopener" style="display:inline;padding:0;border:0;text-decoration:underline">' + esc(r.credit.project) + '</a> by ' + esc(r.credit.by) + ' (license: ' + esc(r.credit.license) + '). Their work, their credit. Our starter code in PLAY, Wire only proves your wiring works.<small>' + esc(r.note) + (r.tested ? '' : ' Not test-built by NOCIV yet.') + '</small></div></div></details>';
 }
 const shapePreset = () => { const a = recipe(); if (a && a.preset && a.style === S.style) return a; /* the preset you are on, not just the first one for this shape */ return (CZ.RECIPES || []).find((r) => r.preset && r.style === S.style) || null; };
-function shapePresetHtml() { const r = shapePreset(); if (!r) return '';
-  return '<button type="button" class="btn pinfo" data-spre="' + r.id + '" style="width:100%;margin-top:8px;border-radius:999px;background:#2b3a42;border-color:#2b3a42!important;color:#fff;text-align:left;padding:10px 16px"><b style="color:#fff">Open-source preset: ' + esc(r.name) + '</b> &middot; ' + esc(r.cost || aboutCost(r)) + '<small style="display:block;font-weight:500">' + esc(r.parts.map(([t, n]) => (n > 1 ? n + 'x ' : '') + ((CZ.PARTS[t] || {}).short || t)).join(' + ')) + '</small></button>'; }
+function shapePresetHtml() {
+  const r = shapePreset(), cur = recipe(), others = (CZ.RECIPES || []).filter((x) => !x.printOnly && (!cur || x.id !== cur.id));
+  const preBtn = r ? '<button type="button" class="btn pinfo" data-spre="' + r.id + '" style="width:100%;margin-top:8px;border-radius:999px;background:#2b3a42;border-color:#2b3a42!important;color:#fff;text-align:left;padding:10px 16px"><b style="color:#fff">Finished preset: ' + esc(r.name) + '</b> &middot; ' + esc(r.cost || aboutCost(r)) + '<small style="display:block;font-weight:500">' + esc(r.parts.map(([t, n]) => (n > 1 ? n + 'x ' : '') + ((CZ.PARTS[t] || {}).short || t)).join(' + ')) + '</small></button>' : '';
+  const bodyPick = !isKey() && !isPanel() && S.style !== 'holo' ? '<div class="row" style="margin-top:8px"><b>Try in this body</b><select class="pin" id="inBodyPre" aria-label="Preview another project in this body" style="flex:1"><option value="">Preview another project...</option>' + others.map((x) => '<option value="' + x.id + '">' + esc(x.name) + ' (' + x.parts.reduce((s, p) => s + p[1], 0) + ' parts)</option>').join('') + '</select></div>' : '';
+  return preBtn + bodyPick;
+}
 function presetLinksHtml() { const r = recipe(); if (!r) return '';
   const L = r.links || [[r.credit.project, r.credit.url, 'Their page']];
   return '<p class="h" style="margin-top:12px">Open-source code + libraries</p>' + creditHtml() + '<div class="list">' + L.map(([n, u, d]) => '<a href="' + esc(u) + '" target="_blank" rel="noopener"><b>' + esc(n) + '</b>' + esc(d || '') + '</a>').join('') + '</div>' + (r.preset && r.note ? '<p class="note keep">' + esc(r.note) + '</p>' : ''); }

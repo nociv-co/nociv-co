@@ -47,7 +47,6 @@ const rot = (p, a, cx, cy) => p.map(([x, y]) => { const c = Math.cos(a), s = Mat
 export function outline(style, W, D) {
   if (style === 'face') return [circle(W / 2, D / 2, Math.min(W, D) / 2, 96).map(([x, y]) => [W / 2 + (x - W / 2) * (W / Math.min(W, D)), D / 2 + (y - D / 2) * (D / Math.min(W, D))])];
   if (style === 'calc') return [rrect(0, 0, W, D, 10)];
-  if (style === 'vcalc') return [rrect(0, 0, W, D, 5)]; /* vintage desk calculator body: a plain, boxy case. The sloped top is the Raised Shroud's Slope option, added on top */
   if (style === 'hand') return [rrect(0, 0, W, D, 6, [Math.min(W, D) * 0.2, 6, 6, 6].map((v, i) => (i === 1 ? Math.min(W, D) * 0.22 : v)))];
   if (style === 'pad') {
     const g = Math.min(W * 0.26, D * 0.62), body = rrect(g * 0.35, D * 0.18, W - g * 0.35, D, 14);
@@ -210,7 +209,7 @@ export function buildHalf(o) {
   botM.filter((m) => m.type === 'screw').forEach((m) => tray.push({ polys: diff([circle(m.x, m.y, R.POSTR + 0.4, 32)], [circle(m.x, m.y, R.PILOT / 2 + R.FIT, 20)]), z0: R.F, z1: R.F + 6, tag: 'mount' }));
   // magnet bosses at the front (clamshell closing), flush with the wall top, pocket on top
   if (o.magnets) {
-    const bosses = magnetSpots(out, o.magMirror);
+    const bosses = magnetSpots(out, o.hinge && o.hinge.side);
     const bp = bosses.map(([x, y]) => circle(x, y, R.MAG / 2 + 1.6, 36)), pk = bosses.map(([x, y]) => circle(x, y, R.MAG / 2, 32));
     tray.push({ polys: union(bp), z0: R.F, z1: H - R.MAGD - R.LT * (o.deckOnTop ? 0 : 0) });
     tray.push({ polys: diff(union(bp), pk), z0: H - R.MAGD, z1: H });
@@ -331,11 +330,13 @@ export function hatchDoor(z) {
   return L;
 }
 // where the closing magnets sit: two bosses near the front wall
-export function magnetSpots(out, mirror) { // mirror: the lid. It closes onto the base flipped left to right (x -> W - x), so its spots are the base's spots mirrored: each magnet then lands on its partner whatever the outline
-  const R = RULE, innerWall = offset(out, -R.T), b = bbox(out), mx = [b.x0 + b.w * 0.3, b.x0 + b.w * 0.7], ins = R.T + R.MAG / 2 + 1.4, base = mx.map((x) => nearestInside(innerWall, [x, b.y0 + ins])).filter(Boolean);
-  if (!mirror) return base;
-  const m = base.map(([x, y]) => [b.x0 + b.x1 - x, y]);
-  return m.every(([x, y]) => inside([circle(x, y, R.MAG / 2 + 1.6, 24)], offset(innerWall, 1.4))) ? m : base; /* a mirrored spot that would poke through the wall: keep the plain one */
+export function magnetSpots(out, hingeSide) {
+  const R = RULE, innerWall = offset(out, -R.T), b = bbox(out), ins = R.T + R.MAG / 2 + 1.4;
+  if (hingeSide === 'left' || hingeSide === 'right') {
+    const x = hingeSide === 'left' ? b.x1 - ins : b.x0 + ins;
+    return [b.y0 + b.h * 0.3, b.y0 + b.h * 0.7].map((y) => nearestInside(innerWall, [x, y])).filter(Boolean);
+  }
+  return [b.x0 + b.w * 0.3, b.x0 + b.w * 0.7].map((x) => nearestInside(innerWall, [x, b.y0 + ins])).filter(Boolean);
 }
 // ---------- mounting a printed part on the case ----------
 // Screw: the same M3 fixing as the deck posts (a pilot hole the screw cuts its own thread in, R.PILOT, in a 6 mm boss), the part has a plate with a counterbored R.HOLE.

@@ -35,7 +35,7 @@
       tip: 'Like the TPM408-2.8 on your Pico board. 14 header pins, use female to female jumpers.', price: 12, src: 'Common 2.8 in ILI9341 module: about 86 x 50 mm board, 43.2 x 57.6 mm picture', url: '' },
     round128: { cat: 'screen', name: '1.28 in round screen (GC9A01)', short: 'Round screen', w: 40.4, h: 37.5, depth: 5, screen: true, cut: { o: 'circle', d: 33.4 }, link: 'plug',
       tip: 'Watch faces and eyes. Comes with a plug cable, no solder.', price: 9, src: 'Waveshare 1.28inch LCD Module: 40.4 x 37.5 mm, picture 32.4 mm round, PH2.0 plug', url: 'https://www.waveshare.com/1.28inch-lcd-module.htm' },
-    oled096: { cat: 'screen', name: '0.96 in OLED (SSD1306, I2C)', short: 'Small screen', w: 27.3, h: 27.8, depth: 4, screen: true, cut: { o: 'rect', w: 24, h: 13 }, link: 'plug', check: true,
+    oled096: { cat: 'screen', name: '0.96 in OLED (SSD1306, I2C)', short: '0.96" OLED', w: 27.3, h: 27.8, depth: 4, screen: true, cut: { o: 'rect', w: 24, h: 13 }, link: 'plug', check: true,
       tip: 'Get the Qwiic or STEMMA QT version and it plugs in with one cable.', price: 6, src: 'Common SSD1306 0.96 in module, picture 21.7 x 10.9 mm', url: 'https://www.adafruit.com/product/326' },
     lcd1602: { cat: 'screen', name: '1602 LCD (16x2, I2C backpack)', short: '1602 LCD', w: 80, h: 36, depth: 20, screen: true, cut: { o: 'rect', w: 71.2, h: 24.2 }, link: 'pins', check: true,
       tip: 'Two lines of 16 letters. Get it with the I2C backpack already soldered on: 4 wires (GND, VCC, SDA, SCL). VCC to 5V. The blue screw on the back sets the contrast. Address 0x27 (some are 0x3F).', price: 4, src: 'Common HD44780 1602A module: 80 x 36 mm board, 71 x 24 mm bezel, PCF8574 backpack', url: '' },
@@ -210,7 +210,7 @@
       ports: [{ kind: 'p_vent', face: 'right', u: 2 }],
       credit: { project: 'Case Zero starter code', by: 'this builder, made from your wiring', url: 'https://nociv.co/casezero/build/', license: 'free to use and change' },
       note: 'Its code.py plays a note per key on the speaker; knob 1 moves the pitch, knob 2 the tempo of the arpeggio while you hold a key. The 2 click wheels are free for your own ideas: each one already prints its count.' }
-    ,{ id: 'sampler', name: 'Voice Sampler', level: 'Medium', short: 'Pocket Calculator sampler (16 pads + mic + speaker)', group: 'music', style: 'calc', starter: true, fn: 'sampler', line: 'Upright Calculator sampler: 0.96 in OLED, speaker and click wheel up top, centered 4x4 keypad below, I2S mic and 3.5mm headphone jack on the side wall.',
+    ,{ id: 'sampler', preset: true, name: 'Voice Sampler', level: 'Medium', short: 'Pocket Calculator sampler (16 pads + mic + speaker)', group: 'music', style: 'calc', starter: true, fn: 'sampler', line: 'Upright Calculator sampler: 0.96 in OLED, speaker and click wheel up top, centered 4x4 keypad below, I2S mic and 3.5mm headphone jack on the side wall.',
       parts: [['pico', 1], ['keypad44', 1], ['oled096', 1], ['speaker28', 1], ['encoder', 1], ['inmp441', 1], ['jack35', 1]], size: [5, 9],
       place: [['oled096', 32, 152, 0], ['speaker28', 75, 152, 0], ['encoder', 53.7, 120, 0], ['inmp441', 21, 120, 0], ['keypad44', 53.7, 56, 0], ['pico', 53.7, 18, 0], ['jack35', 94, 118, 1]],
       ports: [{ kind: 'p_jack', face: 'right', u: 5 }],
@@ -220,6 +220,12 @@
   // Body presets: one open-source starter per body shape. preset: true shows it on the Shape page. play = its PLAY simulation.
   // links (repos and libraries) show only in Build, Guide & Code. code = a starter file that proves the wiring, also in Guide & Code.
   C.RECIPES.push(
+    { id: 'cyberdeck', preset: true, name: 'Cyberdeck', level: 'Medium', cost: '~$75–$90', short: '5 in HDMI screen + keyboard + Linux Pi Zero 2 W', group: 'desk', style: 'deck',
+      line: 'A clamshell Linux Cyberdeck: 5 in HDMI screen in the lid, mechanical keyboard, Pi Zero 2 W, 3.5mm audio jack and battery in the base, with Mini-HDMI and USB-C wall ports.',
+      parts: [['zero2', 1], ['hdmi5', 1], ['kbd', 1], ['jack35', 1], ['lipo1200', 1]], size: [14, 10],
+      ports: [{ kind: 'p_minihdmi', face: 'right', u: 2 }, { kind: 'p_usbc', face: 'right', u: 5 }, { kind: 'p_jack', face: 'left', u: 3 }],
+      credit: { project: 'Case Zero Cyberdeck', by: 'NOCIV', url: 'https://nociv.co/casezero/build/', license: 'own design' },
+      note: 'Runs Raspberry Pi OS (Linux) on the Pi Zero 2 W. Want a Pico for instant-boot USB keys alongside Linux? Use Dual-Brain in Parts.' },
     { id: 'deskbot', preset: true, play: 'deskbot', name: 'AI Desk-Bot', level: 'Medium', cost: '~$25–$40', short: 'Eyes, a voice and a turning head', group: 'desk', style: 'face', ch: { eyes: 'screen' }, headScreen: 'oled096',
       line: 'Press the wake button: OLED eyes open, it plays a chime and the servo turns its head. Mic and speaker are ready for a voice assistant.',
       parts: [['esp32s3', 1], ['oled096', 1], ['inmp441', 1], ['i2sdac', 1], ['speaker28', 1], ['servo', 1], ['tact12', 1]],
@@ -725,7 +731,6 @@ void loop() {
     ['small', 'Small Case Zero', 'Opens like a book', 'clam'],
     ['slate', 'Slate', 'No lid, add height', 'slate'],
     ['calc', 'Calculator', 'Vintage, tall, screen on top', 'slate'],
-    ['vcalc', 'Vintage Calculator', 'Old desk calculator: beige, soft shoulders, a long display above the keys, room underneath for a board, speaker and batteries', 'slate'],
     ['hand', 'Handheld', 'Tall, screen on top, buttons below', 'slate'],
     ['pad', 'Controller', 'Two grips', 'slate'],
     ['groove', 'Groovebox', 'Flat, rows of knobs', 'slate'],
