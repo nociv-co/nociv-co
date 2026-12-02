@@ -321,6 +321,37 @@ export function hatchZone(out, kind, tol, pack) {
     holes: scr ? [circle(cx - hx, cy, R.PILOT / 2 + R.FIT, 20), circle(cx + hx, cy, R.PILOT / 2 + R.FIT, 20)] : [] };
 }
 // the removable door, printed outer face down: a plate that fills the pocket, and two snap clips or two M3 clearance holes
+// ---------- pull-out tray for a deck base: a drawer that slides out of a slot in a side wall ----------
+// Local frame: t runs in from the outside face of the wall (0) along the slide, y runs across (0 in the middle).
+// The drawer prints floor down. Its bottom edges step in at 45 degrees (0.4 mm steps) and ride on two wedge rails printed into the base floor,
+// so neither needs supports. The tail is taller than the slot: pulled out, the tail meets the wall above the slot (the stop lip); pushed in,
+// it meets the stop block at the rails' end. The deck above keeps the tail from lifting when the drawer is out.
+export const TRAY = { WALL: 1.0, FLOOR: 2.4, CH: 2.4, RIDE: 1.0, TAIL: 10, STOP: 3, LIP: 2, CABLE: 5 };
+export function trayDims(o) { // o: { c: sliding clearance, pad: [w, h, depth] or null (mouse rest), wallT, floorZ, tailTop: the highest z the tail may reach }
+  const T = TRAY, c = o.c, pw = o.pad ? o.pad[0] : 70, ph = o.pad ? o.pad[1] : 52, pocketL = pw + 2 * c, pocketW = ph + 2 * c, Wd = pocketW + 2 * T.WALL, tw = o.wallT;
+  const L = tw + pocketL + T.TAIL, zb = o.floorZ + T.RIDE, rim = T.FLOOR + (o.pad ? o.pad[2] : T.LIP), tail = Math.max(rim + 3, o.tailTop - zb);
+  return { c, pw, ph, pocketL, pocketW, Wd, tw, L, travel: pocketL, zb, floorZ: o.floorZ, rim, tail, pad: !!o.pad, half: Wd / 2 + c, tIn: tw + 0.65, tEnd: L + c + T.STOP,
+    slot: { hw: Wd / 2 + c, z0: zb - c, z1: zb + rim + c } }; /* travel: the pocket clears the outside face of the wall when the tail meets its inside face */
+}
+export function trayDrawer(d) { // the drawer, in the local frame, z up from its own bottom
+  const T = TRAY, hw = d.Wd / 2, p0 = d.tw, p1 = d.tw + d.pocketL, n = Math.round(T.CH / 0.4), out = [];
+  const pocket = rect(p0, -d.pocketW / 2, p1, d.pocketW / 2), push = d.pad ? [circle(p0 + d.pocketL / 2, 0, 10, 40)] : []; /* push it up from below to lift the touchpad out */
+  const cable = d.pad ? [rect(p1 - 0.1, -T.CABLE, d.L + 1, T.CABLE)] : []; /* the touchpad's USB cable runs out through the back wall and the tail */
+  for (let i = 0; i < n; i++) { const e = T.CH - (i + 1) * 0.4; out.push({ polys: diff([rect(0, -hw + e, d.L, hw - e)], push), z0: +(i * 0.4).toFixed(2), z1: +Math.min((i + 1) * 0.4 + 0.1, T.FLOOR).toFixed(2) }); }
+  const body = diff([rect(0, -hw, d.L, hw)], [pocket].concat(cable)), grip = d.pad ? [rect(-1, -12, p0 + 0.05, 12)] : []; /* a finger notch in the top of the front */
+  if (d.pad) { out.push({ polys: body, z0: T.FLOOR, z1: d.rim - 3 }); out.push({ polys: diff(body, grip), z0: d.rim - 3.1, z1: d.rim }); }
+  else out.push({ polys: body, z0: T.FLOOR, z1: d.rim });
+  out.push({ polys: diff([rect(p1, -hw, d.L, hw)], cable), z0: d.rim - 0.1, z1: d.tail }); /* the tail: taller than the slot, so it is the stop */
+  return out;
+}
+export function trayRails(d) { // the rails and the stop block, in the local frame, z from the case's own bottom (they print with the base floor)
+  const T = TRAY, hw = d.Wd / 2, c = d.c, zf = d.floorZ, t0 = d.tw - 0.1, t1 = d.L + c, out = [], side = (y0, y1) => [rect(t0, y0, t1, y1), rect(t0, -y1, t1, -y0)];
+  out.push({ polys: side(hw - T.CH - 3, hw + c), z0: zf - 0.1, z1: d.zb }); /* the feet the drawer rides on */
+  for (let i = 0; i < Math.round(T.CH / 0.4); i++) { const inner = hw - (T.CH - (i + 1) * 0.4) + c; if (hw + c - inner < 0.8) break; out.push({ polys: side(inner, hw + c), z0: +(d.zb + i * 0.4 - (i ? 0.1 : 0)).toFixed(2), z1: +(d.zb + (i + 1) * 0.4).toFixed(2) }); } /* wedges that hold it straight, each step 0.4 mm in */
+  const blk = [rect(t1, -hw - c, d.tEnd, hw + c)], top = d.zb + Math.min(d.rim + 2, d.tail - 1);
+  out.push({ polys: blk, z0: zf - 0.1, z1: d.zb + T.FLOOR }); out.push({ polys: d.pad ? diff(blk, [rect(t1 - 1, -T.CABLE - 1, d.tEnd + 1, T.CABLE + 1)]) : blk, z0: d.zb + T.FLOOR - 0.1, z1: top }); /* the stop block the tail meets when it is pushed in; a gap for the cable */
+  return out;
+}
 export function hatchDoor(z) {
   const R = RULE, t = z.tol, L = [], hw = z.hw, hh = z.hh, plate = z.door || [rect(-hw, -hh, hw, hh)], lt = z.top - z.dT; /* lt: how thick the lip is */
   if (z.kind === 'screw') { const hx = z.ear ? hw + z.ear / 2 : hw - (hw - z.sw) / 2, cs = (R.HOLE + R.FIT * 2) / 2; L.push({ polys: diff(plate, [circle(-hx, 0, cs, 24), circle(hx, 0, cs, 24)]), z0: 0, z1: z.dT }); return L; }
