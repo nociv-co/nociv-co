@@ -222,7 +222,8 @@
   C.RECIPES.push(
     { id: 'cyberdeck', preset: true, name: 'Cyberdeck', level: 'Medium', cost: '~$110–$140', short: '7 in HDMI screen + 60% keyboard + Linux Pi Zero 2 W', group: 'desk', style: 'deck',
       line: 'A clamshell Linux Cyberdeck: 7 in HDMI screen in the lid, 60% (61-key) mechanical keyboard, Pi Zero 2 W, 3.5mm audio jack and battery in the base, with Mini-HDMI and USB-C wall ports.',
-      parts: [['zero2', 1], ['hdmi7', 1], ['kbd', 1], ['jack35', 1], ['lipo1200', 1]], size: [14, 10], keys: { preset: '60' },
+      parts: [['zero2', 1], ['hdmi7', 1], ['kbd', 1], ['jack35', 1], ['lipo1200', 1]], size: [16, 9], keys: { preset: '60' },
+      place: [['kbd', 163.5, 115, 0], ['hdmi7', 163.5, 93, 0], ['zero2', 104, 25, 0], ['lipo1200', 205, 25, 0], ['jack35', 22, 25, 0]], /* keyboard at the back of the base, the Pi, battery and jack in the strip in front; the 7 in screen centred in the lid */
       ports: [{ kind: 'p_minihdmi', face: 'right', u: 2 }, { kind: 'p_usbc', face: 'right', u: 5 }, { kind: 'p_jack', face: 'left', u: 3 }],
       credit: { project: 'Case Zero Cyberdeck', by: 'NOCIV', url: 'https://nociv.co/casezero/build/', license: 'own design' },
       note: 'Runs Raspberry Pi OS (Linux) on the Pi Zero 2 W. Want a Pico for instant-boot USB keys alongside Linux? Use Dual-Brain in Parts.' },
