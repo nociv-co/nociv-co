@@ -1612,6 +1612,7 @@ function drawPartAt(P, cx, cy, k, rq, dim) {
   (P.userCuts || []).forEach((u) => { const cc = u.cut, x = u.x * k, y = -u.y * k; g.fillStyle = cc.o === 'rect' ? 'rgba(143,211,255,.55)' : 'rgba(26,26,26,.55)'; g.strokeStyle = '#ffd23a'; g.lineWidth = 1.5 * d; g.beginPath();
     if (cc.o === 'rect') g.rect(x - cc.w / 2 * k, y - cc.h / 2 * k, cc.w * k, cc.h * k); else if (cc.o === 'cross') { g.rect(x - cc.w / 2 * k, y - cc.t / 2 * k, cc.w * k, cc.t * k); g.rect(x - cc.t / 2 * k, y - cc.w / 2 * k, cc.t * k, cc.w * k); } else g.arc(x, y, (cc.d || 6) / 2 * k, 0, 7);
     g.fill(); g.stroke(); });
+  if (P.kb) { const K = kb(), cx = (K.x0 + K.x1) / 2, cy = (K.y0 + K.y1) / 2; K.sw.forEach((q) => { const w = ((q.u || 1) * KB.P - 1.6) * k, h = (KB.P - 1.6) * k; g.fillStyle = (q.u || 1) > 1 ? '#2f4a6b' : '#e9e2cc'; g.fillRect((q.x - cx) * k - w / 2, -(q.y - cy) * k - h / 2, w, h); }); } /* the real key layout, not a plain board */
   g.fillStyle = '#1a1a1a';
   if (P.screen) { g.fillStyle = '#8fd3ff'; if (c.o === 'circle') { g.beginPath(); g.arc(0, 0, c.d / 2 * k, 0, 7); g.fill(); } else g.fillRect(-c.w / 2 * k, -c.h / 2 * k, c.w * k, c.h * k); }
   else if (c.o === 'circle') { g.beginPath(); g.arc(0, 0, c.d / 2 * k, 0, 7); g.fill(); if (P.up > 9) { g.fillStyle = '#c8412f'; g.beginPath(); g.arc(0, 0, c.d / 2.6 * k, 0, 7); g.fill(); } }
@@ -2035,8 +2036,14 @@ function drawBed3d() {
 }
 // X-Ray: the hardware itself, at its real place. Colors say what it is.
 function hwColor(it, P) { const t = it.type || ''; if (P.cat === 'brain') return 0x2f7a4b; if (P.charger) return 0x1f4fa0; if (P.cat === 'power') return 0xd9a030; if (P.cat === 'move' || /servo|sg90|motor/i.test(t)) return 0x7a4fd0; if (P.screen || P.isScreen) return 0x22262a; return 0x4a4a4a; }
+function kbModel(x, y, z0, a) { // the keyboard in the X-Ray: its plate, a switch under every key and the caps on top, at the real key spots
+  const K = kb(), g = new THREE.Group(), cx = (K.x0 + K.x1) / 2, cy = (K.y0 + K.y1) / 2, pl = new THREE.Mesh(new THREE.BoxGeometry(K.w, K.h, 1.6), new THREE.MeshStandardMaterial({ color: 0x2f7a4b, roughness: .7 })), G2 = {};
+  pl.position.set(0, 0, 0.8); g.add(pl); const swG = new THREE.BoxGeometry(14, 14, 4.5), swM = new THREE.MeshStandardMaterial({ color: 0x2a2a2a, roughness: .7 });
+  K.sw.forEach((q) => { const u = q.u || 1, w = u * KB.P - 1.6, kx = q.x - cx, ky = q.y - cy, sm = new THREE.Mesh(swG, swM); sm.position.set(kx, ky, 1.6 + 2.25); g.add(sm);
+    const cg = G2[w] || (G2[w] = new THREE.BoxGeometry(w, KB.P - 1.6, 6)), cm = new THREE.Mesh(cg, new THREE.MeshStandardMaterial({ color: u > 1 ? 0x2f4a6b : 0xe9e2cc, roughness: .6 })); cm.position.set(kx, ky, 1.6 + 4.5 + 3); g.add(cm); });
+  g.position.set(x, y, z0); g.rotation.z = a; return g; }
 function insideMesh(it, P, x, y, rq) { const g = new THREE.Group(), bw = rq % 2 ? P.h : P.w, bh = rq % 2 ? P.w : P.h, rs = riserOf(it), z0 = R.F + rs, a = rq * Math.PI / 2, post = new THREE.MeshStandardMaterial({ color: 0xb8b2a4, roughness: .9 });
-  const b = new THREE.Mesh(new THREE.BoxGeometry(bw, bh, Math.max(1, P.depth)), new THREE.MeshStandardMaterial({ color: hwColor(it, P), roughness: .7 })); b.position.set(x, y, z0 + Math.max(1, P.depth) / 2); g.add(b);
+  const b = new THREE.Mesh(new THREE.BoxGeometry(bw, bh, Math.max(1, P.depth)), new THREE.MeshStandardMaterial({ color: hwColor(it, P), roughness: .7 })); b.position.set(x, y, z0 + Math.max(1, P.depth) / 2); if (P.kb) g.add(kbModel(x, y, z0, a)); else g.add(b); /* a keyboard shows its plate, switches and caps, not a slab */
   if (rs > 0) { const holes = P.holes && P.holes.length ? P.holes.map(([hx, hy]) => [hx - P.w / 2, hy - P.h / 2]) : null, pts = holes || [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([sx, sy]) => [sx * (P.w / 2 - 2.5), sy * (P.h / 2 - 2.5)]);
     pts.forEach(([u, v]) => { const c = new THREE.Mesh(new THREE.CylinderGeometry(holes ? 2.4 : 2, holes ? 2.4 : 2, rs, 16), post); c.rotation.x = Math.PI / 2; c.position.set(x + u * Math.cos(a) - v * Math.sin(a), y + u * Math.sin(a) + v * Math.cos(a), R.F + rs / 2); g.add(c); }); /* standoffs at its screw holes */
     if (!holes) { const sl = new THREE.Mesh(new THREE.BoxGeometry(bw + 2, bh + 2, 1.2), post); sl.position.set(x, y, z0 - 0.6); g.add(sl); } } /* or a slate on 4 posts */
@@ -2076,7 +2083,7 @@ function draw3d(isMini) {
       const c1 = new THREE.Color(S.look.c1).getHex(), c2 = new THREE.Color(S.look.c2).getHex();
       { const tm = mesh(G.layerGeos(x.built.tray, x.built.extra), c1); if (XR) ghost(tm); grp.add(tm); } /* X-Ray: the whole shell turns see-through */
       if (x.built.frame) { const fm = mesh(G.layerGeos(x.built.frame), 0x2f4a6b); fm.position.z = -swapLedge(); grp.add(fm); } /* swap panels: the frame the insert sits in */ (x.built.plugs || []).forEach((pg) => grp.add(mesh(G.plugGeos(pg), c1)));
-      { const dm = mesh(G.layerGeos(x.built.deck), x.key === 'lid' ? 0x2a2a2a : (S.style === 'calc' || S.style === 'vcalc') ? 0xd9d1b9 /* vintage calculator: warm beige face like a 1990s desk calculator */ : 0xc8412f); if (x.key === 'lid') dm.position.z = -0.1; /* the lid liner's inner face sat exactly on the screen frames: 0.1 mm apart, no flicker */ if (XR || GH) ghost(dm); grp.add(dm); }
+      { const dm = mesh(G.layerGeos(x.built.deck), x.key === 'lid' ? 0x3a3d42 : (S.style === 'calc' || S.style === 'vcalc') ? 0xd9d1b9 /* vintage calculator: warm beige face like a 1990s desk calculator */ : 0xc8412f); if (x.key === 'lid') { dm.position.z = -0.1; const tl = x.built.deck.reduce((a, l) => (!a || l.z1 > a.z1 ? l : a), null); if (tl) { const rim = G.diff(G.offset(tl.polys, -1.6), G.offset(tl.polys, -3.2)); if (rim.length) { const rm = mesh(G.layerGeos([{ polys: rim, z0: tl.z1, z1: tl.z1 + 0.35 }]), 0xb9b4a6); rm.position.z = -0.1; grp.add(rm); } } /* a thin light rim round the black liner and its screen opening, so it reads as a finished panel, not empty space */ } /* the lid liner's inner face sat exactly on the screen frames: 0.1 mm apart, no flicker */ if (XR || GH) ghost(dm); grp.add(dm); }
       if (x.built.inlay.length) grp.add(mesh(G.layerGeos(x.built.inlay.map((l) => ({ polys: l.polys, z0: l.z0 + (l.tag === 'inlayT' ? 0.02 : -0.02), z1: l.z1 + (l.tag === 'inlayT' ? 0.02 : -0.02) }))), c2));
       x.built.stick.forEach((st) => grp.add(mesh(G.layerGeos(st.layers), c2)));
       const hf = x.key === 'lid' ? (isClam() ? 'lid' : '') : x.key === homePanel() ? 'top' : ''; // the face reads dark, the arms and legs hang from their screws. One group each, so a piece can follow your finger.
@@ -2104,7 +2111,8 @@ function draw3d(isMini) {
         r.slots[it.id] = { grp, x: px0, y: py0, z: ins ? R.F + riserOf(it) + P.depth / 2 : top - P.depth / 2 + (P.up || 0) / 2, w: f.w, h: f.h, dep };
         if (P.board) { const bw = rq % 2 ? P.h : P.w, bh = rq % 2 ? P.w : P.h, pl = new THREE.Mesh(new THREE.BoxGeometry(bw, bh, 1.6), new THREE.MeshStandardMaterial({ color: 0x2f7a4b })); pl.position.set(px0, py0, top - R.LT - (P.hang || 6) - 0.8); grp.add(pl); return; } /* her board, inside under the top */
         if (ins) { const im = insideMesh(it, P, px0, py0, rq); grp.add(im); r.ins[it.id] = { m: im }; return; }
-        if (P.depth > 0) { const bw = rq % 2 ? f.h : f.w, bh = rq % 2 ? f.w : f.h, bd = new THREE.Mesh(new THREE.BoxGeometry(Math.max(2, Math.min(bw, P.w || bw)), Math.max(2, Math.min(bh, P.h || bh)), P.depth), new THREE.MeshStandardMaterial({ color: hwColor(it, P), roughness: .7 })); bd.position.set(px0, py0, top - R.LT - P.depth / 2 - 0.2); grp.add(bd); } /* its body under the top: seen in X-Ray */
+        if (P.kb) grp.add(kbModel(px0, py0, top - 10, rq * Math.PI / 2)); /* the keyboard: plate, switches and caps, the caps poking up through the opening */
+        else if (P.depth > 0) { const bw = rq % 2 ? f.h : f.w, bh = rq % 2 ? f.w : f.h, bd = new THREE.Mesh(new THREE.BoxGeometry(Math.max(2, Math.min(bw, P.w || bw)), Math.max(2, Math.min(bh, P.h || bh)), P.depth), new THREE.MeshStandardMaterial({ color: hwColor(it, P), roughness: .7 })); bd.position.set(px0, py0, top - R.LT - P.depth / 2 - 0.2); grp.add(bd); } /* its body under the top: seen in X-Ray */
         const m = standIn(P, px0, py0, rq, top); if (m) { if (GH) ghost(m); grp.add(m); m.userData.z0 = m.position.z; m.children.forEach((ch) => { ch.userData.z0 = ch.position.z; }); }
         r.ctl[it.id] = { m, grp, x: px0, y: py0, top, up: P.up || 2, w: f.w, h: f.h, c: P.cut || {}, rq }; /* PLAY: tap it on the case */
         if (m && (P.screen || ((P.cut || {}).o === 'rect' && P.isScreen))) r.scrM.push(m); if (m && (it.type === 'led5' || it.type === 'ring12')) r.leds.push({ m, ring: it.type === 'ring12' });
@@ -3566,8 +3574,9 @@ function placeRecipe(r) { // a starter's own body size, parts, layout, mounts an
   S.style = r.style; const z = r.size || SIZES[r.style]; S.cols = z[0]; S.rows = z[1]; S.xw = S.xd = 0; S.add = r.add || 0; S.recipe = r.id; S.picked = true; S.started = true; S.pcb = false; S.wired = {};
   if (isKey()) { const k = r.key || {}; S.eggFat = !!k.eggFat; S.eggFid = !!k.fidget; S.drive = k.drive || ''; S.eggMode = k.mode || null; S.trekHold = !!k.trekHold; S.hatch = k.hatch || 'none'; S.hpack = k.hpack || null; S.hatchAuto = false; keySize(); } /* a keychain starter: its own back, drive pocket and fidget spots */
   if (S.style === 'holo') { S.xw = 5; S.xd = 13; S.hatch = 'none'; } /* the Holo-Fan ring: 125 mm across, its foot tab below */
+  if (r.keys) { xp().keys = Object.assign({}, xp().keys || {}, r.keys); KBC = null; } /* e.g. Cyberdeck: the keyboard is the 60% (61-key) board from the start */
   if (r.ch) xp().ch = Object.assign({}, xp().ch || {}, r.ch); /* e.g. Desk-Bot: screen eyes on the character's head */
-  const mk = (t, x, y, rq) => { const P = CZ.PARTS[t]; if (P) S.items.push({ id: ++uid, type: t, panel: r.headScreen === t ? 'inside' : defaultPanel(P), head: r.headScreen === t || undefined, x, y, r: rq || 0 }); }; /* the head screen hangs in the head, not on the base */
+  const mk = (t, x, y, rq) => { const P = PARTS()[t]; if (P) S.items.push({ id: ++uid, type: t, panel: r.headScreen === t ? 'inside' : defaultPanel(P), head: r.headScreen === t || undefined, x, y, r: rq || 0 }); }; /* the head screen hangs in the head, not on the base */
   if (isKey() && r.parts.length) { const br = r.parts.find(([t]) => CZ.PARTS[t] && (CZ.PARTS[t].cat === 'brain' || CZ.PARTS[t].selfBrain)); keyStart(br ? br[0] : ''); } /* screen, brain under it and 3 buttons in the shell's measured spots */
   else if (r.place) r.place.forEach(([t, x, y, rq]) => mk(t, x, y, rq)); /* a hand-made layout, in mm from the bottom left */
   else r.parts.forEach(([t, n]) => { for (let i = 0; i < n; i++) mk(t, -999, -999, 0); });

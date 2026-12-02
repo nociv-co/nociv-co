@@ -220,9 +220,9 @@
   // Body presets: one open-source starter per body shape. preset: true shows it on the Shape page. play = its PLAY simulation.
   // links (repos and libraries) show only in Build, Guide & Code. code = a starter file that proves the wiring, also in Guide & Code.
   C.RECIPES.push(
-    { id: 'cyberdeck', preset: true, name: 'Cyberdeck', level: 'Medium', cost: '~$75–$90', short: '5 in HDMI screen + keyboard + Linux Pi Zero 2 W', group: 'desk', style: 'deck',
-      line: 'A clamshell Linux Cyberdeck: 5 in HDMI screen in the lid, mechanical keyboard, Pi Zero 2 W, 3.5mm audio jack and battery in the base, with Mini-HDMI and USB-C wall ports.',
-      parts: [['zero2', 1], ['hdmi5', 1], ['kbd', 1], ['jack35', 1], ['lipo1200', 1]], size: [14, 10],
+    { id: 'cyberdeck', preset: true, name: 'Cyberdeck', level: 'Medium', cost: '~$110–$140', short: '7 in HDMI screen + 60% keyboard + Linux Pi Zero 2 W', group: 'desk', style: 'deck',
+      line: 'A clamshell Linux Cyberdeck: 7 in HDMI screen in the lid, 60% (61-key) mechanical keyboard, Pi Zero 2 W, 3.5mm audio jack and battery in the base, with Mini-HDMI and USB-C wall ports.',
+      parts: [['zero2', 1], ['hdmi7', 1], ['kbd', 1], ['jack35', 1], ['lipo1200', 1]], size: [14, 10], keys: { preset: '60' },
       ports: [{ kind: 'p_minihdmi', face: 'right', u: 2 }, { kind: 'p_usbc', face: 'right', u: 5 }, { kind: 'p_jack', face: 'left', u: 3 }],
       credit: { project: 'Case Zero Cyberdeck', by: 'NOCIV', url: 'https://nociv.co/casezero/build/', license: 'own design' },
       note: 'Runs Raspberry Pi OS (Linux) on the Pi Zero 2 W. Want a Pico for instant-boot USB keys alongside Linux? Use Dual-Brain in Parts.' },
