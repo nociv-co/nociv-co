@@ -457,7 +457,8 @@ body:has(#nxt:not([hidden])) .pane{padding-bottom:calc(84px + env(safe-area-inse
 .pick .qs [role=button]:active{background:#e8e3d8}
 .pick .qs b{min-width:16px;text-align:center;font:900 12px/1 var(--sys)}
 /* 2D Top | 3D on the Parts page */
-.stage .vmode{position:absolute;left:50%;bottom:22px;transform:translateX(-50%);display:flex;background:#fff;border:2px solid var(--ink);border-radius:999px;overflow:hidden;box-shadow:0 3px 10px rgba(0,0,0,.22);z-index:7}.stage .vmode[hidden]{display:none}.stage .vmode button{all:unset;cursor:pointer;box-sizing:border-box;min-width:76px;padding:11px 18px;text-align:center;white-space:nowrap;font:800 14px/1 var(--sys)}.stage .vmode button[aria-pressed=true]{background:var(--ink);color:#fff}.stage.hasvm .tag{bottom:74px!important}.stage.hasvm ~ .con .vtg{display:none}
+.stage .vmode{position:absolute;left:50%;bottom:20px;transform:translateX(-50%);display:flex;gap:8px;align-items:center;justify-content:center;max-width:calc(100% - 16px);z-index:7}.stage .vmode[hidden]{display:none}.stage .vmode .vm-g{display:flex;background:#fff;border:2px solid var(--ink);border-radius:999px;overflow:hidden;box-shadow:0 3px 10px rgba(0,0,0,.2)}.stage .vmode button{all:unset;cursor:pointer;box-sizing:border-box;min-width:54px;padding:11px 14px;text-align:center;white-space:nowrap;font:800 14px/1 var(--sys)}.stage .vmode .vm-g button + button{border-left:1.5px solid var(--line,#ddd8cc)}.stage .vmode button[aria-pressed=true]{background:var(--ink);color:#fff}.stage.hasvm .selc{bottom:88px}.stage:has(~ .con.down) .vmode{bottom:84px}.stage.hasvm:has(~ .con.down) .tag{bottom:136px!important}.stage:has(~ .con.down) .selc{bottom:140px}.stage.hasvm .tag{bottom:72px!important}.stage.hasvm ~ .con .vtg{display:none}
+.steps{justify-content:space-between}.steps button{flex:1 1 0;display:inline-flex;align-items:center;justify-content:center;gap:7px;padding:9px 6px}.steps button svg{flex:none;width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}.steps button span{display:none}.steps button[aria-current=step]{flex:2.4 1 0}.steps button[aria-current=step] span{display:inline}
 .vtg{display:flex;gap:0;margin:0 0 8px;border:1.5px solid var(--ink);border-radius:999px;overflow:hidden}
 .vtg button{all:unset;cursor:pointer;flex:1;text-align:center;padding:8px 0;font:800 12px/1 var(--sys)}
 .vtg button[aria-pressed=true]{background:var(--ink);color:#fff}
@@ -496,7 +497,7 @@ body:has(#nxt:not([hidden])) .pane{padding-bottom:calc(84px + env(safe-area-inse
 <input type="file" id="snapIn" accept="image/*" capture="environment" hidden>
 <div class="cfull" id="cfull" hidden role="dialog" aria-label="Your code"><div class="cfh"><span id="cfTabs"></span><span class="sp"></span><button type="button" id="cfEdit" hidden>Edit</button><button type="button" id="cfTest" hidden>Test</button><button type="button" id="cfCopy">Copy Code</button><button type="button" id="cfSave">Save</button><button type="button" id="cfX" class="cfx" aria-label="Close the code">&#x2715; Close</button></div><span id="cfMsg" class="cfmsg" aria-live="polite"></span><pre id="cfPre"></pre><textarea id="cfEd" hidden spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Edit the code"></textarea></div>
 <div class="sheet" id="sheet" hidden><div class="in" id="sheetIn"></div></div>
-<script type="module" src="builder.js?v=114"></script>
+<script type="module" src="builder.js?v=116"></script>
 <script>if('serviceWorker' in navigator){addEventListener('load',function(){navigator.serviceWorker.register('sw.js',{scope:'./'}).catch(function(){})})}</script>
 </body>
 </html>

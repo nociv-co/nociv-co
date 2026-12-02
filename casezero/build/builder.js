@@ -846,6 +846,8 @@ function histGo(back) { const from = back ? HIST.u : HIST.r, to = back ? HIST.r 
 // ---- Studio shell (11-13). Two rooms, like the Case Zero page: the Body is what holds it, the Brain is what it does.
 // One job per page. A page shows only its own tools; everything else stays out of sight until you go there.
 // A page is a list of [step, tab] pairs from the old six steps, so every pane, action and saved build keeps working. '*' = every tab of that step.
+const STEP_ICON = { Shape: 'M12 3l8 4.5v9L12 21l-8-4.5v-9zM12 12l8-4.5M12 12v9M12 12L4 7.5', Parts: 'M8 8h8v8H8zM10 3v5M14 3v5M10 16v5M14 16v5M3 10h5M3 14h5M16 10h5M16 14h5', Style: 'M12 3c3.5 4 6 7 6 10a6 6 0 0 1-12 0c0-3 2.5-6 6-10z', 'Print Prep': 'M7 9V4h10v5M7 17H5a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-2M7 14h10v6H7z', Play: 'M8 5l11 7-11 7z', 'Print Files': 'M7 3h7l5 5v13H7zM14 3v5h5', 'Parts & Boards': 'M4 6h16v12H4zM8 10h3v3H8zM14 9h3M14 14h3', 'Sound Files': 'M4 9v6h4l5 4V5L8 9zM16.5 9a4 4 0 0 1 0 6', 'Guide & Code': 'M9 8l-4 4 4 4M15 8l4 4-4 4' }; /* step tabs are icons; only the open step also shows its name */
+const stepIcon = (n) => '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + (STEP_ICON[n] || 'M5 12h14') + '"/></svg>';
 const PAGES = [ /* three rooms: DESIGN (make the case), PLAY (hear and test it), BUILD (files, parts, links) */
   { room: 'design', name: 'Shape', tabs: [[2, '*']], more: ['psize', 'notch'] },
   { room: 'design', name: 'Parts', tabs: [[0, 'parts'], [1, '*'], [5, 'extras'], [0, 'snap'], [0, 'picks']], more: ['snap', 'picks', 'size', 'psize'] },
@@ -877,7 +879,7 @@ function render() {
   if (!S.seen) S.seen = {}; S.seen[S.page] = S.step + ':' + t; if (!S.lastIn) S.lastIn = {}; S.lastIn[pg.room] = S.page;
   $('rooms').innerHTML = ROOMS.map((r) => '<button type="button" data-room="' + r[0] + '" aria-pressed="' + (r[0] === pg.room) + '">' + r[1] + '</button>').join('');
   document.body.dataset.room = pg.room;
-  $('ph').innerHTML = mine.length > 1 ? mine.map((x, k) => '<button type="button" data-pg="' + x[1] + '" aria-current="' + (x[1] === S.page ? 'step' : 'false') + '"><b>' + (k + 1) + '.</b> ' + x[0].name + '</button>').join('') : '';
+  $('ph').innerHTML = mine.length > 1 ? mine.map((x, k) => '<button type="button" data-pg="' + x[1] + '" aria-label="' + (k + 1) + '. ' + x[0].name + '" title="' + x[0].name + '" aria-current="' + (x[1] === S.page ? 'step' : 'false') + '">' + stepIcon(x[0].name) + '<span>' + x[0].name + '</span></button>').join('') : '';
   $('ph').hidden = mine.length < 2;
   // the main tool of the page shows by itself. The rest sit behind More, so a first-timer sees one thing and anyone can still reach everything.
   const extra = pg.more || [], isMore = (x) => extra.indexOf(x[1]) > -1, mains = list.filter((x) => !isMore(x)), rest = list.filter(isMore);
@@ -888,7 +890,7 @@ function render() {
   const pills = (mains.length > 1 || opn ? mains.map(pill).join('') : '') + (opn ? rest.map(pill).join('') : '') + (rest.length && !body ? '<button type="button" class="mo" data-more="' + (open ? '0' : '1') + '"><span>' + (open ? 'Less' : 'More options') + '</span></button>' : '');
   const wireT = ['map', 'wire', 'pins'], playP = pg.room === 'play' && !printOnlyB() ? '<button type="button" data-st="5" data-t="test" aria-pressed="' + (t === 'test') + '"><span>Play</span></button><button type="button" data-st="5" data-t="' + (wireT.indexOf(S.wireV) > -1 ? S.wireV : 'map') + '" aria-pressed="' + (wireT.indexOf(t) > -1) + '"><span>Wire</span></button>' : ''; /* PLAY: two modes, Play and Wire */
   if (wireT.indexOf(t) > -1) S.wireV = t;
-  DETAIL_HTML = sp ? '<div class="sprow detail"><span class="sprl">Detail</span>' + sp + '<span class="sprh">Simple keeps the smart defaults. Pro adds exact mm, filament and joins, and every part.</span></div>' : ''; $('parts').classList.toggle('hasp', false); $('parts').innerHTML = pg.room === 'play' && printOnlyB() ? '' : playP || pills; /* Simple | Pro now sits at the bottom of the pane (syncDetail) */
+  DETAIL_ON = !!sp; $('parts').classList.toggle('hasp', false); $('parts').innerHTML = pg.room === 'play' && printOnlyB() ? '' : playP || pills; /* Simple | Pro now sits at the bottom of the pane (syncDetail) */
   $('parts').parentNode.hidden = !!pg.bare || (!body && mains.length < 2 && !rest.length) || (pg.room === 'play' && printOnlyB()); /* print only: no Play | Wire */
   const prev = mine[at - 1], next = mine[at + 1];
   if (0) $('bbar').innerHTML = '<button type="button" data-pg="' + (prev ? prev[1] : '') + '"' + (prev ? '' : ' disabled') + '>Back</button><span class="dots">' + mine.map((x) => '<b role="button" data-pg="' + x[1] + '" aria-label="' + x[0].name + '" title="' + x[0].name + '"' + (x[1] === S.page ? ' class="on" aria-current="step"' : '') + '></b>').join('') + '</span>' +
@@ -901,7 +903,7 @@ function render() {
   $('pane').classList.toggle('padb', t === 'map'); $('stage').classList.toggle('wmap', t === 'map'); $('pane').innerHTML = (pg.name === 'Parts' && (S.step === 0 || S.step === 1) ? viewTgl() : '') + playHead(pg, t) + pane(t); const now = $('pane').querySelectorAll('details'); if (now.length === was.length) now.forEach((x, i) => { x.open = was[i]; });
   if (pg.room !== 'build') $('pane').querySelectorAll('a[href^="http"]').forEach((x) => { const sp = document.createElement('span'); sp.innerHTML = x.innerHTML; x.replaceWith(sp); }); /* outside links live in BUILD only */
   else $('pane').innerHTML = '<div class="bcard"><h3>' + (at + 1) + '. ' + pg.name + '</h3>' + $('pane').innerHTML + '</div>' + (S.items.length ? shareCard() : '');
-  $('pane').scrollTop = top; after(t); tidy(); draw(); stat(); syncVMode(); syncDetail();
+  $('pane').scrollTop = top; after(t); tidy(); draw(); stat(); syncVMode();
 }
 // Less to read: long grey notes show two lines with a 'more' you can tap. Warnings (red) always show in full.
 // PLAY, Play: one line on what to do. PLAY, Wire: Diagram (the map and every pin) or Steps (one wire at a time)
@@ -928,10 +930,8 @@ $('ph').addEventListener('click', (e) => { const b = e.target.closest('[data-pg]
 $('bbar').addEventListener('click', (e) => { const r = e.target.closest('[data-room]'); if (r) { goRoom(r.dataset.room); return; } const b = e.target.closest('[data-pg]'); if (b && b.dataset.pg !== '') openPage(+b.dataset.pg); });
 $('nxt').addEventListener('click', (e) => { const g = e.currentTarget.dataset.pg; if (g) openPage(+g); });
 $('rooms').addEventListener('click', (e) => { const r = e.target.closest('[data-room]'); if (r) goRoom(r.dataset.room); });
-let DETAIL_HTML = '';
+let DETAIL_ON = false;
 function setPro(v) { S.pro = v; if (!S.pro) { if (S.material !== 'wood') { S.material = 'pla'; S.join = 'snap'; } S.fil = 'pla'; const L = pageTabs(PAGES[S.page]), ex = PAGES[S.page].more || [], f = L.find((x) => ex.indexOf(x[1]) < 0); if (f && ex.indexOf(S.tab[S.step]) > -1) { S.step = f[0]; S.tab[f[0]] = f[1]; } } save(); render(); }
-function syncDetail() { const pn = $('pane'), old = pn.querySelector(':scope > .detail'); if (old) old.remove(); if (DETAIL_HTML && !pn.querySelector('.cfull')) pn.insertAdjacentHTML('beforeend', DETAIL_HTML); } /* the Simple | Pro switch, last in the pane */
-$('pane').addEventListener('click', (e) => { const pr = e.target.closest('.detail [data-pro]'); if (pr) setPro(pr.dataset.pro === '1'); });
 $('parts').addEventListener('click', (e) => { const pr = e.target.closest('[data-pro]'); if (pr) { setPro(pr.dataset.pro === '1'); return; } const m = e.target.closest('[data-more]'); if (m) { if (!S.moreOn) S.moreOn = {}; S.moreOn[S.page] = m.dataset.more === '1'; if (!S.moreOn[S.page]) { const p = PAGES[S.page], f = pageTabs(p).find((x) => (p.more || []).indexOf(x[1]) < 0); if (f) { S.step = f[0]; S.tab[f[0]] = f[1]; } } save(); render(); return; }
   const b = e.target.closest('[data-t]'); if (!b) return; S.step = +b.dataset.st; S.tab[S.step] = b.dataset.t; BIG3D = false; save(); $('con').classList.remove('down'); render(); });
 (function () {
@@ -943,8 +943,8 @@ $('parts').addEventListener('click', (e) => { const pr = e.target.closest('[data
     '#con.down{height:42px!important;min-height:42px!important;max-height:42px!important;overflow:hidden!important}',
     '#drop{position:relative}',
     '.drw-ctl{position:absolute;right:12px;top:50%;transform:translateY(-50%);display:inline-flex;gap:6px;z-index:4}',
-    '.drw-btn{border:1.5px solid #1a1a1a;background:#fff;color:#1a1a1a;border-radius:8px;padding:4px 9px;font:800 12px/1.1 var(--sys,sans-serif);cursor:pointer}',
-    '#con.full .drw-max,#con.down .drw-tuck{background:#1a1a1a;color:#fff}',
+    '.drw-btn{all:unset;box-sizing:border-box;width:34px;height:34px;display:inline-flex;align-items:center;justify-content:center;border-radius:50%;color:var(--mute,#7a7466);cursor:pointer}.drw-btn:active{background:rgba(0,0,0,.06)}.drw-btn svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}',
+    '#con.full .drw-max{color:#1a1a1a}',
     '.it ol li b,.it li b{display:inline!important;width:auto!important;white-space:nowrap}',
     '.pick{overflow-wrap:anywhere}.pick .lk,.pick small{position:static!important;display:inline-block;margin-top:2px}'
   ].join('');
@@ -954,12 +954,11 @@ $('parts').addEventListener('click', (e) => { const pr = e.target.closest('[data
   const bt = document.createElement('button');
   bt.type = 'button'; bt.className = 'drw-btn drw-tuck'; bt.setAttribute('aria-label', 'Tuck or show drawer'); bt.textContent = 'Tuck';
   const bm = document.createElement('button');
-  bm.type = 'button'; bm.className = 'drw-btn drw-max'; bm.setAttribute('aria-label', 'Expand or collapse drawer'); bm.textContent = '\u2922';
-  box.appendChild(bt); box.appendChild(bm); dr.appendChild(box);
+  bm.type = 'button'; bm.className = 'drw-btn drw-max'; bm.setAttribute('aria-label', 'Full screen tools'); const EXP = '<svg viewBox="0 0 24 24"><path d="M14 4h6v6M10 20H4v-6M20 4l-7 7M4 20l7-7"/></svg>', COL = '<svg viewBox="0 0 24 24"><path d="M20 10h-6V4M4 14h6v6M14 10l7-7M10 14l-7 7"/></svg>'; bm.innerHTML = EXP;
+  box.appendChild(bm); dr.appendChild(box); /* Tuck is the handle itself (tap or drag it); one quiet icon is left for full screen */
   const syncBtns = () => {
     const c = $('con');
-    bm.textContent = c.classList.contains('full') ? 'Exit Full' : '\u2922';
-    bt.textContent = c.classList.contains('down') ? 'Open' : 'Tuck';
+    bm.innerHTML = c.classList.contains('full') ? COL : EXP; bm.setAttribute('aria-label', c.classList.contains('full') ? 'Exit full screen' : 'Full screen tools');
     requestAnimationFrame(() => { window.dispatchEvent(new Event('resize')); if (typeof T3 !== 'undefined' && T3 && T3.fit) { T3.fit(); T3.draw(); } draw(); });
   };
   [bt, bm].forEach((el) => { el.addEventListener('pointerdown', (e) => e.stopPropagation()); el.addEventListener('pointerup', (e) => e.stopPropagation()); });
@@ -1006,10 +1005,11 @@ function portSelHtml() { const p = S.ports.find((q) => q.id === PSEL); if (!p ||
 function portMove(p, face, step) { const n = anchorsOf(face).length; if (!n) return; snapU(); let u = Math.max(0, Math.min(n - 1, p.anchor.u + step));
   const t = (k) => portBlocked(Object.assign({}, p, { face, anchor: { u: k, v: 0 } })); if (t(u)) { const free = anchorsOf(face).map((a) => a.u).filter((k) => !t(k)).sort((a, b) => Math.abs(a - u) - Math.abs(b - u)); if (free.length && (step === 0 || (free[0] - p.anchor.u) * step > 0)) u = free[0]; }
   p.face = face; p.anchor = { u, v: 0 }; save(); render(); const why = portBlocked(p); tag(why ? 'Blocked there: ' + why + '.' : PORTS[p.kind][0] + ' on the ' + face + ' wall, spot ' + (u + 1) + '.'); }
-function syncVMode() { // 2D / 3D / X-Ray as a big toolbar under the 3D view, mirroring the one in the Parts pane
-  const vm = $('vmode'); if (!vm) return; const on = !!$('pane').querySelector('.vtg'); vm.hidden = !on; $('stage').classList.toggle('hasvm', on); if (!on) return;
-  const m = viewMode(), h = [['0', '2D'], ['1', '3D'], ['2', 'X-Ray']].map((o) => '<button type="button" data-vm="' + o[0] + '" aria-pressed="' + (m === +o[0]) + '">' + o[1] + '</button>').join(''); if (vm.dataset.h !== h) { vm.innerHTML = h; vm.dataset.h = h; } }
-if ($('vmode')) $('vmode').addEventListener('click', (e) => { const b = e.target.closest('[data-vm]'); if (!b) return; BIG3D = b.dataset.vm !== '0'; S.xray = b.dataset.vm === '2'; save(); render(); });
+function syncVMode() { // the stage bar under the 3D view: 2D | 3D | X-Ray, and Simple | Pro, in one row
+  const vm = $('vmode'); if (!vm) return; const view = !!$('pane').querySelector('.vtg'), det = !!DETAIL_ON, on = view || det; vm.hidden = !on; $('stage').classList.toggle('hasvm', on); if (!on) return;
+  const m = viewMode(), g = (lab, h) => '<div class="vm-g" role="group" aria-label="' + lab + '">' + h + '</div>',
+    h = (view ? g('View: 2D, 3D or X-Ray', [['0', '2D'], ['1', '3D'], ['2', 'X-Ray']].map((o) => '<button type="button" data-vm="' + o[0] + '" aria-pressed="' + (m === +o[0]) + '">' + o[1] + '</button>').join('')) : '') + (det ? g('Detail: Simple or Pro', '<button type="button" data-pro="0" aria-pressed="' + !S.pro + '">Simple</button><button type="button" data-pro="1" aria-pressed="' + !!S.pro + '">Pro</button>') : ''); if (vm.dataset.h !== h) { vm.innerHTML = h; vm.dataset.h = h; } }
+if ($('vmode')) $('vmode').addEventListener('click', (e) => { const pr = e.target.closest('[data-pro]'); if (pr) { setPro(pr.dataset.pro === '1'); return; } const b = e.target.closest('[data-vm]'); if (!b) return; BIG3D = b.dataset.vm !== '0'; S.xray = b.dataset.vm === '2'; save(); render(); });
 const viewMode = () => (xrayOn() ? 2 : BIG3D ? 1 : 0);
 const viewTgl = () => { const m = viewMode(); return '<div class="vtg" role="group" aria-label="View">' + [['0', '2D'], ['1', '3D'], ['2', 'X-Ray']].map((o) => '<button type="button" data-v3="' + o[0] + '" aria-pressed="' + (m === +o[0]) + '">' + o[1] + '</button>').join('') + '</div>' + (m ? '<p class="note keep" style="margin:-2px 0 8px">' + (m === 2 ? 'The shell is see-through: spin it to check the room around the board, battery, motors and risers inside.' : 'Drag to spin to any side. Tap a part to pick it.') + '</p>' : ''); };
 // the one tool the active brain needs (getRequiredIDE, from BOARD_PROFILES): CircuitPython.org with the 2-step BOOTSEL .uf2 for a Pico, the Arduino IDE for an Uno, Nano or Pro Micro. Never both.
@@ -1513,7 +1513,7 @@ const lowerView = () => HALF === 'lower' && (PAGES[S.page] || {}).room === 'desi
 const FCASE = { top: [0, -0.002, 1], bottom: [0, -0.002, -1], back: [0, 1, 0.002], front: [0, -1, 0.002], left: [-1, 0, 0.002], right: [1, 0, 0.002] }; /* case axes; the tiny tilt keeps the orbit camera off its pole */
 const flockDir = () => { const c = FCASE[FLOCK]; return UPRIGHT[S.style] ? c : [c[0], c[2], -c[1]]; };
 const native3d = () => { const t = curTab(); if (t === 'extras') return !decoOn() || deco3d(); /* nothing picked yet: the case itself, live */ return xrayOn() || (S.step === 2 && !isPanel()) || (S.step === 5 && (t === '3d' || t === 'files' || t === 'shop' || t === 'sounds' || t === 'guide')) || (S.step === 3 && (t === 'colors' || (t === 'logo' && !!WALLF[logoFace()]))); }; /* a side-wall logo is placed on the case in 3D */
-const wantsMini = () => (play3d() /* PLAY: the live 3D case stays in the corner, the pressed control lit blue; tap it for 3D Zoom */ || S.step === 0 || S.step === 1 || S.step === 3 || S.step === 4 || (S.step === 2 && isPanel())) && !$('con').classList.contains('down');
+const wantsMini = () => (play3d() /* PLAY: the live 3D case stays in the corner, the pressed control lit blue; tap it for 3D Zoom */ || S.step === 0 || S.step === 1 || S.step === 3 || S.step === 4 || (S.step === 2 && isPanel()));
 function draw() {
   { const sc = $('selc'); if (sc) sc.hidden = true; } /* drawBrain shows it again when the tray is up */
   const big = native3d() || BIG3D, mini = !big && wantsMini(), v3 = $('v3');
