@@ -3,7 +3,7 @@
 // Print: your printer and bed, material, how it joins, where the puzzle seams go. Files: STL per piece, wood templates, wiring.
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/OrbitControls.js';
-import * as G from './geo.js?v=48';
+import * as G from './geo.js?v=49';
 import { CARABINER_HOOK_OUTLINE_MM, CARABINER_DEFAULT_THICKNESS_MM } from './charm_carabiner_hook.js?v=1';
 import { openMeasure, GROUPS } from './capture.js?v=26';
 import { makeBoard, coreBoard, placeArt, textStrokes, CORE_PARTS, boardFiles, boardSvg, zip as zipFiles, dipOf, holoBlade, holoBomCpl, HOLO_LEDS, MASKS as BMASKS } from './board.js?v=9';
@@ -17,7 +17,7 @@ if (window.self !== window.top) document.documentElement.classList.add('embedded
 
 // ---------- state ----------
 const KEY = 'nociv-casezero-v7', SIZES = { clam: [9, 6], small: [5, 7], slate: [6, 4], calc: [5, 9], vcalc: [6, 9], hand: [5, 8], pad: [10, 5], groove: [10, 5], face: [7, 7], camera: [6, 4], mini: [3, 3], egg: [2, 2], pudge: [3, 2], trek: [2, 3], holo: [6, 6], panel: [15, 9], deck: [14, 10] };
-let S = { step: 2, tab: {}, cat: 'brain', items: [], mine: {}, style: 'clam', cols: 9, rows: 6, add: 0, hinge: 'printed', hside: 'back', magnets: true,
+let S = { step: 2, tab: {}, cat: 'brain', pro: false, items: [], mine: {}, style: 'clam', cols: 9, rows: 6, add: 0, hinge: 'printed', hside: 'back', magnets: true,
   printer: 'a1', bed: [256, 256], material: 'pla', join: 'snap', sdir: 'auto', sn: 'auto', tab3: 'dovetail', open: true, snap: false, spring: false,
   walls: 'normal', layer: 'normal', brand: null, look: null,
   pw: 300, pd: 190, pt: 3, prad: 3, pholes: true, phold: null, plift: 0, notches: [], nsel: 0, started: false, recipe: null, have: {}, picked: false, attachedParts: [], ports: [], mnt: { face: 'back', type: 'screw', view: 'case', pface: 'back' } }; // Panel: real size in mm, thickness, corners, corner screw holes, wire notches
@@ -39,6 +39,8 @@ function hydrate() {
   if (!S.phold) S.phold = S.pholes === false ? 'drop' : 'screws';
 }
 hydrate();
+/* Every visit opens in Simple: the small Pro switch above the drawer is OFF. A build saved with Pro-only choices (PETG, ABS, TPU, a screwed or dovetail join) keeps Pro on, so the files never differ from what the page shows. */
+if (S.pro && (S.material === 'pla' || S.material === 'wood') && (S.material === 'wood' || S.join === 'snap') && (!S.fil || S.fil === 'pla')) S.pro = false;
 // Walls: Normal 2.4 mm sides and 2.0 mm floor, Thick 3.2 and 2.8. The deck stays 2.4 mm so buttons still reach through it.
 function applyWalls() { const t = +S.wallT || (S.walls === 'tough' ? 3.2 : 2.4), r3 = (v) => Math.round(v * 1000) / 1000; R.T = t; R.F = S.wallT ? Math.max(1.2, r3(t - 0.4)) : (S.walls === 'tough' ? 2.8 : 2.0);
   // Clearance: 0.2 mm is the fit the case was drawn with. It moves the openings (R.FIT), the magnet pockets (R.MAG), the gap around the deck (R.CLR) and the split seams (R.SEAM) together.
@@ -929,6 +931,11 @@ function goRoom(room) { room = ROOMOF[room] || room; const i = (S.lastIn || {})[
 $('ph').addEventListener('click', (e) => { const b = e.target.closest('[data-pg]'); if (b) openPage(+b.dataset.pg); });
 $('bbar').addEventListener('click', (e) => { const r = e.target.closest('[data-room]'); if (r) { goRoom(r.dataset.room); return; } const b = e.target.closest('[data-pg]'); if (b && b.dataset.pg !== '') openPage(+b.dataset.pg); });
 $('nxt').addEventListener('click', (e) => { const g = e.currentTarget.dataset.pg; if (g) openPage(+g); });
+// the floating Next sits over the bottom right of the drawer: after a tap on a stepper or a choice, the control you are using is scrolled clear of it (Extras: Slope +, Put it on: Back)
+$('pane').addEventListener('click', (e) => { const b = e.target.closest('.step [data-d], .seg [data-v]'); if (!b) return; const st = b.closest('[data-st]'), sg = b.closest('[data-sg]'), q = st ? '[data-st="' + st.dataset.st + '"]' : sg ? '[data-sg="' + sg.dataset.sg + '"]' : '';
+  if (q) requestAnimationFrame(() => requestAnimationFrame(() => nxtClear($('pane').querySelector(q)))); }, true);
+function nxtClear(el) { const nb = $('nxt'), pn = $('pane'); if (!el || !nb || nb.hidden || !pn) return; const a = el.getBoundingClientRect(), n = nb.getBoundingClientRect(), p = pn.getBoundingClientRect();
+  if (a.right > n.left && a.bottom > n.top - 8 && a.top < n.bottom) pn.scrollTop += Math.min(a.bottom - (n.top - 12), Math.max(0, a.top - p.top - 4)); }
 $('rooms').addEventListener('click', (e) => { const r = e.target.closest('[data-room]'); if (r) goRoom(r.dataset.room); });
 let DETAIL_ON = false;
 function setPro(v) { S.pro = v; if (!S.pro) { if (S.material !== 'wood') { S.material = 'pla'; S.join = 'snap'; } S.fil = 'pla'; const L = pageTabs(PAGES[S.page]), ex = PAGES[S.page].more || [], f = L.find((x) => ex.indexOf(x[1]) < 0); if (f && ex.indexOf(S.tab[S.step]) > -1) { S.step = f[0]; S.tab[f[0]] = f[1]; } } save(); render(); }
@@ -1005,10 +1012,10 @@ function portSelHtml() { const p = S.ports.find((q) => q.id === PSEL); if (!p ||
 function portMove(p, face, step) { const n = anchorsOf(face).length; if (!n) return; snapU(); let u = Math.max(0, Math.min(n - 1, p.anchor.u + step));
   const t = (k) => portBlocked(Object.assign({}, p, { face, anchor: { u: k, v: 0 } })); if (t(u)) { const free = anchorsOf(face).map((a) => a.u).filter((k) => !t(k)).sort((a, b) => Math.abs(a - u) - Math.abs(b - u)); if (free.length && (step === 0 || (free[0] - p.anchor.u) * step > 0)) u = free[0]; }
   p.face = face; p.anchor = { u, v: 0 }; save(); render(); const why = portBlocked(p); tag(why ? 'Blocked there: ' + why + '.' : PORTS[p.kind][0] + ' on the ' + face + ' wall, spot ' + (u + 1) + '.'); }
-function syncVMode() { // the stage bar under the 3D view: 2D | 3D | X-Ray, and Simple | Pro, in one row
+function syncVMode() { // the stage bar under the 3D view: 2D | 3D | X-Ray, and a small Pro switch (off = Simple), in one row
   const vm = $('vmode'); if (!vm) return; const view = !!$('pane').querySelector('.vtg'), det = !!DETAIL_ON, on = view || det; vm.hidden = !on; $('stage').classList.toggle('hasvm', on); if (!on) return;
   const m = viewMode(), g = (lab, h) => '<div class="vm-g" role="group" aria-label="' + lab + '">' + h + '</div>',
-    h = (view ? g('View: 2D, 3D or X-Ray', [['0', '2D'], ['1', '3D'], ['2', 'X-Ray']].map((o) => '<button type="button" data-vm="' + o[0] + '" aria-pressed="' + (m === +o[0]) + '">' + o[1] + '</button>').join('')) : '') + (det ? g('Detail: Simple or Pro', '<button type="button" data-pro="0" aria-pressed="' + !S.pro + '">Simple</button><button type="button" data-pro="1" aria-pressed="' + !!S.pro + '">Pro</button>') : ''); if (vm.dataset.h !== h) { vm.innerHTML = h; vm.dataset.h = h; } }
+    h = (view ? g('View: 2D, 3D or X-Ray', [['0', '2D'], ['1', '3D'], ['2', 'X-Ray']].map((o) => '<button type="button" data-vm="' + o[0] + '" aria-pressed="' + (m === +o[0]) + '">' + o[1] + '</button>').join('')) : '') + (det ? '<button type="button" class="vm-pro" role="switch" data-pro="' + (S.pro ? '0' : '1') + '" aria-checked="' + !!S.pro + '" aria-label="Pro mode" title="' + (S.pro ? 'Pro is on: tap for Simple' : 'Simple: tap to turn Pro on') + '"><span>Pro</span><i aria-hidden="true"></i></button>' : ''); if (vm.dataset.h !== h) { vm.innerHTML = h; vm.dataset.h = h; } }
 if ($('vmode')) $('vmode').addEventListener('click', (e) => { const pr = e.target.closest('[data-pro]'); if (pr) { setPro(pr.dataset.pro === '1'); return; } const b = e.target.closest('[data-vm]'); if (!b) return; BIG3D = b.dataset.vm !== '0'; S.xray = b.dataset.vm === '2'; save(); render(); });
 const viewMode = () => (xrayOn() ? 2 : BIG3D ? 1 : 0);
 const viewTgl = () => { const m = viewMode(); return '<div class="vtg" role="group" aria-label="View">' + [['0', '2D'], ['1', '3D'], ['2', 'X-Ray']].map((o) => '<button type="button" data-v3="' + o[0] + '" aria-pressed="' + (m === +o[0]) + '">' + o[1] + '</button>').join('') + '</div>' + (m ? '<p class="note keep" style="margin:-2px 0 8px">' + (m === 2 ? 'The shell is see-through: spin it to check the room around the board, battery, motors and risers inside.' : 'Drag to spin to any side. Tap a part to pick it.') + '</p>' : ''); };
@@ -1516,6 +1523,7 @@ const native3d = () => { const t = curTab(); if (t === 'extras') return !decoOn(
 const wantsMini = () => (play3d() /* PLAY: the live 3D case stays in the corner, the pressed control lit blue; tap it for 3D Zoom */ || S.step === 0 || S.step === 1 || S.step === 3 || S.step === 4 || (S.step === 2 && isPanel()));
 function draw() {
   { const sc = $('selc'); if (sc) sc.hidden = true; } /* drawBrain shows it again when the tray is up */
+  syncVRing(); /* the View-Cube stays in every room, page and mode */
   const big = native3d() || BIG3D, mini = !big && wantsMini(), v3 = $('v3');
   v3.hidden = !(big || mini); v3.classList.toggle('mini', mini); cv.style.visibility = big ? 'hidden' : 'visible';
   { const rl = $('rlay'); if (rl) rl.hidden = !(mini && (PAGES[S.page] || {}).room === 'design' && !isPanel() && S.items.length > 0); }
@@ -2072,20 +2080,35 @@ function portPlugs(r, grp) { S.ports.map((p) => [p, PLUG_C[p.kind] && portAt(p)]
   if (w.step) { const bt = G.STEP.boot, d0 = G.STEP.bd - 0.15, t = 0.5, W = al + 2 * bt, Hh = ht + 2 * bt, bx = v ? mid : w.x - N[0] * d0, by = v ? w.y - N[1] * d0 : mid; /* a subtle bezel: a thin frame at the bottom of the boot recess */
     [[0, (Hh - t) / 2, W, t], [0, -(Hh - t) / 2, W, t], [(W - t) / 2, 0, t, Hh], [-(W - t) / 2, 0, t, Hh]].forEach(([du, dz, sw, sh]) => { const f = new THREE.Mesh(new THREE.BoxGeometry(v ? sw : 0.3, v ? 0.3 : sw, sh), BEZEL); f.position.set(v ? bx + du : bx, v ? by : by + du, z + dz); grp.add(f); }); }
   }); } /* the socket behind each wall opening */
+// The raised shroud on the case in 3D: the same layers its STL is made from, so the slope you see is the slope you print.
+const shroudCaseView = () => curTab() === 'extras' && S.xsel === 'shroud' && !!shroudOn();
+function shroudMesh() { const a = addonPolys('shroud'); return a && a.layers ? mesh(G.layerGeos(a.layers), 0x2f4a6b) : null; }
+function shroudFlip(m, M) { m.matrixAutoUpdate = false; m.matrix.copy(M); m.matrixWorldNeedsUpdate = true; return m; }
+function shroud3d(x, grp, d) {
+  const lidHalf = x.key === 'lid', on = shroudOn(); if (!on) return;
+  if (!on.kind) { if (!lidHalf && x.key !== homePanel()) return; if (lidHalf ? on.panel !== 'lid' : on.panel === 'lid') return; /* on the top: rides with the half its hole is cut in */
+    const m = shroudMesh(); if (!m) return; const a = (on.r || 0) * Math.PI / 2;
+    if (lidHalf) shroudFlip(m, new THREE.Matrix4().makeTranslation(d.W - on.x, on.y, 0).multiply(new THREE.Matrix4().makeRotationY(Math.PI)).multiply(new THREE.Matrix4().makeRotationZ(a))); /* the lid's outside is at 0 and faces down in its own frame */
+    else shroudFlip(m, new THREE.Matrix4().makeTranslation(on.x, on.y, x.built.deckZ + R.LT).multiply(new THREE.Matrix4().makeRotationZ(a)));
+    grp.add(m); return m; }
+  if (x.key !== homePanel()) return; const w = portAt(on); if (!w) return; const m = shroudMesh(); if (!m) return; /* on the back wall: flange flat on the wall, the upright side at the top */
+  const N = PNORM[on.face] || [0, 1, 0], Z = new THREE.Vector3(...N), Y = new THREE.Vector3(0, 0, 1), X = new THREE.Vector3().crossVectors(Y, Z), s0 = Math.min(...w.rects.map((q) => q.s0)), s1 = Math.max(...w.rects.map((q) => q.s1)), v = on.face === 'back' || on.face === 'front';
+  shroudFlip(m, new THREE.Matrix4().makeBasis(X, Y, Z).setPosition(v ? (s0 + s1) / 2 : w.x, v ? w.y : (s0 + s1) / 2, (w.z0 + w.z1) / 2)); if (portBlocked(on)) m.traverse((o) => { if (o.material) o.material = o.material.clone(), o.material.color.set(0xd94a3a); }); grp.add(m); return m; }
 function draw3d(isMini) {
   const D3 = deco3d();
   if ($('v3').hidden || (!isMini && $('v3').classList.contains('mini'))) return; // the view changed before this frame ran
   const MV = mountView();
-  if (curTab() === 'extras' && !D3 && S.xsel && !MV) { if (!isMini) drawParts3d(); return; }
+  const SHV = shroudCaseView(); /* Raised shroud in Extras, once placed: on the real case, so you see the slope sit on it */
+  if (curTab() === 'extras' && !D3 && S.xsel && !MV && !SHV) { if (!isMini) drawParts3d(); return; }
   if (S.step === 5 && curTab() === '3d' && S.bedv === 'bed' && !isMini) { drawBed3d(); return; }
   // styling the lid's outside: show it closed, from above, the way people will see it
   const XR = xrayOn();
-  const lidTop = !XR && S.step === 3 && curTab() !== 'colors' && (curFace() === 'lidout' || !!WALLF[curFace()]), DF = D3 ? decoFace() : '', OPEN = XR ? true : D3 || MV ? false : S.open && !lidTop; /* mounting: the lid stays shut, out of the way */
-  const LOW = lowerView(), r = setup3d(), d = geom(), h = d, key = JSON.stringify([buildKey(), DF, OPEN, logoImgKey(), S.style === 'face' ? JSON.stringify((S.xp || {}).ch || 0) : 0, MV ? S.xsel : 0, S.attachedParts.length ? S.xp : 0, XR, LOW]);
+  const lidTop = !XR && S.step === 3 && curTab() !== 'colors' && (curFace() === 'lidout' || !!WALLF[curFace()]), DF = D3 ? decoFace() : '', OPEN = XR ? true : D3 || MV || SHV ? false : S.open && !lidTop; /* mounting: the lid stays shut, out of the way */
+  const LOW = lowerView(), r = setup3d(), d = geom(), h = d, key = JSON.stringify([buildKey(), DF, OPEN, logoImgKey(), S.style === 'face' ? JSON.stringify((S.xp || {}).ch || 0) : 0, MV ? S.xsel : 0, S.attachedParts.length ? S.xp : 0, XR, LOW, shroudOn() ? JSON.stringify(xp().shroud) + shroudFace() : 0, SHV]);
   if (isMini && (!$('v3').classList.contains('mini') || $('v3').hidden)) return; // left the flat view before the timer ran
   const mode = isMini ? 'mini' : 'big';
   if (r.key !== key) {
-    r.key = key; r.slots = {}; r.ctl = {}; r.scrM = []; r.leds = []; r.ins = {}; r.pm = {}; r.hl = null; r.decoM = {}; r.decoRing = null; r.decoGrp = null; r.marks = [];
+    r.key = key; r.slots = {}; r.ctl = {}; r.scrM = []; r.leds = []; r.ins = {}; r.pm = {}; r.hl = null; r.decoM = {}; r.decoRing = null; r.decoGrp = null; r.marks = []; r.shroudObj = null;
     r.root.children.slice().forEach((c) => { r.root.remove(c); c.traverse((o) => { if (o.geometry) o.geometry.dispose(); }); });
     PAINTED = true; let hs; try { hs = halves(); } catch (e) { r.key = ''; throw e; /* do not keep an empty view: try again on the next draw */ } finally { PAINTED = false; }
     hs.forEach((x) => {
@@ -2101,6 +2124,7 @@ function draw3d(isMini) {
       if (hf) { const tz = hf === 'lid' ? 0 : x.built.deckZ + R.LT; if (hf === decoFace()) { r.decoZ = tz; r.decoGrp = grp; r.decoUp = hf === 'lid' ? -1 : 1; }
         (S.deco || []).forEach((q) => { if (onFace(q) !== hf) return; const m = decoMesh(q, tz); m.position.set(q.x, q.y, 0); grp.add(m); r.decoM[q.id] = m; }); }
       if (x.key === homePanel()) portPlugs(r, grp);
+      { const sm = shroud3d(x, grp, d); if (sm) r.shroudObj = sm; } /* the raised shroud itself, slope and all, sitting on the case */
       if (x.key === homePanel()) { // parts mounted on the case, and while mounting: a dot on every spot, green free, red blocked
         S.attachedParts.forEach((m) => { if (m.face === 'lid') return; const w = mountAt(m); if (!w || !MOUNTABLE[m.partId]) return; const pm = mesh(mountGeos(m, false), mountBlocked(m) ? 0xd94a3a : 0x2f4a6b); pm.matrixAutoUpdate = false; pm.matrix.makeBasis(new THREE.Vector3(...w.B[0]), new THREE.Vector3(...w.B[1]), new THREE.Vector3(...w.B[2])).setPosition(...w.o); grp.add(pm); });
         if (MV && PORTS[S.xsel]) anchorsOf(pface()).forEach((a) => { const t = { kind: S.xsel, face: pface(), anchor: a }, w = portAt(t); if (!w) return; const why = portBlocked(t), N = PNORM[t.face], dot = new THREE.Mesh(new THREE.SphereGeometry(2.6, 14, 10), new THREE.MeshBasicMaterial({ color: why ? 0xc8412f : 0x2f9a5b }));
@@ -2156,27 +2180,46 @@ function draw3d(isMini) {
       r.controls.target.set(0, UPRIGHT[S.style] ? d.D / 2 : CT ? (h.H + CT) / 2 : dk ? hh / 2 : (h.H + (isClam() && OPEN ? d.D * 0.4 : h.Hl)) / 2, lm ? 16 : 0);
       // in Style, turn to the side being decorated: the lid's outside faces the back when it is open, the bottom faces down
       const f = S.step === 3 && curTab() !== 'colors' ? curFace() : 'top', MD = { plate: [0.3, 0.95, 0.45], lid: [0.3, 0.95, 0.45], back: [0.35, 0.55, -0.85], front: [0.35, 0.55, 0.85], left: [-0.9, 0.5, 0.35], right: [0.9, 0.5, 0.35], bottom: [0.35, -0.85, 0.6] }, MDU = { plate: [0.3, 0.25, 0.95], front: [0.35, -0.85, 0.45], back: [0.35, 0.9, -0.3], left: [-0.9, 0.35, 0.4], right: [0.9, 0.35, 0.4], bottom: [0.35, 0.3, -0.9] }, dir = S.step === 5 && T3 && T3.head && simKind() === 'deskbot' ? [0.12, 0.3, 1] /* PLAY: face the Desk-Bot so its OLED eyes look at you */ : play3d() ? (UPRIGHT[S.style] ? [0, 0.08, 1] : [0, 1, 0.08]) : UPRIGHT[S.style] ? (MV ? MDU[PORTS[S.xsel] ? pface() : mnt().face] : [0.45, 0.3, 0.85]) : MV ? MD[PORTS[S.xsel] ? pface() : mnt().face] : dk ? [0, 1, 0.5] : WALLF[f] ? MD[f] : f === 'lidout' && isClam() ? [0.2, 1, 0.55] : f === 'bottom' ? [0.4, -0.85, 0.6] : [0.45, 0.7, 0.8];
-      const fd = r.mode !== 'mini' && flockOn() ? flockDir() : dir; r.camera.position.copy(new THREE.Vector3(fd[0], fd[1], fd[2]).normalize().multiplyScalar(dist)).add(r.controls.target); r.controls.update();
+      const fd = r.mode !== 'mini' && flockOn() ? flockDir() : shroudCaseView() ? (shroudFace() === 'back' ? (UPRIGHT[S.style] ? [0.55, 0.85, -0.25] : [0.55, 0.5, -0.75]) : (UPRIGHT[S.style] ? [0.75, 0.2, 0.75] : [0.85, 0.55, 0.45])) /* the shroud from the side, so the slope reads */ : dir; r.camera.position.copy(new THREE.Vector3(fd[0], fd[1], fd[2]).normalize().multiplyScalar(dist)).add(r.controls.target);
+      if (r.mode !== 'mini' && shroudCaseView() && r.shroudObj && !flockOn()) { r.root.updateMatrixWorld(true); const bx = new THREE.Box3().setFromObject(r.shroudObj), c = bx.getCenter(new THREE.Vector3()), sz = bx.getSize(new THREE.Vector3()).length(); /* close in on the shroud, the case still in the frame round it */
+        r.controls.target.copy(c); r.camera.position.copy(new THREE.Vector3(fd[0], fd[1], fd[2]).normalize().multiplyScalar(Math.max(sz * 1.7, dist * 0.55))).add(c); }
+      r.controls.update();
     };
     const limbs = (S.deco || []).some(isLimb) + DF, stay = D3 && r.view === 'bigdeco' && r.hadLimb === limbs; r.hadLimb = limbs; /* you turned the case to reach a spot: adding or dropping a piece must not turn it back */
-    r.mode = mode; r.view = mode + (play3d() ? 'play' : S.step === 5 ? 's5' : '') + (D3 ? 'deco' : S.step === 3 ? curFace() + curTab() : '') + (MV ? 'm' + (PORTS[S.xsel] ? pface() : mnt().face) : '') + (flockOn() ? 'f' + FLOCK : '') + (lowerView() ? 'lo' : ''); if (!stay) r.fit();
+    r.mode = mode; r.view = mode + (play3d() ? 'play' : S.step === 5 ? 's5' : '') + (D3 ? 'deco' : S.step === 3 ? curFace() + curTab() : '') + (MV ? 'm' + (PORTS[S.xsel] ? pface() : mnt().face) : '') + (SHV ? 'sh' + shroudFace() : '') + (flockOn() ? 'f' + FLOCK : '') + (lowerView() ? 'lo' : ''); if (!stay) r.fit();
   }
   r.controls.enabled = !isMini && !play3d(); /* PLAY: locked top-down, so a tap is always a press */
   r.controls.enableRotate = !(!isMini && flockOn()); r.caseH = h.H; /* Face Lock: straight on, zoom only, a drag moves the part */
-  const view = mode + (play3d() ? 'play' : S.step === 5 ? 's5' : '') + (D3 ? 'deco' : S.step === 3 ? curFace() + curTab() : '') + (MV ? 'm' + (PORTS[S.xsel] ? pface() : mnt().face) : '') + (flockOn() ? 'f' + FLOCK : '') + (lowerView() ? 'lo' : '');
+  const view = mode + (play3d() ? 'play' : S.step === 5 ? 's5' : '') + (D3 ? 'deco' : S.step === 3 ? curFace() + curTab() : '') + (MV ? 'm' + (PORTS[S.xsel] ? pface() : mnt().face) : '') + (SHV ? 'sh' + shroudFace() : '') + (flockOn() ? 'f' + FLOCK : '') + (lowerView() ? 'lo' : '');
   if (r.mode !== mode || r.view !== view) { r.mode = mode; r.view = view; r.fit(); }
+  vrSnapNow(r); /* a View-Cube side picked outside DESIGN 3D: turn to it after any refit */
   setHighlight(r); blueSel(r); decoMark(); playPaint(r);
   r.draw();
   if (isMini) return;
   if (D3) { tag((S.deco || []).length ? 'Drag a piece to move it. Drag the empty space to spin.' : 'Drag a piece from below onto your case'); $('sb').hidden = true; $('sb').innerHTML = ''; return; }
   if (play3d()) tag('Tap any button, pad, knob or wheel on your case.'); else if (flockOn()) tag((lowerView() ? 'Lower ' : 'Upper ') + FLOCK + (lowerView() && FLOCK === 'top' ? ' (inside tray)' : '') + ': drag a ' + (WALLF[FLOCK] ? 'port along the wall' : FLOCK === 'bottom' || lowerView() ? 'part inside on the floor' : 'part') + ' to its spot. It snaps, stays inside the edge and steps off other parts.'); else tag(MV ? 'Tap a green dot to ' + (PORTS[S.xsel] ? 'cut the ' : 'mount the ') + xname(S.xsel).toLowerCase() + '. Red is blocked.' : summaryLine());
   const sb = $('sb'), flat = BIG3D && !native3d();
-  const vr = $('vring'); if (vr) { const on = (PAGES[S.page] || {}).room === 'design' && !MV && !isPanel(); vr.hidden = !on; /* CAD View-Ring: arrows snap to a side, the centre picks the half you edit */
-    if (on) { const lo = HALF === 'lower', A = (k, ch, n, c) => '<button type="button" class="vr-' + c + '" data-flk="' + k + '" aria-label="' + n + (FLOCK === k ? ' (locked: tap again to spin freely)' : '') + '" title="' + n + (FLOCK === k ? ' (tap again to spin freely)' : '') + '" aria-pressed="' + (FLOCK === k) + '">' + ch + '</button>', H = (k, ic) => '<button type="button" data-half="' + k + '" aria-label="Inspect the ' + k + ' half" title="' + (k === 'upper' ? 'Upper' : 'Lower: the lid is ghosted away') + '" aria-pressed="' + (HALF === k) + '">' + ic + '</button>';
+  const flk = '';
+  const sbh = flk + (flat ? '<button type="button" id="flatBtn" aria-pressed="true">Back to flat</button>' : '') + (isClam() && !lidTop ? '<button type="button" id="openBtn">' + (S.open ? 'Close it' : 'Open it') + '</button>' : '');
+  if (sb.dataset.h !== sbh || !sb.innerHTML !== !sbh) { sb.innerHTML = sbh; sb.dataset.h = sbh; } /* only when it changed: a redraw must not swap the button under your finger */
+  sb.hidden = !sb.innerHTML; const ob = $('openBtn'); if (ob) ob.onclick = () => { S.open = !S.open; save(); render(); };
+  const fb = $('flatBtn'); if (fb) fb.onclick = () => { BIG3D = false; render(); };
+  sb.querySelectorAll('[data-flk]').forEach((b) => { b.onclick = () => { FLOCK = b.dataset.flk; render(); }; });
+}
+
+// CAD View-Cube, top left of the stage: shown in every room, page, tab and mode. In DESIGN 3D an arrow locks the view to that side (tap again to spin) and the centre picks the half you edit;
+// everywhere else an arrow turns the 3D view to that side once (from a flat 2D page it opens the 3D view first), and you can spin on from there.
+let VRSNAP = null; /* a side to turn the camera to on the next 3D draw */
+const vrLockable = () => (PAGES[S.page] || {}).room === 'design' && !deco3d() && !mountView() && !play3d() && !isPanel(); /* where Face Lock and Upper | Lower work */
+function vrSnapNow(r) { if (!VRSNAP || !r || r.mode === 'mini') return; const c = FCASE[VRSNAP], fd = UPRIGHT[S.style] ? c : [c[0], c[2], -c[1]], dist = r.camera.position.distanceTo(r.controls.target) || 200;
+  r.camera.position.copy(new THREE.Vector3(fd[0], fd[1], fd[2]).normalize().multiplyScalar(dist)).add(r.controls.target); r.controls.update(); VRSNAP = null; }
+function syncVRing() {
+  const vr = $('vring'); if (vr) { vr.hidden = false; const lk = vrLockable();
+    { const lo = lk && HALF === 'lower', A = (k, ch, n, c) => '<button type="button" class="vr-' + c + '" data-flk="' + k + '" aria-label="' + n + (lk && FLOCK === k ? ' (locked: tap again to spin freely)' : lk ? '' : ': turn the 3D view to it') + '" title="' + n + (lk && FLOCK === k ? ' (tap again to spin freely)' : '') + '" aria-pressed="' + (lk && FLOCK === k) + '">' + ch + '</button>', H = (k, ic) => '<button type="button" data-half="' + k + '" aria-label="Inspect the ' + k + ' half" title="' + (k === 'upper' ? 'Upper' : 'Lower: the lid is ghosted away') + '" aria-pressed="' + (lk ? HALF === k : k === 'upper') + '"' + (lk ? '' : ' disabled aria-disabled="true"') + '>' + ic + '</button>';
       const I = (d, w, h, sw) => '<svg viewBox="0 0 ' + w + ' ' + (h || w) + '" width="' + w + '" height="' + (h || w) + '" fill="none" stroke="currentColor" stroke-width="' + (sw || 1.5) + '" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + d + '</svg>';
       const CH = { n: '<path d="M5 9.5l3-3 3 3"/>', s: '<path d="M5 6.5l3 3 3-3"/>', w: '<path d="M9.5 5l-3 3 3 3"/>', e: '<path d="M6.5 5l3 3-3 3"/>' }; /* 6 px chevrons, 1.5 px stroke, centred on the 16 px / 4 px grid */
       const BOX = (f) => I('<path d="M8 3l4 2v6l-4 2-4-2V5z"/>' + (f === 't' ? '<path d="M4 5l4 2 4-2-4-2z" fill="currentColor"/>' : '<path d="M4 11l4-2 4 2-4 2z" fill="currentColor"/>'), 16, 16, 1.25);
-      const HALFI = (k) => I(k === 'upper' ? '<rect x="4.5" y="3.5" width="19" height="9" rx="1.5"' + (HALF === 'upper' ? ' fill="currentColor"' : '') + '/>' : '<rect x="4.5" y="1.5" width="19" height="9" rx="1.5"' + (HALF === 'lower' ? ' fill="currentColor"' : '') + '/>', 28, 14, 1); /* stacked box: the half you inspect is solid, the other a 1 px outline */
+      const hf = lk ? HALF : 'upper', HALFI = (k) => I(k === 'upper' ? '<rect x="4.5" y="3.5" width="19" height="9" rx="1.5"' + (hf === 'upper' ? ' fill="currentColor"' : '') + '/>' : '<rect x="4.5" y="1.5" width="19" height="9" rx="1.5"' + (hf === 'lower' ? ' fill="currentColor"' : '') + '/>', 28, 14, 1); /* stacked box: the half you inspect is solid, the other a 1 px outline */
       const tab = '<button type="button" class="vr-tab" data-vmin="' + (VRMIN ? '0' : '1') + '" aria-label="' + (VRMIN ? 'Show the View-Cube' : 'Tuck the View-Cube to the edge') + '" title="' + (VRMIN ? 'Show the View-Cube' : 'Tuck to the edge') + '" aria-expanded="' + !VRMIN + '"></button>';
       const vh = tab + (VRMIN ? '' : '<div class="vr-body">'
         + A('top', BOX('t'), lo ? 'Top: inside the tray' : 'Top of the lid', 't') + A('back', I(CH.n, 16), 'Back side', 'n')
@@ -2186,15 +2229,11 @@ function draw3d(isMini) {
         + A('bottom', BOX('b'), lo ? 'Bottom of the base' : 'Underside of the lid', 'b') + A('front', I(CH.s, 16), 'Front side', 's') + '</div>');
       vr.classList.toggle('min', VRMIN);
       if (vr.dataset.h !== vh) { vr.innerHTML = vh; vr.dataset.h = vh;
-        vr.querySelectorAll('[data-flk]').forEach((b) => { b.onclick = (e) => { e.stopPropagation(); const k = b.dataset.flk; if (FLOCK === k) FLOCK = 'spin'; else FLOCK = VRLAST = k; /* tap the lit side again to spin freely: no separate padlock */ if (!native3d()) BIG3D = true; render(); if (T3 && T3.controls) T3.controls.enableRotate = !flockOn(); }; });
-        vr.querySelectorAll('[data-half]').forEach((b) => { b.onclick = (e) => { e.stopPropagation(); HALF = b.dataset.half; if (!native3d()) BIG3D = true; render(); }; });
+        vr.querySelectorAll('[data-flk]').forEach((b) => { b.onclick = (e) => { e.stopPropagation(); const k = b.dataset.flk;
+          if (!vrLockable()) { VRSNAP = k; if (!native3d()) BIG3D = true; render(); return; } /* PLAY, BUILD, Extras, mounting, a panel: turn the view once, spin on from there */
+          if (FLOCK === k) FLOCK = 'spin'; else FLOCK = VRLAST = k; /* tap the lit side again to spin freely: no separate padlock */ if (!native3d()) BIG3D = true; render(); if (T3 && T3.controls) T3.controls.enableRotate = !flockOn(); }; });
+        vr.querySelectorAll('[data-half]').forEach((b) => { b.onclick = (e) => { e.stopPropagation(); if (!vrLockable()) return; HALF = b.dataset.half; if (!native3d()) BIG3D = true; render(); }; });
         vr.querySelectorAll('[data-vmin]').forEach((b) => { b.onclick = (e) => { e.stopPropagation(); VRMIN = b.dataset.vmin === '1'; try { localStorage.setItem('cz_vring_tucked', VRMIN ? '1' : '0'); } catch (x) {} render(); }; }); } } }
-  const flk = '';
-  const sbh = flk + (flat ? '<button type="button" id="flatBtn" aria-pressed="true">Back to flat</button>' : '') + (isClam() && !lidTop ? '<button type="button" id="openBtn">' + (S.open ? 'Close it' : 'Open it') + '</button>' : '');
-  if (sb.dataset.h !== sbh || !sb.innerHTML !== !sbh) { sb.innerHTML = sbh; sb.dataset.h = sbh; } /* only when it changed: a redraw must not swap the button under your finger */
-  sb.hidden = !sb.innerHTML; const ob = $('openBtn'); if (ob) ob.onclick = () => { S.open = !S.open; save(); render(); };
-  const fb = $('flatBtn'); if (fb) fb.onclick = () => { BIG3D = false; render(); };
-  sb.querySelectorAll('[data-flk]').forEach((b) => { b.onclick = () => { FLOCK = b.dataset.flk; render(); }; });
 }
 
 function makeKids(it, P) { // the parts tagged on the photo, each its own item on the board
@@ -2983,11 +3022,12 @@ function addonPolys(id, opt) {
   if (id === 'shroud') { // over a hole in a shallow box: a flange to screw down, 4 walls for the extra depth, and a rabbet at the top the cut-out piece drops back into
     const Q = Object.assign({}, X.shroud, S.ports.some((p) => p.kind === 'p_shroud') ? { h: shroudBackWH().h } : {}), c = tolOf(), w = Q.w / 2, h = Q.h / 2, F = 12, Wl = 3, top = Q.d + Q.ct, rr = (a, b, r) => G.rrect(-a, -b, a, b, r);
     const flange = G.diff([rr(w + F, h + F, 4)], [G.rect(-w + 4, -h + 4, w - 4, h - 4)].concat([[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([sx, sy]) => G.circle(sx * (w + F / 2 + 1), sy * (h + F / 2 + 1), 1.7, 24))));
-    if (Q.r > 0) { // Slope: a vintage-calculator wedge. Open underneath over the hole, flat top, the front and both sides step in as they rise, the back stays upright. Steps of 0.8 mm, each ring overlapping the last, so it prints flange down with no supports.
-      const r = Math.min(Q.r, Math.min(w, h) * 0.8), z0 = 2.4, zt = Q.d, tp = 2, dz = 0.8, L = [{ polys: flange, z0: 0, z1: 2.5 }], k = (z) => r * Math.max(0, Math.min(1, (z - z0) / (zt - z0))), box = (z, e) => G.rect(-(w + Wl) + k(z) + e, -(h + Wl) + k(z) + e, (w + Wl) - k(z) - e, (h + Wl) - e);
-      for (let z = z0; z < zt - tp - 0.01; z += dz) L.push({ polys: G.diff([box(z, 0)], [box(z, Wl)]), z0: z, z1: Math.min(z + dz + 0.1, zt - tp + 0.1) });
-      const top = box(zt, 0), b = G.bbox([top]), win = G.rrect(b.x0 + b.w * 0.25, b.y0 + b.h * 0.3, b.x1 - b.w * 0.25, b.y1 - b.h * 0.15, 3); /* a window in the flat top: the display, or the wires out */
-      L.push({ polys: G.diff([top], [win]), z0: zt - tp, z1: zt }); return { layers: L, n: 1 }; }
+    if (Q.r > 0) { // Slope: a vintage-calculator wedge. Open underneath over the hole, flat top, the front and both sides lean in as they rise, the back stays upright.
+      // One smooth slanted wall (lofted from the full frame at the flange to the inset top), the same in the 3D view and in the STL. Prints flange down; the slant stays under 45 degrees for the default sizes.
+      const r = Math.min(Q.r, Math.min(w, h) * 0.8), z0 = 2.4, zt = Q.d, tp = 2, zs = zt - tp, k = (z) => r * Math.max(0, Math.min(1, (z - z0) / (zs - z0))), box = (z, e) => G.rect(-(w + Wl) + k(z) + e, -(h + Wl) + k(z) + e, (w + Wl) - k(z) - e, (h + Wl) - e);
+      const L = [{ polys: flange, z0: 0, z1: 2.5 }, { polys: [box(z0, 0)], z0, z1: zs, loft: { o0: box(z0, 0), o1: box(zs, 0), i0: box(z0, Wl), i1: box(zs, Wl) } }];
+      const top = box(zs, 0), b = G.bbox([top]), win = G.rrect(b.x0 + b.w * 0.25, b.y0 + b.h * 0.3, b.x1 - b.w * 0.25, b.y1 - b.h * 0.15, 3); /* a window in the flat top: the display, or the wires out */
+      L.push({ polys: G.diff([top], [win]), z0: zs - 0.1, z1: zt }); return { layers: L, n: 1 }; }
     return { layers: [{ polys: flange, z0: 0, z1: 2.5 }, { polys: G.diff([rr(w + Wl, h + Wl, 2)], [G.rect(-w + 4, -h + 4, w - 4, h - 4)]), z0: 2.4, z1: Q.d }, { polys: G.diff([rr(w + Wl, h + Wl, 2)], [G.rect(-w - c, -h - c, w + c, h + c)]), z0: Q.d - 0.1, z1: top }], n: 1 }; /* the 4 mm ledge inside holds the cover; each band overlaps the one under it 0.1 mm */ }
   if (id === 'lens') { const d = X.lens.d; return { polys: G.diff([G.circle(0, 0, d / 2 + 4, 96)], [G.circle(0, 0, d / 2 + tolOf(), 96)]), h: 6, n: 1 }; } /* a ring round a lens of that size, with the clearance */
   if (id === 'grip') { const L = X.grip.l, W = 30; return { polys: G.diff([G.rrect(0, 0, L, W, 8)], [0.25, 0.5, 0.75].map((f) => G.circle(L * f, W + 5, 8, 40))), h: 8, n: 1 }; } /* a pad with three finger dips along one edge */

@@ -54,7 +54,8 @@ html.embedded .top{display:none}
 .stage .sb button[aria-pressed=true]{background:var(--ink);color:#fff}
 .stage .sb[hidden]{display:none}
 .stage .vring{--vk:#181818;position:absolute;left:0;top:8px;z-index:3;display:flex;align-items:stretch;height:80px;overflow:hidden;border:1px solid rgba(24,24,24,.1);border-left:0;border-radius:0 12px 12px 0;background:rgba(255,255,255,.88);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);box-shadow:0 2px 8px rgba(0,0,0,.06)}
-.stage .vring[hidden],.stage #v3[hidden]~.vring,.stage #v3.mini~.vring{display:none}
+.stage .vring[hidden]{display:none} /* the View-Cube shows over the 2D pages too: a side opens the 3D view turned to it */
+.stage .vring .vr-body button[disabled]{opacity:.32;cursor:default}
 .stage:has(#zm:not([hidden])) .vring{top:48px}
 .stage .vring .vr-tab{all:unset;box-sizing:border-box;cursor:pointer;flex:none;width:16px;display:grid;place-items:center;color:var(--vk);border-right:1px solid rgba(24,24,24,.08)}
 .stage .vring .vr-tab::before{content:'';width:2px;height:16px;border-radius:1px;background:currentColor;opacity:.3}
@@ -448,7 +449,7 @@ body{height:100dvh;overflow:hidden;display:flex;flex-direction:column}
 .pane .h:not(:first-child){border-top:1px solid var(--line);padding-top:10px}
 .pane .h.bfh{border-top:0}
 /* room under the last card so the floating Next never sits on top of it */
-body:has(#nxt:not([hidden])) .pane{padding-bottom:calc(84px + env(safe-area-inset-bottom))}
+body:has(#nxt:not([hidden])) .pane{padding-bottom:calc(96px + env(safe-area-inset-bottom));scroll-padding-bottom:calc(64px + env(safe-area-inset-bottom))}
 /* part cards: + Add when you have none, a - n + stepper once you do */
 .pick.has{cursor:default;border-color:#2563EB}
 .pick .qa{margin-top:2px;padding:4px 10px;border-radius:999px;background:var(--ink);color:#fff;font:800 11px/1 var(--sys)}
@@ -458,6 +459,16 @@ body:has(#nxt:not([hidden])) .pane{padding-bottom:calc(84px + env(safe-area-inse
 .pick .qs b{min-width:16px;text-align:center;font:900 12px/1 var(--sys)}
 /* 2D Top | 3D on the Parts page */
 .stage .vmode{position:absolute;left:50%;bottom:20px;transform:translateX(-50%);display:flex;gap:8px;align-items:center;justify-content:center;max-width:calc(100% - 16px);z-index:7}.stage .vmode[hidden]{display:none}.stage .vmode .vm-g{display:flex;background:#fff;border:2px solid var(--ink);border-radius:999px;overflow:hidden;box-shadow:0 3px 10px rgba(0,0,0,.2)}.stage .vmode button{all:unset;cursor:pointer;box-sizing:border-box;min-width:54px;padding:11px 14px;text-align:center;white-space:nowrap;font:800 14px/1 var(--sys)}.stage .vmode .vm-g button + button{border-left:1.5px solid var(--line,#ddd8cc)}.stage .vmode button[aria-pressed=true]{background:var(--ink);color:#fff}.stage.hasvm .selc{bottom:88px}.stage:has(~ .con.down) .vmode{bottom:84px}.stage.hasvm:has(~ .con.down) .tag{bottom:136px!important}.stage:has(~ .con.down) .selc{bottom:140px}.stage.hasvm .tag{bottom:72px!important}.stage.hasvm ~ .con .vtg{display:none}
+/* the Pro switch: a small iOS-style toggle above the drawer. Off = Simple, on = Pro */
+.stage .vmode .vm-pro{display:inline-flex;align-items:center;gap:6px;min-width:0;padding:4px 5px 4px 10px;border-radius:999px;background:rgba(255,255,255,.92);border:1px solid rgba(24,24,24,.14);box-shadow:0 1px 4px rgba(0,0,0,.12);font:800 11.5px/1 var(--sys);color:var(--ink)}
+.stage .vmode .vm-pro i{position:relative;flex:none;width:30px;height:18px;border-radius:999px;background:#cfc9bc;transition:background .18s ease}
+.stage .vmode .vm-pro i::after{content:'';position:absolute;left:2px;top:2px;width:14px;height:14px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.3);transition:transform .18s ease}
+.stage .vmode .vm-pro[aria-checked=true]{background:rgba(255,255,255,.92);color:var(--ink)}
+.stage .vmode .vm-pro[aria-checked=true] i{background:var(--green)}
+.stage .vmode .vm-pro[aria-checked=true] i::after{transform:translateX(12px)}
+.stage .vmode .vm-pro:focus-visible{outline:1.5px solid #2563EB;outline-offset:2px}
+.stage .vmode:not(:has(.vm-g)){bottom:10px}
+.stage.hasvm:not(:has(.vm-g)) .tag{bottom:44px!important}.stage.hasvm:not(:has(.vm-g)) .selc{bottom:52px}
 .steps{justify-content:space-between}.steps button{flex:1 1 0;display:inline-flex;align-items:center;justify-content:center;gap:7px;padding:9px 6px}.steps button svg{flex:none;width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}.steps button span{display:none}.steps button[aria-current=step]{flex:2.4 1 0}.steps button[aria-current=step] span{display:inline}
 .vtg{display:flex;gap:0;margin:0 0 8px;border:1.5px solid var(--ink);border-radius:999px;overflow:hidden}
 .vtg button{all:unset;cursor:pointer;flex:1;text-align:center;padding:8px 0;font:800 12px/1 var(--sys)}
@@ -497,7 +508,7 @@ body:has(#nxt:not([hidden])) .pane{padding-bottom:calc(84px + env(safe-area-inse
 <input type="file" id="snapIn" accept="image/*" capture="environment" hidden>
 <div class="cfull" id="cfull" hidden role="dialog" aria-label="Your code"><div class="cfh"><span id="cfTabs"></span><span class="sp"></span><button type="button" id="cfEdit" hidden>Edit</button><button type="button" id="cfTest" hidden>Test</button><button type="button" id="cfCopy">Copy Code</button><button type="button" id="cfSave">Save</button><button type="button" id="cfX" class="cfx" aria-label="Close the code">&#x2715; Close</button></div><span id="cfMsg" class="cfmsg" aria-live="polite"></span><pre id="cfPre"></pre><textarea id="cfEd" hidden spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Edit the code"></textarea></div>
 <div class="sheet" id="sheet" hidden><div class="in" id="sheetIn"></div></div>
-<script type="module" src="builder.js?v=116"></script>
+<script type="module" src="builder.js?v=117"></script>
 <script>if('serviceWorker' in navigator){addEventListener('load',function(){navigator.serviceWorker.register('sw.js',{scope:'./'}).catch(function(){})})}</script>
 </body>
 </html>

@@ -515,10 +515,23 @@ function shellOf(pieces, z0, z1) {
     [[A, B], [B, C], [C, A]].forEach(([a, b]) => { if (dir.has(K(b.x, b.y) + '>' + K(a.x, a.y))) return; /* inside the face: no wall */ v(a, z0); v(b, z0); v(b, z1); v(a, z0); v(b, z1); v(a, z1); }); }); /* a wall on the outline, facing out */
   const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); return geo;
 }
+// A sloped wall: a closed ring lofted from one outline at z0 to another at z1, so the sides are true slanted faces, not steps.
+// o0, o1: the outside at the bottom and the top; i0, i1: the inside. Each a counter-clockwise loop with the same number of corners, corner k matching corner k.
+export function loftGeo(L, z0, z1) {
+  const { o0, o1, i0, i1 } = L, n = o0.length, P = [], V = (p, z) => [p[0], p[1], z], T = (a, b, c) => P.push(...a, ...b, ...c);
+  for (let k = 0; k < n; k++) { const j = (k + 1) % n;
+    const oa0 = V(o0[k], z0), ob0 = V(o0[j], z0), oa1 = V(o1[k], z1), ob1 = V(o1[j], z1), ia0 = V(i0[k], z0), ib0 = V(i0[j], z0), ia1 = V(i1[k], z1), ib1 = V(i1[j], z1);
+    T(oa0, ob0, ob1); T(oa0, ob1, oa1); /* outside, facing out */
+    T(ia0, ib1, ib0); T(ia0, ia1, ib1); /* inside, facing in */
+    T(oa0, ib0, ob0); T(oa0, ia0, ib0); /* bottom ring, facing down */
+    T(oa1, ob1, ib1); T(oa1, ib1, ia1); /* top ring, facing up */ }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.computeVertexNormals(); return g;
+}
 export function layerGeos(layers, extra) {
   const geos = [];
   layers.forEach((l) => {
     if (l.z1 - l.z0 < 0.01) return;
+    if (l.loft) { geos.push(loftGeo(l.loft, l.z0, l.z1)); return; } /* a slanted wall, one smooth piece */
     const all = [];
     exPolys(l.polys).forEach((ex) => {
       // a face with lots of little holes (textures) is cut into 12 mm strips first: the triangulator gets every strip right
