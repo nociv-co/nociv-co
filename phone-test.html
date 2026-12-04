@@ -50,17 +50,20 @@
 
 <script>
 // ===== THE TEST LIST. Claude rewrites this block after every delivery. Keep each test to a few taps. =====
-var BATCH = '2026-12-04 depop shop';
+var BATCH = '2026-12-04 pin packs + depop';
 var TESTS = [
-  { id: 'dpbtn', title: 'Shop: the Depop button on Clothing', where: 'Shop, Clothing',
-    steps: ['Close the site fully and reopen it. Go to Shop. Clothing is open.', 'Look above the filter boxes.', 'Tap the Shop: Online (Depop) button.'],
-    expect: 'The button says (DEPOP), not (VINTED), and floats with a soft shadow under it. It dips a little when you press it. It opens your Depop shop (nociv) in a new tab.' },
-  { id: 'dpfree', title: 'Shop: Zines tab is now Free', where: 'Shop',
-    steps: ['Tap the third tab.'],
-    expect: 'It says Free. Your free zines are there and open the reader like before. No product boxes or filters on this tab.' },
-  { id: 'dpadd', title: 'Admin: add a Depop piece', where: 'Admin, Depop',
-    steps: ['First paste backend/supabase-migration-depop.sql in Supabase SQL and run it.', 'Post a piece on Depop. In the Depop app tap Share, Copy Link.', 'Admin, open Depop, paste the link, tap Fill From Depop.', 'Fix anything that is missing, tap Add To Shop.', 'Go to Shop, Clothing. Tap the piece, then Buy on Depop.', 'Back in Admin, Depop, tap Sold on it. Reload the shop.'],
-    expect: 'Name, price, size and photo fill in (if Depop blocks it, the red note says so and you type them). The piece shows in Clothing with a black Buy on Depop button that opens that exact listing. After Sold, the card says Sold. Tell Claude exactly which fields filled in.' }
+  { id: 'pp1', title: 'Shop: Pin Pack card in Art', where: 'Shop, Art',
+    steps: ['First paste backend/supabase-migration-pin-packs.sql in Supabase SQL and run it.', 'Close the site fully and reopen it. Shop, Art.', 'Tap Pick your pins on the Pin Pack card.'],
+    expect: 'One Pin Pack card, no single pin cards. The sheet shows 3 for $5 and 6 for $7 and every pin with a photo and stock.' },
+  { id: 'pp2', title: 'Shop: pick 3 and check the bag', where: 'Shop, Art, Pin Pack',
+    steps: ['Tap 3 designs (tap one twice to get two). Use the minus to swap one.', 'Tap Add 3 pack to bag.', 'Look at the bag.'],
+    expect: 'The add button only turns red at 3 of 3. Bag shows Pin Pack of 3 with the 3 tiny pictures, $5.00, Pins by envelope $1.50, Total $6.50.' },
+  { id: 'pp3', title: 'Checkout: one real pin order, then refund', where: 'Bag, Checkout',
+    steps: ['Tap Checkout with only the pin pack in the bag.', 'Stripe shows Pin Pack of 3, $5.00 and shipping "Pins by mail" $1.50. Pay.', 'Admin, Orders. Then refund it.'],
+    expect: 'The order lists each pin with (Pin pack of 3). Those pins go down by 1 in stock (Admin, Pin Packs list).' },
+  { id: 'dp1', title: 'Admin: add a Depop piece', where: 'Admin, NOCIV Shop, Depop',
+    steps: ['Run backend/supabase-migration-depop.sql if you have not.', 'Copy a Depop listing link, paste it, tap Fill From Depop, then Add To Shop.'],
+    expect: 'It shows in Clothing with Buy on Depop. Tell Claude which fields filled in by themselves.' }
 ];
 // ===== end of list =====
 

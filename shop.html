@@ -121,6 +121,34 @@
   }
   a.card-action.depop:active { filter: brightness(.85); }
   .product-modal-depop { width: 100%; padding: 12px; }
+  /* Pin Pack: one card, a picker sheet, and its line in the bag */
+  .pack-media { display: grid; grid-template-columns: 1fr 1fr; gap: 2px; width: 100%; height: 100%; background: #111; }
+  .pack-media img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .pack-overlay { position: fixed; inset: 0; z-index: 1200; background: rgba(0,0,0,.6); display: flex; align-items: flex-end; justify-content: center; }
+  .pack-overlay[hidden] { display: none; }
+  .pack-sheet { background: #f2efe6; color: #111; width: 100%; max-width: 560px; max-height: 92vh; overflow-y: auto; -webkit-overflow-scrolling: touch;
+    border-radius: 14px 14px 0 0; padding: 18px 16px calc(18px + env(safe-area-inset-bottom)); box-sizing: border-box; }
+  .pack-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+  .pack-head h3 { margin: 0; font-weight: 900; text-transform: uppercase; letter-spacing: .04em; font-size: 1.2rem; }
+  .pack-close { background: none; border: 0; font-size: 1.7rem; line-height: 1; padding: 4px 8px; cursor: pointer; color: #111; }
+  .pack-sizes { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 14px 0 8px; }
+  .pack-sizes button { border: 2px solid #111; background: #fff; color: #111; padding: 12px 6px; font-weight: 900; text-transform: uppercase; letter-spacing: .05em; font-size: .85rem; cursor: pointer; font-family: inherit; }
+  .pack-sizes button.on { background: #111; color: #fff; }
+  .pack-count { font-size: .85rem; margin: 6px 0 12px; }
+  .pack-count b { font-weight: 900; }
+  .pack-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .pack-tile { position: relative; border: 2px solid transparent; background: #fff; padding: 0; cursor: pointer; font-family: inherit; text-align: center; color: #111; }
+  .pack-tile.on { border-color: var(--red); }
+  .pack-tile img { width: 100%; aspect-ratio: 1 / 1; object-fit: cover; display: block; }
+  .pack-tile span.nm { display: block; font-size: .66rem; padding: 4px 2px 6px; text-transform: uppercase; letter-spacing: .03em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .pack-tile .n { position: absolute; top: 4px; right: 4px; min-width: 24px; height: 24px; border-radius: 12px; background: var(--red); color: #fff; font-weight: 900; font-size: .8rem; display: flex; align-items: center; justify-content: center; padding: 0 6px; box-sizing: border-box; }
+  .pack-tile .minus { position: absolute; top: 4px; left: 4px; width: 26px; height: 26px; border-radius: 13px; border: 0; background: #111; color: #fff; font-weight: 900; font-size: 1rem; line-height: 1; cursor: pointer; }
+  .pack-tile[disabled] { opacity: .45; }
+  .pack-add { position: sticky; bottom: 0; box-shadow: 0 -8px 12px #f2efe6; width: 100%; margin-top: 14px; padding: 14px; border: 0; background: var(--red); color: #fff; font-weight: 900; text-transform: uppercase; letter-spacing: .08em; font-size: .9rem; cursor: pointer; font-family: inherit; }
+  .pack-add:disabled { background: #999; }
+  .pack-fine { font-size: .74rem; opacity: .7; margin: 10px 0 0; text-align: center; }
+  .bag-pack-thumbs { display: flex; gap: 3px; margin: 4px 0; flex-wrap: wrap; }
+  .bag-pack-thumbs img { width: 28px; height: 28px; object-fit: cover; }
 
   .shop-wrap { padding-top: 16px; }
   /* Free zines on a posted note, same taped note look as the landing page */
@@ -1517,7 +1545,37 @@
     try { localStorage.setItem(BAG_KEY, JSON.stringify(bag)); } catch (e) {}
     updateBagButton();
   }
-  function bagCount() { return readBag().reduce((n, l) => n + (Number(l.quantity) || 0), 0); }
+  // Pin Packs live in their own list: [{ size: 3 or 6, pins: [productId, ...] }]
+  const PACK_KEY = 'nocivPinPacks';
+  function readPacks() {
+    try { const b = JSON.parse(localStorage.getItem(PACK_KEY) || '[]'); return Array.isArray(b) ? b.filter(x => x && (x.size === 3 || x.size === 6) && Array.isArray(x.pins) && x.pins.length === x.size) : []; } catch (e) { return []; }
+  }
+  function writePacks(list) { try { localStorage.setItem(PACK_KEY, JSON.stringify(list || [])); } catch (e) {} updateBagButton(); }
+  function bagCount() { return readBag().reduce((n, l) => n + (Number(l.quantity) || 0), 0) + readPacks().length; }
+  function isPinP(p) { return !!p && (p.bundle_kind === 'pin' || /^pins?$/i.test(String(p.category || '').trim())); }
+  // Settings from Admin, NOCIV Shop, Pin Packs. Null if pin packs are off or the SQL has not run.
+  let pinPackCache = null;
+  async function loadPinPack() {
+    if (pinPackCache !== null) return pinPackCache || null;
+    try {
+      const { data, error } = await supabaseClient.from('pin_pack_public').select('key, value');
+      if (error) throw error;
+      const m = Object.fromEntries((data || []).map(r => [r.key, r.value]));
+      const n = (v) => { const x = parseFloat(String(v ?? '').replace(/[$,\s]/g, '')); return Number.isFinite(x) && x >= 0 ? x : null; };
+      const on = String(m.pin_pack_on || 'false').toLowerCase() === 'true';
+      const p3 = n(m.pin_pack_3_price), p6 = n(m.pin_pack_6_price);
+      pinPackCache = on && p3 && p6 ? { p3, p6, ship: n(m.pin_ship_price) ?? 1.5 } : false;
+    } catch (e) { pinPackCache = false; }
+    return pinPackCache || null;
+  }
+  // Pin designs for the pack: Art pins with a photo that are not sold out.
+  async function loadPinDesigns() {
+    const { data } = await supabaseClient.from('products_public').select('*').eq('shop', 'art').in('status', ['for_sale', 'coming_soon']).order('created_at', { ascending: false });
+    const list = data || [];
+    await addBundle(list);
+    return list.filter(p => isPinP(p) && p.image_url && !(p.inventory_count !== null && p.inventory_count <= 0));
+  }
+  function packPrice(pk, size) { return size === 6 ? pk.p6 : pk.p3; }
   function updateBagButton() {
     const n = bagCount();
     document.getElementById('bagCount').textContent = n;
@@ -1734,7 +1792,8 @@
     const goBtn = document.getElementById('bagGo');
     document.getElementById('bagErr').textContent = '';
     let bag = readBag();
-    if (!bag.length) {
+    let packs = readPacks();
+    if (!bag.length && !packs.length) {
       linesEl.innerHTML = '<p class="bag-empty">Nothing in here yet.</p>';
       sumEl.innerHTML = ''; goBtn.hidden = true; bagReady = false;
       return;
@@ -1742,7 +1801,8 @@
     goBtn.hidden = false;
     linesEl.innerHTML = '<p class="bag-empty">Loading...</p>';
 
-    const ids = [...new Set(bag.map(l => l.productId))];
+    const ids = [...new Set(bag.map(l => l.productId).concat(packs.flatMap(pp => pp.pins)))];
+    const pk = await loadPinPack();
     const [{ data: prods }, { data: vars }, ship, wRes] = await Promise.all([
       supabaseClient.from('products_public').select('*').in('id', ids),
       supabaseClient.from('product_variants').select('*').in('product_id', ids),
@@ -1758,8 +1818,17 @@
     (vars || []).forEach(v => (varsByProduct[v.product_id] = varsByProduct[v.product_id] || []).push(v));
 
     // Drop anything that isn't for sale anymore, so the bag never lies.
-    const gone = bag.filter(l => !pById[l.productId] || pById[l.productId].status !== 'for_sale');
+    // Single pins can't be bought anymore when Pin Packs are on.
+    const gone = bag.filter(l => !pById[l.productId] || pById[l.productId].status !== 'for_sale' || (pk && isPinP(pById[l.productId]) && pById[l.productId].shop === 'art'));
     if (gone.length) { bag = bag.filter(l => !gone.includes(l)); writeBag(bag); }
+    // Same for pin packs: a pack with a pin that is gone comes out, with a note.
+    let packNote = '';
+    const okPin = (id) => { const p = pById[id]; return p && isPinP(p) && p.image_url && (p.status === 'for_sale' || p.status === 'coming_soon'); };
+    const goodPacks = pk ? packs.filter(pp => pp.pins.every(okPin)) : [];
+    if (goodPacks.length !== packs.length) {
+      packNote = pk ? 'A pin in one of your packs is gone, so that pack came out. Pick a new one.' : 'Pin packs are paused right now, so they came out of your bag.';
+      packs = goodPacks; writePacks(packs);
+    }
 
     let subtotal = 0, ok = true, hasPod = false, hasFull = false, bundleEntries = [], oz = ship.packaging, mtoDays = 0, hasStockItem = false;
     linesEl.innerHTML = '';
@@ -1813,12 +1882,38 @@
       linesEl.appendChild(row);
     });
 
-    if (!bag.length) { renderBag(); return; }
+    // Pin packs, each its own line
+    let packSub = 0;
+    packs.forEach((pp, pidx) => {
+      const price = packPrice(pk, pp.size);
+      packSub += price; hasFull = true;
+      const names = pp.pins.map(id => pById[id].name);
+      const row = document.createElement('div');
+      row.className = 'bag-line';
+      row.innerHTML = `
+        <img class="bag-thumb" src="${escAttr(pById[pp.pins[0]].image_url)}" alt="">
+        <div class="bag-info">
+          <div class="bag-name">Pin Pack of ${pp.size}</div>
+          <div class="bag-pack-thumbs">${pp.pins.map(id => `<img src="${escAttr(pById[id].image_url)}" alt="">`).join('')}</div>
+          <div class="bag-meta">${escAttr(names.join(', '))}</div>
+          <div class="bag-row"><span></span><span class="bag-price">$${price.toFixed(2)}</span></div>
+          <button type="button" class="bag-remove">Remove</button>
+        </div>`;
+      row.querySelector('.bag-remove').addEventListener('click', () => {
+        const now = readPacks(); now.splice(pidx, 1); writePacks(now); renderBag();
+      });
+      linesEl.appendChild(row);
+    });
+    subtotal += packSub;
+
+    if (!bag.length && !packs.length) { renderBag(); return; }
     const addOnOnly = !hasFull;
     if (addOnOnly) ok = false;
     const bnd = bundleOffFor(bundleEntries, deal);
     const code = readCode();
-    const shipCost = ship.byWeight ? rateFor(oz, ship.rates) : ship.flat;
+    // Package shipping only covers the pieces in the package. Pins go by envelope.
+    const shipCost = bag.length ? (ship.byWeight ? rateFor(oz, ship.rates) : ship.flat) : 0;
+    const pinEnv = packs.length ? pk.ship : 0;
     const codeFree = code && code.kind === 'free_shipping';
     const free = codeFree || ship.freeAll || (ship.freeOver !== null && ship.freeOver > 0 && subtotal - bnd.off >= ship.freeOver);
     const shipText = free ? 'Free' : '$' + shipCost.toFixed(2);
@@ -1831,14 +1926,16 @@
     const bundleOff = bnd.off > off ? bnd.off : 0;
     if (bundleOff) off = bundleOff;
     const offLabel = bundleOff ? 'Bundle deal' : (code ? code.code : '');
-    const total = Math.max(0, subtotal - off) + (free ? 0 : shipCost);
+    const total = Math.max(0, subtotal - off) + (free ? 0 : shipCost) + pinEnv;
     sumEl.innerHTML = `
       <div class="bag-sum">
         <div class="bag-sum-row"><span>Subtotal</span><span>$${subtotal.toFixed(2)}</span></div>
         ${off > 0 ? `<div class="bag-sum-row"><span>${escAttr(offLabel)}</span><span>&minus;$${off.toFixed(2)}</span></div>` : ''}
-        <div class="bag-sum-row"><span>Shipping${!free && ship.byWeight ? ' <small>(USPS, by weight)</small>' : ''}</span><span>${shipText}</span></div>
+        ${bag.length ? `<div class="bag-sum-row"><span>Shipping${!free && ship.byWeight ? ' <small>(USPS, by weight)</small>' : ''}</span><span>${shipText}</span></div>` : ''}
+        ${pinEnv ? `<div class="bag-sum-row"><span>Pins by envelope <small>(no tracking)</small></span><span>$${pinEnv.toFixed(2)}</span></div>` : ''}
         <div class="bag-sum-row total"><span>Total</span><span>$${total.toFixed(2)}</span></div>
         ${mtoDays ? `<p class="bag-note"><b>Made to order.</b> We make it after you order, so it ships in ${leadText({ lead_time_days: mtoDays })}.${hasStockItem ? ' Your whole bag ships together once it is ready.' : ''}</p>` : ''}
+        ${packNote ? `<p class="bag-warn">${packNote}</p>` : ''}
         ${addOnOnly ? `<p class="bag-warn">Pins and patches are add-ons. Put a full piece in your bag to check out.</p>` : ''}
         ${deal && !bnd.sets && bundleEntries.length && !addOnOnly ? `<p class="bag-note">${deal.size} pins or patches for $${deal.price.toFixed(2)}. Add ${deal.size - bnd.leftover} more.</p>` : ''}
         ${toFree > 0 && !codeFree ? `<p class="bag-note">$${toFree.toFixed(2)} more and shipping's free.</p>` : ''}
@@ -1881,7 +1978,7 @@
       const res = await fetch(CHECKOUT_URL, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ items: readBag(), ...(readCode() ? { code: readCode().code } : {}) })
+        body: JSON.stringify({ items: readBag(), pinPacks: readPacks(), ...(readCode() ? { code: readCode().code } : {}) })
       });
       const result = await res.json();
       if (result.url) { window.location.href = result.url; return; }
@@ -1932,6 +2029,91 @@
       </div>
     `;
   }
+
+  // ===== PIN PACK: one card in Art, pick 3 or 6 designs =====
+  function pinPackCard(pk, designs) {
+    const card = document.createElement('div');
+    card.className = 'catalog-card';
+    const imgs = designs.slice(0, 4).map(d => `<img src="${escAttr(d.image_url)}" alt="" loading="lazy">`).join('');
+    card.innerHTML = `
+      <div class="card-media"><div class="pack-media">${imgs}</div><div class="card-badge stage">Pick your pins</div></div>
+      <div class="card-body">
+        <div class="card-name">Pin Pack</div>
+        <div class="card-meta">${designs.length} design${designs.length === 1 ? '' : 's'} to pick from</div>
+        <div class="card-price">3 for $${money2(pk.p3)}, 6 for $${money2(pk.p6)}</div>
+        <button class="card-action buy" type="button">Pick your pins</button>
+      </div>`;
+    const open = () => openPinPicker(pk, designs);
+    card.querySelector('.card-media').addEventListener('click', open);
+    card.querySelector('.card-name').addEventListener('click', open);
+    card.querySelector('button').addEventListener('click', open);
+    return card;
+  }
+  function money2(n) { return Number(n) % 1 ? Number(n).toFixed(2) : String(Number(n)); }
+
+  let pickerEl = null;
+  function openPinPicker(pk, designs) {
+    if (!pickerEl) {
+      pickerEl = document.createElement('div');
+      pickerEl.className = 'pack-overlay'; pickerEl.hidden = true;
+      pickerEl.innerHTML = `<div class="pack-sheet" role="dialog" aria-modal="true" aria-label="Pin Pack">
+        <div class="pack-head"><h3>Pin Pack</h3><button class="pack-close" type="button" aria-label="Close">&times;</button></div>
+        <div class="pack-sizes"></div>
+        <p class="pack-count"></p>
+        <div class="pack-grid"></div>
+        <button class="pack-add" type="button"></button>
+        <p class="pack-fine"></p>
+      </div>`;
+      document.body.appendChild(pickerEl);
+      pickerEl.addEventListener('click', (e) => { if (e.target === pickerEl) closePicker(); });
+      pickerEl.querySelector('.pack-close').addEventListener('click', closePicker);
+    }
+    let size = 3, picks = [];
+    // Stock already spoken for by packs in the bag.
+    const inBag = {};
+    readPacks().forEach(pp => pp.pins.forEach(id => { inBag[id] = (inBag[id] || 0) + 1; }));
+    const capFor = (d) => d.inventory_count === null || d.inventory_count === undefined ? Infinity : Math.max(0, Number(d.inventory_count) - (inBag[d.id] || 0));
+    const countOf = (id) => picks.filter(x => x === id).length;
+
+    function draw() {
+      pickerEl.querySelector('.pack-sizes').innerHTML = [3, 6].map(n =>
+        `<button type="button" data-size="${n}" class="${n === size ? 'on' : ''}">${n} for $${money2(packPrice(pk, n))}</button>`).join('');
+      pickerEl.querySelectorAll('[data-size]').forEach(b => b.addEventListener('click', () => {
+        size = Number(b.dataset.size); if (picks.length > size) picks = picks.slice(0, size); draw();
+      }));
+      const left = size - picks.length;
+      pickerEl.querySelector('.pack-count').innerHTML = left
+        ? `Tap a design to add it. <b>${picks.length} of ${size}</b> picked. Tap one twice to get two.`
+        : `<b>${size} of ${size}</b> picked. Tap the minus to swap one.`;
+      pickerEl.querySelector('.pack-grid').innerHTML = designs.map(d => {
+        const n = countOf(d.id), full = n >= capFor(d);
+        return `<div class="pack-tile${n ? ' on' : ''}" data-id="${d.id}" role="button" tabindex="0" aria-label="${escAttr(d.name)}"${full && !n ? ' disabled' : ''}>
+          <img src="${escAttr(d.image_url)}" alt="" loading="lazy">
+          <span class="nm">${escAttr(d.name)}</span>
+          ${n ? `<span class="n">${n}</span><button class="minus" type="button" data-minus="${d.id}" aria-label="One less">&minus;</button>` : ''}
+        </div>`;
+      }).join('');
+      pickerEl.querySelectorAll('.pack-tile').forEach(t => t.addEventListener('click', (e) => {
+        const minus = e.target.closest('[data-minus]');
+        const id = Number(t.dataset.id), d = designs.find(x => x.id === id);
+        if (minus) { const i = picks.lastIndexOf(id); if (i > -1) picks.splice(i, 1); draw(); return; }
+        if (picks.length >= size || countOf(id) >= capFor(d)) return;
+        picks.push(id); draw();
+      }));
+      const add = pickerEl.querySelector('.pack-add');
+      add.disabled = picks.length !== size;
+      add.textContent = picks.length === size ? `Add ${size} pack to bag, $${packPrice(pk, size).toFixed(2)}` : `Pick ${left} more`;
+      add.onclick = () => {
+        if (picks.length !== size) return;
+        writePacks([...readPacks(), { size, pins: picks.slice() }]);
+        closePicker(); openBag();
+      };
+      pickerEl.querySelector('.pack-fine').textContent = `Pins ship on their own in a stamped envelope, $${pk.ship.toFixed(2)} per order, no tracking.`;
+    }
+    draw();
+    pickerEl.hidden = false; document.body.style.overflow = 'hidden';
+  }
+  function closePicker() { if (pickerEl) pickerEl.hidden = true; document.body.style.overflow = ''; }
 
   async function initShopCatalog(shopKey) {
     const mount = document.getElementById('catalogMount-' + shopKey);
@@ -2002,9 +2184,21 @@
       if (activeCategory !== 'all') query = query.eq('category', activeCategory);
       if (activeMaxPrice !== 'all') query = query.lte('price', parseFloat(activeMaxPrice));
 
-      const { data: allProducts, error } = await query;
+      let { data: allProducts, error } = await query;
 
-      if (error || !allProducts || allProducts.length === 0) {
+      // Art: pins sell only as a Pin Pack (pick 3 or 6). Single pins are hidden.
+      let pinPack = null, pinDesigns = [];
+      if (shopKey === 'art' && !error) {
+        pinPack = await loadPinPack();
+        if (pinPack) {
+          allProducts = (allProducts || []).filter(p => !isPinP(p));
+          const catOk = activeCategory === 'all' || /^pins?$/i.test(activeCategory);
+          const priceOk = activeMaxPrice === 'all' || parseFloat(activeMaxPrice) >= pinPack.p3;
+          if (catOk && priceOk && activeSize === 'all') pinDesigns = await loadPinDesigns();
+        }
+      }
+
+      if (error || !allProducts || (allProducts.length === 0 && !pinDesigns.length)) {
         swipeEl.innerHTML = '<p class="catalog-empty">Nothing here yet. Check back soon.</p>';
         countEl.textContent = ''; syncToolbar();
         return;
@@ -2036,7 +2230,7 @@
         ? allProducts
         : allProducts.filter(p => (variantsByProduct[p.id] || []).some(v => v.size === activeSize && (v.inventory_count > 0 || p.made_to_order)) || (isDepop(p) && p.depop_size === activeSize));
 
-      if (products.length === 0) {
+      if (products.length === 0 && !pinDesigns.length) {
         swipeEl.innerHTML = '<p class="catalog-empty">Nothing in this size right now.</p>';
         countEl.textContent = ''; syncToolbar();
         return;
@@ -2048,7 +2242,9 @@
       const votedIds = getVotedIds();
 
       swipeEl.innerHTML = '';
-      countEl.textContent = products.length + (products.length === 1 ? ' item' : ' items');
+      const shown = products.length + (pinDesigns.length ? 1 : 0);
+      countEl.textContent = shown + (shown === 1 ? ' item' : ' items');
+      if (pinDesigns.length) swipeEl.appendChild(pinPackCard(pinPack, pinDesigns));
       syncToolbar();
       products.forEach(p => {
         const card = document.createElement('div');
@@ -2167,6 +2363,7 @@
     const banner = document.getElementById('shopBanner');
     if (status === 'success') {
       writeBag([]);
+      writePacks([]);
       writeCode(null);
       document.getElementById('shopBannerTitle').textContent = 'Order in. Thank you.';
       document.getElementById('shopBannerText').textContent = "Your receipt is on its way to your email. Picked local pickup? Watch your email, we'll set up a time and place with you.";

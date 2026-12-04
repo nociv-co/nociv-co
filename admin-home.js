@@ -12,7 +12,7 @@
   // What each room holds, in the order you see it. First section is the one you reach for most.
   var ROOMS = [
     { id: 'money', name: 'Transactions', desc: 'Orders, customers, expenses, outside sales', sections: ['orders', 'customers', 'expenses', 'crosslist'] },
-    { id: 'shop', name: 'NOCIV Shop', desc: 'Depop, products, pins, codes, shipping, zines', sections: ['depop', 'products', 'bundles', 'codes', 'shipping', 'pins', 'zines', 'album', 'shopgoal', 'cheatsheet', 'reference'] },
+    { id: 'shop', name: 'NOCIV Shop', desc: 'Depop, pin packs, products, codes, shipping, zines', sections: ['depop', 'pinpacks', 'products', 'bundles', 'codes', 'shipping', 'pins', 'zines', 'album', 'shopgoal', 'cheatsheet', 'reference'] },
     { id: 'clients', name: 'Clients', desc: 'Design clients, hours, invoices, files', sections: ['design'], open: true },
     { id: 'messages', name: 'Messages', desc: 'What people sent you', sections: ['messages'], open: true },
     { id: 'calendar', name: 'Calendar', desc: 'Dates, to-do list, phone calendar', sections: ['goals'], open: true },
@@ -200,6 +200,7 @@
     ['Bundles (pins and patches)', 'bundle_settings_public', 'key', 'supabase-migration-bundles.sql'],
     ['1 of 1 and fancy blank stages', 'products', 'stage', 'supabase-migration-product-stage.sql'],
     ['Depop pieces on the shop', 'products_public', 'depop_url,depop_size', 'supabase-migration-depop.sql'],
+    ['Pin Packs (3 or 6, envelope shipping)', 'pin_pack_public', 'key', 'supabase-migration-pin-packs.sql', function (rows) { return rows.some(function (r) { return r.key === 'pin_pack_on'; }); }],
     ['Shop goal note', 'shop_goal_public', 'key', 'supabase-migration-shop-goal.sql'],
     ['Album posts for Art and Zines', 'album_photos', 'shop', 'supabase-migration-album-shops.sql'],
     ['Pin sheet stock log', 'pin_print_log', 'id', 'supabase-migration-pin-sheets.sql'],
