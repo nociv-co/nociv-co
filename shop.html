@@ -105,6 +105,22 @@
 
   .aura-graphic { display: block; width: 100%; max-width: 500px; margin: 40px auto 20px; }
   .vinted-link img { display: block; width: 100%; max-width: 500px; margin: 0 auto; }
+  /* Shop Online (Depop): floats off the page with a soft shadow, presses down on tap */
+  .depop-link { display: block; max-width: 460px; margin: 6px auto 22px; padding: 0 10px; -webkit-tap-highlight-color: transparent; }
+  .depop-link img {
+    display: block; width: 100%; height: auto;
+    filter: drop-shadow(0 10px 8px rgba(0,0,0,.28)) drop-shadow(0 3px 2px rgba(0,0,0,.2));
+    transform: translateY(-3px); transition: transform .15s ease, filter .15s ease;
+  }
+  .depop-link:hover img { transform: translateY(-5px); filter: drop-shadow(0 14px 10px rgba(0,0,0,.26)) drop-shadow(0 4px 3px rgba(0,0,0,.2)); }
+  .depop-link:active img { transform: translateY(0); filter: drop-shadow(0 3px 2px rgba(0,0,0,.3)); }
+  .depop-link-note { text-align: center; font-size: .72rem; letter-spacing: .08em; text-transform: uppercase; opacity: .6; margin: -12px 0 18px; }
+  a.card-action.depop {
+    display: block; width: 100%; box-sizing: border-box; padding: 11px; margin-top: auto; text-align: center; text-decoration: none;
+    background: var(--red); color: #fff; font-weight: 900; letter-spacing: 0.08em; text-transform: uppercase; font-size: 0.74rem; border-radius: 0;
+  }
+  a.card-action.depop:active { filter: brightness(.85); }
+  .product-modal-depop { width: 100%; padding: 12px; }
 
   .shop-wrap { padding-top: 16px; }
   /* Free zines on a posted note, same taped note look as the landing page */
@@ -520,11 +536,11 @@
   <a href="community.html" class="img-tab"><img src="base-button.webp" alt="Base"></a>
 </nav>
 
-<!-- SUB-NAV: Clothing leads, Art and Zines are secondary, "also from the collective" -->
+<!-- SUB-NAV: Clothing, Art (everything else for sale: zines in print, pins, prints, kits), Free (free zines and downloads) -->
 <nav class="subnav subnav-one" aria-label="Shop sections">
   <button data-panel="clothingPanel" class="active"><svg viewBox="0 0 48 40" aria-hidden="true"><path class="k pants" d="M26 9h17v5H26z M26 14h17l1.5 25h-7.5l-2.2-17-2.2 17h-7.5z"/><g transform="translate(-2 4) scale(.8)"><path class="f" d="M17 4l-11 6 4 8 5-2v20h18V16l5 2 4-8-11-6c-1 4-4 6-7 6s-6-2-7-6z"/></g></svg><span>Clothing</span></button>
   <button data-panel="artPanel"><svg viewBox="0 0 48 40" aria-hidden="true"><path class="l" d="M24 2v4M24 6L11 39M24 6l13 33M24 30v9"/><rect class="f" x="8" y="7" width="32" height="21" rx="1"/><path class="l" d="M12 24l6-7 5 5 4-4 7 6"/><circle class="k" cx="31" cy="12.5" r="2.4"/><rect class="k" x="7" y="28" width="34" height="3" rx="1"/></svg><span>Art</span></button>
-  <button data-panel="zinesPanel"><svg viewBox="0 0 48 40" aria-hidden="true"><path class="f" d="M5 8l19 4 19-4v26l-19 4-19-4z"/><path class="l" d="M24 12v26M10 15l9 2M10 20l9 2M29 17l9-2M29 22l9-2"/></svg><span>Zines</span></button>
+  <button data-panel="zinesPanel"><svg viewBox="0 0 48 40" aria-hidden="true"><path class="f" d="M5 8l19 4 19-4v26l-19 4-19-4z"/><path class="l" d="M24 12v26M10 15l9 2M10 20l9 2M29 17l9-2M29 22l9-2"/></svg><span>Free</span></button>
 </nav>
 
 <div class="free-ship-bar" id="freeShipBar" role="status" hidden></div>
@@ -537,6 +553,11 @@
 <!-- ===== CLOTHING ===== -->
 <div class="subpanel show" id="clothingPanel">
   <div class="wrap shop-wrap">
+
+    <a class="depop-link" href="https://www.depop.com/nociv/" target="_blank" rel="noopener" aria-label="Shop online on Depop">
+      <picture><source srcset="shop-online-depop.webp" type="image/webp"><img src="shop-online-depop.png" alt="Shop: Online (Depop)" width="1089" height="203"></picture>
+    </a>
+    <p class="depop-link-note">Clothing sells through Depop. Tap any piece to buy it there.</p>
 
     <div class="catalog-mount" id="catalogMount-clothing"></div>
 
@@ -628,7 +649,6 @@
 <!-- ===== ZINES ===== -->
 <div class="subpanel" id="zinesPanel">
   <div class="wrap shop-wrap">
-    <div class="catalog-mount" id="catalogMount-zines"></div>
     <div class="free-note">
       <p class="free-label"><b>FREE</b>Zines</p>
       <h2 class="free-h">Read it. Keep it. Pass it on.</h2>
@@ -1393,7 +1413,17 @@
     const actionEl = document.getElementById('productModalAction');
     actionEl.innerHTML = '';
     if (p.status === 'for_sale' && isSoldOut) {
-      actionEl.innerHTML = `<button class="card-action voted" disabled>${p.made_to_order ? 'Pre-orders full' : 'Sold Out'}</button>`;
+      actionEl.innerHTML = `<button class="card-action voted" disabled>${isDepop(p) ? 'Sold' : (p.made_to_order ? 'Pre-orders full' : 'Sold Out')}</button>`;
+    } else if (p.status === 'for_sale' && isDepop(p)) {
+      const priceLine = document.createElement('div');
+      priceLine.className = 'product-modal-price';
+      if (p.price) priceLine.innerHTML = priceHtml(p) + (p.depop_size ? '<span style="opacity:.7;font-weight:400">, size ' + escAttr(p.depop_size) + '</span>' : '');
+      actionEl.appendChild(priceLine);
+      const a = document.createElement('a');
+      a.className = 'card-action depop product-modal-depop';
+      a.href = p.depop_url; a.target = '_blank'; a.rel = 'noopener';
+      a.textContent = 'Buy on Depop';
+      actionEl.appendChild(a);
     } else if (p.status === 'for_sale' && hasVariants) {
       const priceLine = document.createElement('div');
       priceLine.className = 'product-modal-price';
@@ -1454,6 +1484,9 @@
 
     modalOverlay.classList.add('show');
   }
+
+  // Depop pieces link out to Depop instead of going in the bag. Only real depop.com links count.
+  function isDepop(p) { return !!(p && p.depop_url && /^https:\/\/(www\.)?depop\.com\//i.test(p.depop_url)); }
 
   // ===== PRODUCT CATALOG, one reusable engine, mounted into each shop tab =====
   function getVotedIds() {
@@ -1995,12 +2028,13 @@
 
       const availableSizes = [...new Set(
         allProducts.flatMap(p => (variantsByProduct[p.id] || []).filter(v => v.inventory_count > 0 || p.made_to_order).map(v => v.size))
+          .concat(allProducts.filter(p => isDepop(p) && p.depop_size && !(p.inventory_count !== null && p.inventory_count <= 0)).map(p => p.depop_size))
       )];
       renderSizeFilterPills(availableSizes);
 
       const products = activeSize === 'all'
         ? allProducts
-        : allProducts.filter(p => (variantsByProduct[p.id] || []).some(v => v.size === activeSize && (v.inventory_count > 0 || p.made_to_order)));
+        : allProducts.filter(p => (variantsByProduct[p.id] || []).some(v => v.size === activeSize && (v.inventory_count > 0 || p.made_to_order)) || (isDepop(p) && p.depop_size === activeSize));
 
       if (products.length === 0) {
         swipeEl.innerHTML = '<p class="catalog-empty">Nothing in this size right now.</p>';
@@ -2033,8 +2067,11 @@
           : `<div class="no-photo">Photo coming soon</div>`;
 
         let actionHtml = '';
+        const onDepop = isDepop(p);
         if (p.status === 'for_sale' && isSoldOut) {
-          actionHtml = `<button class="card-action voted" disabled>${p.made_to_order ? 'Pre-orders full' : 'Sold Out'}</button>`;
+          actionHtml = `<button class="card-action voted" disabled>${onDepop ? 'Sold' : (p.made_to_order ? 'Pre-orders full' : 'Sold Out')}</button>`;
+        } else if (p.status === 'for_sale' && onDepop) {
+          actionHtml = `<a class="card-action depop" href="${escAttr(p.depop_url)}" target="_blank" rel="noopener">Buy on Depop</a>`;
         } else if (p.status === 'for_sale' && hasVariants) {
           actionHtml = `<button class="card-action buy" data-action="select" data-id="${p.id}">Pick a size</button>`;
         } else if (p.status === 'for_sale') {
@@ -2057,7 +2094,7 @@
           </div>
           <div class="card-body">
             <div class="card-name">${escAttr(p.name)}</div>
-            <div class="card-meta">${escAttr(p.category || '')}</div>
+            <div class="card-meta">${escAttr([p.category, p.depop_size ? 'Size ' + p.depop_size : ''].filter(Boolean).join(', '))}</div>
             ${p.status === 'for_sale' && p.price ? `<div class="card-price">${priceHtml(p)}</div>` : ''}
             ${p.status === 'for_sale' && p.made_to_order ? `<div class="card-made">Made for you. Ships in ${leadText(p)}.${p.mto_left != null && p.mto_left > 0 ? ' ' + p.mto_left + (p.mto_left === 1 ? ' spot left.' : ' spots left.') : ''}</div>` : ''}
             ${actionHtml}
@@ -2117,7 +2154,8 @@
     renderThisCatalog();
   }
 
-  ['clothing', 'art', 'zines'].forEach(shopKey => initShopCatalog(shopKey));
+  // Free tab has no catalog. Anything for sale that is not clothing goes in Art.
+  ['clothing', 'art'].forEach(shopKey => initShopCatalog(shopKey));
 
   // Coming back from Stripe: on-page note instead of a popup, bag cleared
   // after a real order, and the ?checkout bit removed so a refresh doesn't

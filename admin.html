@@ -424,6 +424,7 @@
       <a href="#sec-goals">Goals</a>
       <a href="#sec-cheatsheet">Pricing Cheat Sheet</a>
       <a href="#sec-reference">Reference Library</a>
+      <a href="#sec-depop">Depop</a>
       <a href="#sec-products">Products</a>
       <a href="#sec-pins">Pins</a>
       <a href="#sec-crosslist"><span class="xlist-only">Cross-Listing</span><span class="xlist-off-only">Outside Sales</span></a>
@@ -841,6 +842,46 @@
       </div>
     </details>
 
+    <details class="admin-section" id="sec-depop">
+      <summary>Depop <span class="admin-section-hint">post on Depop, paste the link, it shows in the Clothing shop</span></summary>
+      <div class="admin-section-body">
+        <div class="how-to-box">
+          <strong>How it works</strong>
+          1. Post the piece on Depop first. 2. In the Depop app tap Share on the listing, then Copy Link. 3. Paste it below and tap Fill From Depop. Name, price, size and photo fill in on their own. If Depop blocks it, type the fields yourself. 4. Tap Add To Shop. It shows in Clothing with a Buy on Depop button. When it sells on Depop, tap Sold below.
+        </div>
+        <div class="admin-form">
+          <label for="dpUrl">Depop listing link</label>
+          <div style="display:flex; gap:8px;">
+            <input type="url" id="dpUrl" placeholder="https://depop.app.link/... or depop.com/products/..." style="flex:1;" inputmode="url" autocomplete="off">
+            <button type="button" class="admin-submit" id="dpFill" style="margin:0; width:auto; padding:10px 14px; white-space:nowrap;">Fill From Depop</button>
+          </div>
+          <p class="admin-note" id="dpFillNote"></p>
+          <p class="admin-error" id="dpFillErr"></p>
+
+          <label for="dpName">Name</label>
+          <input type="text" id="dpName" placeholder="e.g. NOCIV Black Tee, hand printed">
+          <div class="admin-form-row">
+            <div><label for="dpPrice">Price ($, same as Depop)</label><input type="number" id="dpPrice" step="0.01" min="0" inputmode="decimal" placeholder="15.00"></div>
+            <div><label for="dpSize">Size</label><input type="text" id="dpSize" placeholder="M" maxlength="12" autocapitalize="characters"></div>
+          </div>
+          <label for="dpCategory">Type</label>
+          <input type="text" id="dpCategory" list="categoryOptions" placeholder="Tee" value="Tee">
+          <label for="dpDesc">Description (optional)</label>
+          <textarea id="dpDesc" rows="3" placeholder="Shown when someone taps the piece"></textarea>
+          <label for="dpPhoto">Photo</label>
+          <img id="dpPhotoPrev" alt="" style="display:none; width:120px; height:120px; object-fit:cover; border:1px solid #111; margin-bottom:6px;">
+          <input type="file" id="dpPhoto" accept="image/*">
+          <div class="field-hint">Fill From Depop grabs the main photo. Pick a file here only to use a different one.</div>
+          <button type="button" class="admin-submit" id="dpSave">Add To Shop</button>
+          <p class="admin-note" id="dpSaveNote"></p>
+          <p class="admin-error" id="dpSaveErr"></p>
+        </div>
+        <h3 style="margin:18px 0 8px;">On the site from Depop</h3>
+        <div id="dpList"><p class="field-hint">Loading...</p></div>
+        <p class="field-hint" style="margin-top:10px;">Your Depop shop: <a href="https://www.depop.com/nociv/" target="_blank" rel="noopener">depop.com/nociv</a></p>
+      </div>
+    </details>
+
     <details class="admin-section" id="sec-products">
       <summary>Products</summary>
       <div class="admin-section-body">
@@ -917,8 +958,7 @@
               <label for="pShop">Shop (which tab it shows on)</label>
               <select id="pShop">
                 <option value="clothing">Clothing</option>
-                <option value="zines">Zines</option>
-                <option value="art">Art</option>
+                <option value="art">Art (zines in print, pins, prints, kits, anything not clothing)</option>
               </select>
             </div>
             <div>
@@ -1169,7 +1209,7 @@
           <label for="albumImage">Add a photo</label>
           <input type="file" id="albumImage" accept="image/*">
           <label for="albumShop">Show it on</label>
-          <select id="albumShop"><option value="clothing">Clothing (NOW + photo album)</option><option value="art">Art (NOW story, then Earlier)</option><option value="zines">Zines (NOW story, then Earlier)</option></select>
+          <select id="albumShop"><option value="clothing">Clothing (NOW + photo album)</option><option value="art">Art (NOW story, then Earlier)</option><option value="zines">Free (NOW story, then Earlier)</option></select>
           <label for="albumCaption">Caption (optional)</label>
           <input type="text" id="albumCaption" placeholder="e.g. Cutting the first pattern piece">
           <button class="admin-submit" id="addAlbumBtn">Add to Album</button>
@@ -1516,7 +1556,7 @@
 <script src="crop.js"></script>
 <script src="pin-sheets.js?v=4"></script>
 <script src="design-admin.js?v=1"></script>
-<script src="admin-home.js?v=11"></script>
+<script src="admin-home.js?v=12"></script>
 <script src="admin-attention.js?v=5"></script>
 <script src="admin-casezero.js?v=2"></script>
 <script src="admin-push.js?v=1"></script>
@@ -1524,6 +1564,7 @@
 <script src="admin-rea.js?v=1"></script>
 <script src="admin-orders.js?v=2"></script>
 <script src="admin-lulu.js?v=3"></script>
+<script src="admin-depop.js?v=1"></script>
 <script>
   const loginBox = document.getElementById('loginBox');
   const dashboard = document.getElementById('dashboard');
@@ -3049,7 +3090,7 @@
         <div style="display:flex; gap:8px; margin-bottom:10px;">
           <select class="edit-shop" style="flex:1; padding:6px;">
             <option value="clothing" ${p.shop === 'clothing' ? 'selected' : ''}>Clothing</option>
-            <option value="zines" ${p.shop === 'zines' ? 'selected' : ''}>Zines</option>
+            ${p.shop === 'zines' ? '<option value="zines" selected>Zines (old, move to Art)</option>' : ''}
             <option value="art" ${p.shop === 'art' ? 'selected' : ''}>Art</option>
           </select>
           <input type="text" class="edit-category" list="categoryOptions" value="${escapeAttr(p.category)}" style="flex:1; padding:6px;">

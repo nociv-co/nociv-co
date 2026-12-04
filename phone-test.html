@@ -50,11 +50,17 @@
 
 <script>
 // ===== THE TEST LIST. Claude rewrites this block after every delivery. Keep each test to a few taps. =====
-var BATCH = '2026-11-16 case zero face on any case';
+var BATCH = '2026-12-04 depop shop';
 var TESTS = [
-  { id: 'czlid', title: 'Case Zero: a face, arms, legs and a handle on a case with a lid', where: 'Tools, Case Zero, Builder',
-    steps: ['Close the site fully and reopen it. Open the builder, Make something known, Beat maker. On Body, Shape, pick Case Zero (the one with a lid).', 'Tap PARTS at the top, then Face, arms, legs. The closed case shows, and Goes on says The lid.', 'Put a finger on Eye, oval and drag it up onto the lid. Do a second eye. Swipe the row sideways and drag a Smile on.', 'Tap Arm twice and Leg twice. Drag one arm somewhere else. Tap it, then Turn right.', 'Swipe the row to the end, drag Handle on, tap Turn right twice.', 'Tap Inside, then The lid again. Drag the empty space to spin the case.', 'Go to Body, Finish, Files, Make my files.'],
-    expect: 'Pieces follow your finger and stay where you drop them. The case does not jump when you pick a piece. On the lid the face reads the right way round and the legs point down. Inside shows the open base with no lid. The files list has a Lid glue-on piece only if you made something Raised. Everywhere it says electronics, not parts, for buttons, screens and the brain.' }
+  { id: 'dpbtn', title: 'Shop: the Depop button on Clothing', where: 'Shop, Clothing',
+    steps: ['Close the site fully and reopen it. Go to Shop. Clothing is open.', 'Look above the filter boxes.', 'Tap the Shop: Online (Depop) button.'],
+    expect: 'The button says (DEPOP), not (VINTED), and floats with a soft shadow under it. It dips a little when you press it. It opens your Depop shop (nociv) in a new tab.' },
+  { id: 'dpfree', title: 'Shop: Zines tab is now Free', where: 'Shop',
+    steps: ['Tap the third tab.'],
+    expect: 'It says Free. Your free zines are there and open the reader like before. No product boxes or filters on this tab.' },
+  { id: 'dpadd', title: 'Admin: add a Depop piece', where: 'Admin, Depop',
+    steps: ['First paste backend/supabase-migration-depop.sql in Supabase SQL and run it.', 'Post a piece on Depop. In the Depop app tap Share, Copy Link.', 'Admin, open Depop, paste the link, tap Fill From Depop.', 'Fix anything that is missing, tap Add To Shop.', 'Go to Shop, Clothing. Tap the piece, then Buy on Depop.', 'Back in Admin, Depop, tap Sold on it. Reload the shop.'],
+    expect: 'Name, price, size and photo fill in (if Depop blocks it, the red note says so and you type them). The piece shows in Clothing with a black Buy on Depop button that opens that exact listing. After Sold, the card says Sold. Tell Claude exactly which fields filled in.' }
 ];
 // ===== end of list =====
 
