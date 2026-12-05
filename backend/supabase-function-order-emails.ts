@@ -169,13 +169,13 @@ function render(o: any, status: string, m: Msg): { text: string; html: string } 
       return `<td style="padding:0 2px;text-align:center;vertical-align:top"><div style="height:8px;background:${bg};border-radius:4px"></div><div style="font:700 11px/1.3 Helvetica,Arial,sans-serif;color:${now ? '#c8412f' : (done ? '#1a1a1a' : '#8a857a')};margin-top:6px;text-transform:uppercase;letter-spacing:.04em">${esc(label)}</div></td>`;
     }).join('')}</tr></table>`;
   const body = m.lines.filter(Boolean).map((l) => l === '' ? '' : `<p style="margin:0 0 12px;font:16px/1.5 Helvetica,Arial,sans-serif;color:#1a1a1a;white-space:pre-line">${esc(l).replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1" style="color:#c8412f">$1</a>')}</p>`).join('');
-  const html = `<div style="background:#e9e6df;padding:24px 12px"><div style="max-width:520px;margin:0 auto;background:#fff;border:2px solid #1a1a1a;padding:22px">
-<div style="font:900 13px Helvetica,Arial,sans-serif;letter-spacing:.14em;background:#1a1a1a;color:#fff;display:inline-block;padding:4px 10px">NOCIV</div>
+  const html = `<div style="display:none;max-height:0;overflow:hidden">${esc(m.headline)} Order #${esc(o.id)}.</div><div style="background:#e9e6df;padding:24px 12px"><div style="max-width:520px;margin:0 auto;background:#fff;border:2px solid #1a1a1a;padding:22px">
+<table role="presentation" cellspacing="0" cellpadding="0" style="border-collapse:collapse"><tr><td style="padding:0 12px 0 0;vertical-align:middle"><img src="https://nociv.co/email/logo.png" width="56" height="56" alt="NOCIV" style="display:block;border:0;border-radius:12px"></td><td style="vertical-align:middle"><div style="font:900 15px Helvetica,Arial,sans-serif;letter-spacing:.14em;color:#1a1a1a">NOCIV.CO</div><div style="font:12px Helvetica,Arial,sans-serif;color:#6b665c;margin-top:2px">Nothing Of Civilization. Phoenix, AZ</div></td></tr></table>
 <h1 style="font:900 26px/1.15 Helvetica,Arial,sans-serif;margin:16px 0 4px;color:#1a1a1a">${esc(m.headline)}</h1>
 <div style="font:13px Helvetica,Arial,sans-serif;color:#6b665c">Order #${esc(o.id)}</div>${bar}
 <div style="margin-top:16px">${body}</div>
 <p style="margin:20px 0"><a href="${link}" style="display:inline-block;background:#c8412f;color:#fff;text-decoration:none;font:900 14px Helvetica,Arial,sans-serif;letter-spacing:.08em;text-transform:uppercase;padding:14px 22px">See where your order is</a></p>
-<p style="margin:0;font:13px/1.5 Helvetica,Arial,sans-serif;color:#6b665c">Reply to this email if you have any questions.<br>NOCIV.CO, Nothing Of Civilization</p></div></div>`;
+<p style="margin:0;padding-top:14px;border-top:1px solid #d9d3c4;font:12px/1.5 Helvetica,Arial,sans-serif;color:#6b665c">Questions about your order? Just reply to this email, it comes straight to me.<br>NOCIV.CO, Nothing Of Civilization. Phoenix, AZ</p></div></div>`;
   return { text, html };
 }
 

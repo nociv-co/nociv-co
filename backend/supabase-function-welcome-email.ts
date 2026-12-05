@@ -42,15 +42,15 @@ Deno.serve(async (req) => {
     if (!to.includes('@')) return json({ sent: false, reason: 'no email (phone signup)' });
 
     const code = String(row.code);
-    const text = `You're on the list.\n\nFree shipping on your first order:\n\n${code}\n\nOne use. Put it in at checkout.\n\nShop: ${SITE}/shop\n\nWe only tell you where and when. No ads, no algorithms, just word of mouth.\n\nNOCIV.CO, Nothing Of Civilization`;
-    const html = `<div style="background:#e9e6df;padding:24px 12px"><div style="max-width:520px;margin:0 auto;background:#fff;border:2px solid #1a1a1a;padding:22px">
-<div style="font:900 13px Helvetica,Arial,sans-serif;letter-spacing:.14em;background:#1a1a1a;color:#fff;display:inline-block;padding:4px 10px">NOCIV</div>
+    const text = `You're on the list.\n\nFree shipping on your first order:\n\n${code}\n\nOne use. Put it in at checkout.\n\nShop: ${SITE}/shop\n\nWe only tell you where and when. No ads, no algorithms, just word of mouth.\n\nNOCIV.CO, Nothing Of Civilization. Phoenix, AZ\n\nYou got this because you joined the list at nociv.co. Not you, or want off the list? Just reply and we will take you off.`;
+    const html = `<div style="display:none;max-height:0;overflow:hidden">Your one use free shipping code is inside.</div><div style="background:#e9e6df;padding:24px 12px"><div style="max-width:520px;margin:0 auto;background:#fff;border:2px solid #1a1a1a;padding:22px">
+<table role="presentation" cellspacing="0" cellpadding="0" style="border-collapse:collapse"><tr><td style="padding:0 12px 0 0;vertical-align:middle"><img src="https://nociv.co/email/logo.png" width="56" height="56" alt="NOCIV" style="display:block;border:0;border-radius:12px"></td><td style="vertical-align:middle"><div style="font:900 15px Helvetica,Arial,sans-serif;letter-spacing:.14em;color:#1a1a1a">NOCIV.CO</div><div style="font:12px Helvetica,Arial,sans-serif;color:#6b665c;margin-top:2px">Nothing Of Civilization. Phoenix, AZ</div></td></tr></table>
 <h1 style="font:900 26px/1.15 Helvetica,Arial,sans-serif;margin:16px 0 8px;color:#1a1a1a">You're on the list.</h1>
 <p style="margin:0 0 14px;font:16px/1.5 Helvetica,Arial,sans-serif;color:#1a1a1a">Free shipping on your first order:</p>
 <div style="border:2px dashed #1a1a1a;padding:14px;text-align:center;font:900 26px Helvetica,Arial,sans-serif;letter-spacing:.12em;color:#1a1a1a">${esc(code)}</div>
 <p style="margin:10px 0 18px;font:14px/1.5 Helvetica,Arial,sans-serif;color:#6b665c">One use. Put it in at checkout.</p>
 <p style="margin:0 0 20px"><a href="${SITE}/shop" style="display:inline-block;background:#c8412f;color:#fff;text-decoration:none;font:900 14px Helvetica,Arial,sans-serif;letter-spacing:.08em;text-transform:uppercase;padding:14px 22px">Shop with it</a></p>
-<p style="margin:0;font:13px/1.5 Helvetica,Arial,sans-serif;color:#6b665c">We only tell you where and when. No ads, no algorithms, just word of mouth.<br>NOCIV.CO, Nothing Of Civilization</p></div></div>`;
+<p style="margin:0 0 14px;font:14px/1.5 Helvetica,Arial,sans-serif;color:#1a1a1a">We only tell you where and when. No ads, no algorithms, just word of mouth.</p><p style="margin:0;padding-top:14px;border-top:1px solid #d9d3c4;font:12px/1.5 Helvetica,Arial,sans-serif;color:#6b665c">You got this because you joined the list at <a href="${SITE}" style="color:#6b665c">nociv.co</a>. Not you, or want off the list? Just reply to this email and we will take you off.</p></div></div>`;
 
     const res = await fetch('https://api.resend.com/emails', {
       method: 'POST',
@@ -59,7 +59,7 @@ Deno.serve(async (req) => {
         from: FROM,
         to: [to],
         ...(NOTIFY_EMAIL ? { reply_to: NOTIFY_EMAIL } : {}),
-        subject: 'You are on the list. Your free shipping code',
+        subject: 'Your free shipping code from NOCIV',
         text,
         html,
       }),
