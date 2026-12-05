@@ -161,7 +161,7 @@ function render(o: any, status: string, m: Msg): { text: string; html: string } 
   const link = `${SITE}/order.html?t=${o.tracking_token}`;
   const steps = o.shipping_method === 'pickup' ? PICKUP_STEPS : SHIP_STEPS;
   const idx = Math.max(0, steps.findIndex(([s]) => s === status));
-  const text = [m.headline, '', ...m.lines.filter((l) => l !== undefined), '', `See where your order is: ${link}`, '', 'Reply to this email if you have any questions.', '', 'NOCIV.CO', 'Nothing Of Civilization'].join('\n');
+  const text = [m.headline, '', ...m.lines.filter((l) => l !== undefined), '', `See where your order is: ${link}`, '', 'Questions about your order? Just reply to this email.', '', 'NOCIV.CO, Nothing Of Civilization. Phoenix, AZ'].join('\n');
   const bar = status === 'cancelled' || status === 'made' ? '' :
     `<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin:18px 0 6px;table-layout:fixed"><tr>${steps.map(([s, label], i) => {
       const done = i < idx, now = i === idx;
