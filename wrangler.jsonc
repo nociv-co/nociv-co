@@ -1,0 +1,11 @@
+// Cloudflare settings for nociv.co (Workers with static assets).
+// Cloudflare runs "bash build.sh", which puts the public site in _site,
+// then "npx wrangler deploy" publishes _site. No server code, files only.
+{
+  "name": "nociv",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "./_site",
+    "not_found_handling": "404-page"
+  }
+}

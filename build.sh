@@ -8,5 +8,6 @@ rm -rf _site
 mkdir -p _site
 tar --exclude=./.git --exclude=./.github --exclude=./backend --exclude=./_site \
     --exclude=./README.md --exclude=./build.sh --exclude=./CNAME \
+    --exclude=./wrangler.jsonc --exclude=./.gitignore --exclude=./.wrangler \
     -cf - . | tar -xf - -C _site
 echo "Built _site with $(find _site -type f | wc -l) files"
