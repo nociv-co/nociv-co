@@ -2,7 +2,7 @@
 // Pages and data: network first, so you always get the newest. If there is no signal, you get the saved copy.
 // Tools: every creator tool is saved on the phone when the app is added to the home screen, so they work with no signal.
 // It never touches Supabase, Stripe or any other site, only files from nociv.co.
-var CACHE = 'nociv-v85';
+var CACHE = 'nociv-v86';
 var TOOLS = [
   '/card/fonts/abrilfatface.woff',
   '/card/fonts/anton.woff',
@@ -61,11 +61,17 @@ var TOOLS = [
   '/img/signifier-mural.webp',
   '/icons/shop-192.png'
 ];
+// Cloudflare Pages sends /page.html on to /page. iPhones refuse a saved copy that was
+// redirected, so every copy is saved as a plain, unredirected response.
+function clean(res) {
+  if (!res || !res.redirected) return Promise.resolve(res);
+  return res.blob().then(function (b) { return new Response(b, { status: res.status, statusText: res.statusText, headers: res.headers }); });
+}
 self.addEventListener('install', function (e) {
   e.waitUntil(caches.open(CACHE).then(function (c) {
-    return c.add('/offline.html').then(function () {
+    return fetch('/offline.html', { cache: 'reload' }).then(clean).then(function (r) { if (r && r.ok) return c.put('/offline.html', r); }).catch(function () {}).then(function () {
       // Save the tools. One missing file must not stop the rest, so each one is tried alone.
-      return Promise.all(TOOLS.map(function (u) { return fetch(u, { cache: 'reload' }).then(function (r) { if (r && r.ok) return c.put(u, r); }).catch(function () {}); }));
+      return Promise.all(TOOLS.map(function (u) { return fetch(u, { cache: 'reload' }).then(function (r) { if (r && r.ok) return clean(r).then(function (x) { return c.put(u, x); }); }).catch(function () {}); }));
     });
   }).then(function () { return self.skipWaiting(); }));
 });
@@ -81,7 +87,7 @@ self.addEventListener('fetch', function (e) {
   var d = r.destination;
   if (d === 'image' || d === 'font') {
     e.respondWith(saved().then(function (hit) {
-      var net = fetch(r).then(function (res) { if (res && res.ok) { var copy = res.clone(); caches.open(CACHE).then(function (c) { c.put(r.url.split('#')[0], copy); }); } return res; }).catch(function () { return hit || Response.error(); });
+      var net = fetch(r).then(function (res) { if (res && res.ok) { var copy = res.clone(); clean(copy).then(function (x) { return caches.open(CACHE).then(function (c) { return c.put(r.url.split('#')[0], x); }); }).catch(function () {}); } return res; }).catch(function () { return hit || Response.error(); });
       if (hit) { e.waitUntil(net.catch(function () {})); return hit; }
       return net;
     }));
@@ -93,7 +99,7 @@ self.addEventListener('fetch', function (e) {
     var t = setTimeout(function () { saved().then(function (hit) { if (hit && !done) { done = true; resolve(hit); } }); }, 3000);
     fetch(r).then(function (res) {
       clearTimeout(t);
-      if (res && res.ok && keepable(r)) { var copy = res.clone(); caches.open(CACHE).then(function (c) { c.put(r.url.split('#')[0], copy); }); }
+      if (res && res.ok && keepable(r)) { var copy = res.clone(); clean(copy).then(function (x) { return caches.open(CACHE).then(function (c) { return c.put(r.url.split('#')[0], x); }); }).catch(function () {}); }
       if (!done) { done = true; resolve(res); }
     }).catch(function () {
       clearTimeout(t);
