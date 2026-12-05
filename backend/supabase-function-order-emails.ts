@@ -28,7 +28,8 @@
 
 const RESEND_API_KEY = Deno.env.get('RESEND_API_KEY') || '';
 const NOTIFY_EMAIL = Deno.env.get('NOTIFY_EMAIL') || '';
-const FROM = Deno.env.get('CUSTOMER_FROM') || Deno.env.get('PICKUP_FROM') || '';
+// Falls back to orders@nociv.co (nociv.co is verified in Resend; the welcome email sends from it).
+const FROM = Deno.env.get('CUSTOMER_FROM') || Deno.env.get('PICKUP_FROM') || 'NOCIV <orders@nociv.co>';
 const SITE = (Deno.env.get('SITE_URL') || 'https://nociv.co').replace(/\/$/, '');
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL') || '';
 const SERVICE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') || '';
@@ -197,7 +198,7 @@ async function ownerEmail(o: any): Promise<string | null> {
     : (o.source === 'in_person' ? 'Handed over in person' : `Ship it${o.shipping_paid ? ` (they paid ${money(o.shipping_paid)} shipping)` : ''}`);
   const mto = o.made_to_order ? `\nMADE TO ORDER. ${o.due_date ? 'Make it and ship it by ' + dueText(o) + '.' : 'Check the made to order queue.'}\n` : '';
   const text = `A new order just came in.\n\n${itemLines(o)}\n${mto}\nTotal paid: ${amount}\nHow it gets to them: ${method}\nSource: ${o.source === 'in_person' ? 'In-Person (Tap to Pay)' : 'Online checkout'}\nCustomer email: ${o.customer_email || 'no email on file'}\n\nOpen Admin, Recent Orders, and tap the button on the order to move it along. Your customer gets a note at each step.`;
-  return await send('NOCIV Orders <onboarding@resend.dev>', NOTIFY_EMAIL,
+  return await send(FROM.replace(/^[^<]*</, 'NOCIV Orders <'), NOTIFY_EMAIL,
     `New order: ${headline}, ${amount}${o.shipping_method === 'pickup' ? ', PICKUP' : ''}${o.made_to_order ? ', MADE TO ORDER' : ''}`, text, undefined, o.customer_email || undefined);
 }
 
