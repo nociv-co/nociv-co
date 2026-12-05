@@ -29,7 +29,10 @@
 const RESEND_API_KEY = Deno.env.get('RESEND_API_KEY') || '';
 const NOTIFY_EMAIL = Deno.env.get('NOTIFY_EMAIL') || '';
 // Falls back to orders@nociv.co (nociv.co is verified in Resend; the welcome email sends from it).
-const FROM = Deno.env.get('CUSTOMER_FROM') || Deno.env.get('PICKUP_FROM') || 'NOCIV <orders@nociv.co>';
+const FROM_RAW = Deno.env.get('CUSTOMER_FROM') || Deno.env.get('PICKUP_FROM') || 'NOCIV <orders@nociv.co>';
+// Always show the sender as NOCIV.CO, whatever name the secret carries.
+const FROM_ADDR = (FROM_RAW.match(/<([^>]+)>/)?.[1] || FROM_RAW).trim();
+const FROM = `NOCIV.CO <${FROM_ADDR}>`;
 const SITE = (Deno.env.get('SITE_URL') || 'https://nociv.co').replace(/\/$/, '');
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL') || '';
 const SERVICE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') || '';
@@ -41,8 +44,8 @@ const corsHeaders = {
 const json = (o: unknown, status = 200) => new Response(JSON.stringify(o), { status, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
 
 const ALL_STATUSES = ['new', 'processing', 'label_printed', 'shipped', 'delivered', 'ready_pickup', 'picked_up', 'cancelled'];
-const SHIP_STEPS: [string, string][] = [['new', 'Order placed'], ['processing', 'Getting it ready'], ['label_printed', 'Label made'], ['shipped', 'On the way'], ['delivered', 'Delivered']];
-const PICKUP_STEPS: [string, string][] = [['new', 'Order placed'], ['processing', 'Getting it ready'], ['ready_pickup', 'Ready for pickup'], ['picked_up', 'Picked up']];
+const SHIP_STEPS: [string, string][] = [['new', 'Placed'], ['processing', 'Packing'], ['label_printed', 'Label'], ['shipped', 'Shipped'], ['delivered', 'Delivered']];
+const PICKUP_STEPS: [string, string][] = [['new', 'Placed'], ['processing', 'Packing'], ['ready_pickup', 'Ready'], ['picked_up', 'Picked up']];
 
 const esc = (s: unknown) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const money = (n: unknown) => (n === null || n === undefined || n === '') ? null : '$' + Number(n).toFixed(2);
@@ -166,7 +169,7 @@ function render(o: any, status: string, m: Msg): { text: string; html: string } 
     `<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin:18px 0 6px;table-layout:fixed"><tr>${steps.map(([s, label], i) => {
       const done = i < idx, now = i === idx;
       const bg = now ? '#c8412f' : (done ? '#1a1a1a' : '#d9d3c4');
-      return `<td style="padding:0 2px;text-align:center;vertical-align:top"><div style="height:8px;background:${bg};border-radius:4px"></div><div style="font:700 11px/1.3 Helvetica,Arial,sans-serif;color:${now ? '#c8412f' : (done ? '#1a1a1a' : '#8a857a')};margin-top:6px;text-transform:uppercase;letter-spacing:.04em">${esc(label)}</div></td>`;
+      return `<td style="padding:0 2px;text-align:center;vertical-align:top"><div style="height:8px;background:${bg};border-radius:4px"></div><div style="font:700 10px/1.3 Helvetica,Arial,sans-serif;color:${now ? '#c8412f' : (done ? '#1a1a1a' : '#8a857a')};margin-top:6px;text-transform:uppercase;letter-spacing:0;word-break:keep-all;overflow-wrap:normal;hyphens:none">${esc(label)}</div></td>`;
     }).join('')}</tr></table>`;
   const body = m.lines.filter(Boolean).map((l) => l === '' ? '' : `<p style="margin:0 0 12px;font:16px/1.5 Helvetica,Arial,sans-serif;color:#1a1a1a;white-space:pre-line">${esc(l).replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1" style="color:#c8412f">$1</a>')}</p>`).join('');
   const html = `<div style="display:none;max-height:0;overflow:hidden">${esc(m.headline)} Order #${esc(o.id)}.</div><div style="background:#e9e6df;padding:24px 12px"><div style="max-width:520px;margin:0 auto;background:#fff;border:2px solid #1a1a1a;padding:22px">
@@ -198,7 +201,7 @@ async function ownerEmail(o: any): Promise<string | null> {
     : (o.source === 'in_person' ? 'Handed over in person' : `Ship it${o.shipping_paid ? ` (they paid ${money(o.shipping_paid)} shipping)` : ''}`);
   const mto = o.made_to_order ? `\nMADE TO ORDER. ${o.due_date ? 'Make it and ship it by ' + dueText(o) + '.' : 'Check the made to order queue.'}\n` : '';
   const text = `A new order just came in.\n\n${itemLines(o)}\n${mto}\nTotal paid: ${amount}\nHow it gets to them: ${method}\nSource: ${o.source === 'in_person' ? 'In-Person (Tap to Pay)' : 'Online checkout'}\nCustomer email: ${o.customer_email || 'no email on file'}\n\nOpen Admin, Recent Orders, and tap the button on the order to move it along. Your customer gets a note at each step.`;
-  return await send(FROM.replace(/^[^<]*</, 'NOCIV Orders <'), NOTIFY_EMAIL,
+  return await send(`NOCIV.CO Orders <${FROM_ADDR}>`, NOTIFY_EMAIL,
     `New order: ${headline}, ${amount}${o.shipping_method === 'pickup' ? ', PICKUP' : ''}${o.made_to_order ? ', MADE TO ORDER' : ''}`, text, undefined, o.customer_email || undefined);
 }
 

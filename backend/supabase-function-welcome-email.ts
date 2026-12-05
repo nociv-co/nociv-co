@@ -7,7 +7,9 @@
 
 const RESEND_API_KEY = Deno.env.get('RESEND_API_KEY') || '';
 const NOTIFY_EMAIL = Deno.env.get('NOTIFY_EMAIL') || '';
-const FROM = Deno.env.get('CUSTOMER_FROM') || Deno.env.get('PICKUP_FROM') || 'NOCIV <orders@nociv.co>';
+const FROM_RAW = Deno.env.get('CUSTOMER_FROM') || Deno.env.get('PICKUP_FROM') || 'NOCIV <orders@nociv.co>';
+const FROM_ADDR = (FROM_RAW.match(/<([^>]+)>/)?.[1] || FROM_RAW).trim();
+const FROM = `NOCIV.CO <${FROM_ADDR}>`;
 const SITE = (Deno.env.get('SITE_URL') || 'https://nociv.co').replace(/\/$/, '');
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL') || '';
 const SERVICE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') || '';
@@ -59,7 +61,7 @@ Deno.serve(async (req) => {
         from: FROM,
         to: [to],
         ...(NOTIFY_EMAIL ? { reply_to: NOTIFY_EMAIL } : {}),
-        subject: 'Your free shipping code from NOCIV',
+        subject: 'Your free shipping code from NOCIV.CO',
         text,
         html,
       }),
