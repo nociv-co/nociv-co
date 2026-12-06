@@ -251,7 +251,7 @@ Deno.serve(async (req) => {
         return reply({ error: `Pins come in packs of 3 or 6 now. Remove ${name} and pick a Pin Pack.` }, 400);
       }
       if (product.status !== "for_sale") return reply({ error: `${name} isn't for sale right now.` }, 400);
-      if (!product.stripe_price_id) return reply({ error: `${name} isn't set up for checkout yet.` }, 400);
+      if (!product.stripe_price_id && !(Number(product.price) > 0)) return reply({ error: `${name} isn't set up for checkout yet.` }, 400);
 
       const sizes = variantsByProduct.get(line.productId) ?? [];
       let variant: any = null;
@@ -406,7 +406,26 @@ Deno.serve(async (req) => {
     }
     let couponId: string | null = wantsCoupon ? (codeRow.stripe_coupon_id || await makeCoupon()) : null;
 
-    const lineItems: any[] = checked.map((c) => ({ price: c.product.stripe_price_id, quantity: c.line.quantity }));
+    // Uses the saved Stripe price when it exists. If it does not (no price saved, or a
+    // price made with the test keys while the site now runs on live keys), the price
+    // set in Admin is sent instead, so switching test to live never breaks checkout.
+    const inlinePrice = (c: { line: CartLine; product: any; variant: any | null }) => ({
+      price_data: {
+        currency: "usd",
+        unit_amount: toCents(Number(c.product.price)),
+        product_data: {
+          name: String(c.product.name || "NOCIV item").slice(0, 250),
+          ...(c.variant?.size ? { description: `Size: ${c.variant.size}` } : {}),
+          ...(c.product.image_url && /^https:\/\//.test(c.product.image_url) ? { images: [c.product.image_url] } : {}),
+        },
+      },
+      quantity: c.line.quantity,
+    });
+    let useInline = false;
+    const productLines = () => checked.map((c) => (!useInline && c.product.stripe_price_id)
+      ? { price: c.product.stripe_price_id, quantity: c.line.quantity }
+      : inlinePrice(c));
+    const lineItems: any[] = [];
     for (const pl of packLines) {
       lineItems.push({
         price_data: {
@@ -420,7 +439,7 @@ Deno.serve(async (req) => {
 
     const params = (coupon: string | null): any => ({
       mode: "payment",
-      line_items: lineItems,
+      line_items: [...productLines(), ...lineItems],
       shipping_address_collection: { allowed_countries: ["US"] },
       shipping_options: shippingOptions,
       ...(mtoDays ? { custom_text: { submit: { message: `Made to order. We make it after you order, so it ships in ${leadPhrase(mtoDays)}.` } } } : {}),
@@ -441,16 +460,22 @@ Deno.serve(async (req) => {
       },
     });
 
-    let session;
-    try {
-      session = await stripe.checkout.sessions.create(params(couponId));
-    } catch (e: any) {
-      // A saved coupon from the test (sandbox) keys won't exist on live keys. Make a new one.
-      if (couponId && (e?.code === "resource_missing" || /coupon/i.test(String(e?.message)))) {
-        couponId = await makeCoupon();
+    // Test and live keys do not share prices or coupons. If Stripe says a saved one is
+    // missing, fix that one thing and try again (at most once for each).
+    let session: any = null;
+    let fixedCoupon = false;
+    for (let attempt = 0; attempt < 3 && !session; attempt++) {
+      try {
         session = await stripe.checkout.sessions.create(params(couponId));
-      } else throw e;
+      } catch (e: any) {
+        const msg = String(e?.message ?? "");
+        const param = String(e?.param ?? "");
+        if (!useInline && (/price/i.test(param) || /no such price/i.test(msg))) { useInline = true; continue; }
+        if (couponId && !fixedCoupon && (/coupon|discount/i.test(param) || /coupon/i.test(msg))) { fixedCoupon = true; couponId = await makeCoupon(); continue; }
+        throw e;
+      }
     }
+    if (!session) throw new Error("Stripe did not make a checkout.");
 
     return reply({ url: session.url });
   } catch (err) {
