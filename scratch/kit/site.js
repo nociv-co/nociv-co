@@ -327,6 +327,34 @@ function vContact(t) {
 }
 
 
+
+/* ---------- Signup box: newsletter, new drops, sales. Posts straight to the person's email list app (Mailchimp or any form code), or links out. ---------- */
+function signupParse(raw) {
+  raw = String(raw || '').trim(); if (!raw) return null;
+  var am = raw.match(/action\s*=\s*["'](https:\/\/[^"']+)["']/i);
+  if (am) {
+    var act = am[1].replace(/&amp;/g, '&'), host = (act.match(/^https:\/\/([^\/]+)/) || [])[1] || '';
+    var fm = raw.match(/<input[^>]*type\s*=\s*["']email["'][^>]*>/i), nm = fm && fm[0].match(/name\s*=\s*["']([^"']+)["']/i);
+    var field = nm ? nm[1] : /list-manage\.com/i.test(host) ? 'EMAIL' : /kit\.com|convertkit/i.test(host) ? 'email_address' : 'email';
+    var hp = raw.match(/name\s*=\s*["'](b_[a-z0-9_]+)["']/i);
+    return { kind: 'form', action: act, field: field, trap: hp ? hp[1] : '', app: /list-manage\.com/i.test(host) ? 'Mailchimp' : host.replace(/^www\./, '') };
+  }
+  var lm = raw.match(/https:\/\/[^\s"'<>]+/i);
+  return lm ? { kind: 'link', url: lm[0] } : null;
+}
+function signupBox() {
+  var g = S.signup || {}; if (!g.on) return '';
+  var f = signupParse(g.code);
+  var title = g.title || 'Hear it first', line = g.text || 'New drops, sales and dates. No spam.';
+  var h = '<section class="su" aria-label="Sign up"><h2>' + esc(title) + '</h2><p>' + esc(line) + '</p>';
+  if (f && f.kind === 'form') h += '<form class="su-f" action="' + esc(f.action) + '" method="post" target="_blank"><label class="su-l" for="su-e">Email</label><input id="su-e" type="email" name="' + esc(f.field) + '" autocomplete="email" placeholder="you@email.com" required>' +
+    (f.trap ? '<div aria-hidden="true" style="position:absolute;left:-5000px"><input type="text" name="' + esc(f.trap) + '" tabindex="-1" value=""></div>' : '') + '<button type="submit" class="btn">' + esc(g.button || 'Sign up') + '</button></form>';
+  else if (f && f.kind === 'link') h += '<a class="btn" href="' + esc(f.url) + '" target="_blank" rel="noopener">' + esc(g.button || 'Sign up') + '</a>';
+  else if (S.email) h += '<a class="btn" href="mailto:' + esc(S.email) + '?subject=' + encodeURIComponent('Add me to the list') + '">' + esc(g.button || 'Sign up') + '</a>';
+  else return '';
+  return h + '</section>';
+}
+
 /* ---------- Book: services, hours and a way to book (a Cal.com link, or a request by email) ---------- */
 function vBook(t) {
   var items = (t.items || []).filter(function (x) { return x && x.title; });
@@ -419,6 +447,11 @@ function playToggle(b) {
 function vMissing() { return '<h1 class="ttl">Not found</h1><p class="intro">That page moved or never existed.</p><a class="btn" href="#/">Go home</a>'; }
 
 function render(r) {
+  var out = render1(r), g = S.signup || {};
+  if (r.tab && g.on && !r.item && (g.where === 'all' || r.tab.type === 'home')) out += signupBox();
+  return out;
+}
+function render1(r) {
   if (!r.tab) return vMissing();
   if (r.item && r.item !== '~' && LISTY[r.tab.type]) return vItem(r.tab, r);
   switch (r.tab.type) {
@@ -545,7 +578,7 @@ function start(data, images) {
    Menus, play buttons and photo thumbs still work. The studio opens the matching settings. ---------- */
 var PICK = true, LAST = null, BOX = null, HOV = null;
 var PASS = '.ss-p,.ss-n,.ss-dots,.ss-dots *,.tt,.bt,.panel a,.menu-btn,.back,.chip,.gal-th button,.trk-play,.lb,.lb *';
-var PICKABLE = '.svcs,.bk-box,.bk-steps,.vid,.prof,.hero-h,.hero-p,.hero-img,.card,.find,.log-e,.trk,.m-it,.lnk,.tile,.hero,.ttl,.intro,.prose,.page-img,.brand,.notice,.item,.gal,.feat .row-h,.links,.tracks,.empty';
+var PICKABLE = '.su,.svcs,.bk-box,.bk-steps,.vid,.prof,.hero-h,.hero-p,.hero-img,.card,.find,.log-e,.trk,.m-it,.lnk,.tile,.hero,.ttl,.intro,.prose,.page-img,.brand,.notice,.item,.gal,.feat .row-h,.links,.tracks,.empty';
 // which input in the studio a tapped element belongs to
 function fieldOf(el, t, isItem) {
   if (el.matches('.hero-h')) return 'headline';

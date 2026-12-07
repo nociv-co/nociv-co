@@ -249,6 +249,7 @@ function migrate(d) {
   if (!d.secondaryView) d.secondaryView = 'desktop';
   if (typeof d.enablePwa !== 'boolean') d.enablePwa = false;
   if (!d.tools || typeof d.tools !== 'object' || Array.isArray(d.tools)) d.tools = {};
+  if (!d.signup || typeof d.signup !== 'object') d.signup = { on: false, title: '', text: '', button: '', code: '', where: 'home' };
   ['customCss', 'customHead', 'customBody'].forEach(function (k) { if (typeof d[k] !== 'string') d[k] = ''; });
   return d;
 }
@@ -431,21 +432,25 @@ var TOOLS = {
   printify:   ['Printify', 'Print on demand', 'Tees, hoodies, mugs and more, printed and shipped when someone buys. No stock to hold.', 'https://printify.com/app/dashboard'],
   prodigi:    ['Prodigi', 'Print on demand', 'Art prints, canvas and framed pieces, printed and shipped for you.', 'https://dashboard.prodigi.com'],
   lulu:       ['Lulu', 'Print on demand', 'Books and zines printed one at a time, only when they sell.', 'https://www.lulu.com/account'],
+  mailchimp:  ['Mailchimp', 'Email list', 'Collects emails for news, new drops and sales, and sends your newsletter. Free for 250 contacts and 500 emails a month.', 'https://admin.mailchimp.com'],
+  mcf:        ['Amazon MCF', 'Warehouse ships for you (3PL)', 'Send your stock to Amazon warehouses and they pack and ship orders from your own site, in plain boxes. Pay per order plus storage.', 'https://supplychain.amazon.com/mcf'],
   shippo:     ['Shippo', 'Shipping labels', 'Cheaper USPS and UPS labels you print at home. Pay per label.', 'https://apps.goshippo.com']
 };
-var TOOL_GROUPS = [['Run your site', ['cloudflare', 'github']], ['Get paid and booked', ['stripe', 'cal']], ['Logins and email', ['supabase', 'resend']], ['Make and ship', ['printify', 'prodigi', 'lulu', 'shippo']]];
-var TOOL_FOR = { shop: ['cloudflare', 'stripe', 'shippo', 'printify'], bookstore: ['cloudflare', 'stripe', 'lulu'], food: ['cloudflare', 'stripe'], music: ['cloudflare', 'stripe', 'printify'],
-  book: ['cloudflare', 'cal', 'stripe'], event: ['cloudflare', 'stripe'], links: ['cloudflare'], archive: ['cloudflare', 'github'], software: ['cloudflare', 'github', 'stripe', 'supabase'],
+var TOOL_GROUPS = [['Run your site', ['cloudflare', 'github']], ['Get paid and booked', ['stripe', 'cal']], ['Email list and email', ['mailchimp', 'resend', 'supabase']], ['Make and ship', ['printify', 'prodigi', 'lulu', 'shippo', 'mcf']]];
+var TOOL_FOR = { shop: ['cloudflare', 'stripe', 'mailchimp', 'shippo'], bookstore: ['cloudflare', 'stripe', 'lulu', 'mailchimp'], food: ['cloudflare', 'stripe', 'mailchimp'], music: ['cloudflare', 'stripe', 'mailchimp', 'printify'],
+  book: ['cloudflare', 'cal', 'stripe', 'mailchimp'], event: ['cloudflare', 'stripe', 'mailchimp'], links: ['cloudflare', 'mailchimp'], archive: ['cloudflare', 'github'], software: ['cloudflare', 'github', 'stripe', 'supabase'],
   tool: ['cloudflare', 'github'], app: ['cloudflare', 'github', 'supabase'], community: ['cloudflare', 'supabase', 'resend'], dating: ['cloudflare', 'supabase', 'resend'] };
 var WORDS = [['Front end', 'What people see: your pages, colors and buttons. Everything this kit makes is front end.'],
   ['Back end', 'The hidden part that saves things: logins, orders, sign-ups. Only add one when you need it.'],
   ['Hosting', 'Where your site files live online, so anyone can open them. Cloudflare does this free.'],
   ['Domain', 'Your address, like yourname.com. Optional. Your free link works without one.'],
-  ['Print on demand', 'A printer makes and ships the item after it sells. Easy to start, smaller profit per piece.']];
+  ['Print on demand', 'A printer makes and ships the item after it sells. Easy to start, smaller profit per piece.'],
+  ['3PL', 'A warehouse that stores your stock and ships every order for you. You make it once, they handle the boxes.']];
 function toolCard(k, mine) {
   var T = TOOLS[k], P = 'tools.' + k;
   if (mine) return '<div class="tl mine"><div class="tl-h"><b>' + T[0] + '</b><small>' + T[1] + '</small><a class="sm" href="' + esc(/^https:\/\//i.test(D.tools[k] || '') ? D.tools[k] : T[3]) + '" target="_blank" rel="noopener">Open ↗</a><button type="button" class="ic" data-act="tdel" data-v="' + k + '" aria-label="Remove ' + T[0] + '">&times;</button></div>' +
-    fld('Your link <small class="opt">optional</small>', P, { type: 'url', mode: 'url', ph: T[3], help: 'Paste the exact page you use, like your project or store. Empty opens ' + T[0] + '.' }) + '</div>';
+    fld('Your link <small class="opt">optional</small>', P, { type: 'url', mode: 'url', ph: T[3], help: 'Paste the exact page you use, like your project or store. Empty opens ' + T[0] + '.' }) +
+    (k === 'mailchimp' ? '<p class="help">Signup box on your site: <b>' + (D.signup && D.signup.on ? (signupParse(D.signup.code) ? 'on and connected' : 'on, not connected yet') : 'off') + '</b></p><button type="button" class="sm" data-act="fix" data-v="info" data-f="signup.code">Set up the signup box</button>' : '') + '</div>';
   return '<div class="tl"><div class="tl-h"><b>' + T[0] + '</b><small>' + T[1] + '</small><button type="button" class="sm" data-act="tadd" data-v="' + k + '">+ I use this</button></div><p class="help">' + T[2] + '</p></div>';
 }
 function pTools() {
@@ -458,7 +463,7 @@ function pTools() {
     : '<p class="help">Nothing saved yet. Most sites only need one or two.</p>';
   if (sug.length) h += '<h3>Good for your site</h3>' + sug.map(function (k) { return toolCard(k, false); }).join('');
   if (rest.length) h += '<details class="fine"><summary>More free tools, if you grow into them</summary>' + rest.map(function (g) { return '<h3>' + g[0] + '</h3>' + g[1].map(function (k) { return toolCard(k, false); }).join(''); }).join('') +
-    '<p class="help"><b>Mind the shipping.</b> Each print on demand company ships from its own printer. A tee from one and a print from another arrive in two boxes, with two shipping charges. Price your shipping before you price your item.</p></details>';
+    '<p class="help"><b>Mind the shipping.</b> Each print on demand company ships from its own printer. A tee from one and a print from another arrive in two boxes, with two shipping charges. Price your shipping before you price your item.</p><p class="help"><b>When packing eats your week:</b> a 3PL (third party logistics) warehouse holds your stock and ships every order for you. Amazon MCF works for orders from your own site. Most 3PLs only pay off around a few hundred orders a month, and many have monthly minimums, so check before you send stock.</p></details>';
   h += '<details class="fine"><summary>Words worth knowing</summary><dl class="words">' + WORDS.map(function (w) { return '<dt>' + w[0] + '</dt><dd>' + w[1] + '</dd>'; }).join('') + '</dl></details>';
   h += '<p class="help">These links are saved in your site file, which anyone can open. Save normal links only, never passwords or secret keys.</p>';
   return h;
@@ -682,11 +687,37 @@ function tagsf(t, x, P) {
 function fulf(x) { return '<div class="g"><h3>How it is made</h3><div class="ch">' + FUL.map(function (o) { return '<button type="button" class="c' + ((x.ful || '') === o[0] ? ' on' : '') + '" data-act="ful" data-v="' + o[0] + '">' + o[1] + '</button>'; }).join('') + '</div><p class="help">Shows on the card and becomes a filter.</p></div>'; }
 function sizef(x) { return '<div class="g"><h3>Card size</h3><div class="ch">' + [['', 'Standard'], ['wide', 'Wide'], ['tall', 'Tall']].map(function (o) { return '<button type="button" class="c' + ((x.size || '') === o[0] ? ' on' : '') + '" data-act="isz" data-v="' + o[0] + '">' + o[1] + '</button>'; }).join('') + '</div><p class="help">Mix sizes to make the grid feel like a magazine.</p></div>'; }
 
+function signupParse(raw) {
+  raw = String(raw || '').trim(); if (!raw) return null;
+  var am = raw.match(/action\s*=\s*["'](https:\/\/[^"']+)["']/i);
+  if (am) {
+    var act = am[1].replace(/&amp;/g, '&'), host = (act.match(/^https:\/\/([^\/]+)/) || [])[1] || '';
+    var fm = raw.match(/<input[^>]*type\s*=\s*["']email["'][^>]*>/i), nm = fm && fm[0].match(/name\s*=\s*["']([^"']+)["']/i);
+    var field = nm ? nm[1] : /list-manage\.com/i.test(host) ? 'EMAIL' : /kit\.com|convertkit/i.test(host) ? 'email_address' : 'email';
+    var hp = raw.match(/name\s*=\s*["'](b_[a-z0-9_]+)["']/i);
+    return { kind: 'form', action: act, field: field, trap: hp ? hp[1] : '', app: /list-manage\.com/i.test(host) ? 'Mailchimp' : host.replace(/^www\./, '') };
+  }
+  var lm = raw.match(/https:\/\/[^\s"'<>]+/i);
+  return lm ? { kind: 'link', url: lm[0] } : null;
+}
+function signupf() {
+  var g = D.signup || {}, f = signupParse(g.code), st;
+  if (!g.code) st = D.email ? 'Nothing pasted yet. Until you connect a list, Sign up opens an email to you.' : 'Nothing pasted yet. Paste your form code or link below.';
+  else if (!f) st = 'That does not look like form code or a link. Paste the whole embed code, or your signup page link.';
+  else if (f.kind === 'form') st = '✓ Connected to ' + esc(f.app) + '. Emails go straight into your list.';
+  else st = '✓ Sign up opens ' + esc(f.url.replace(/^https:\/\//, '').slice(0, 40)) + '.';
+  return '<h3>Signup box</h3>' + chk('Show a signup box', 'signup.on') + '<p class="help">For a newsletter, new drops and sales. People type their email and it goes into your list.</p>' +
+    (g.on ? '<div class="ch">' + [['Hear it first', 'New drops, sales and dates. No spam.'], ['Get the drop first', 'Be first to know when new work drops.'], ['Sale alerts', 'Only when there is a sale. That is it.'], ['Newsletter', 'A short note now and then. What I am making and where I will be.']].map(function (o) {
+      return '<button type="button" class="c' + (g.title === o[0] ? ' on' : '') + '" data-act="sutitle" data-t="' + esc(o[0]) + '" data-x="' + esc(o[1]) + '">' + esc(o[0]) + '</button>'; }).join('') + '</div>' +
+      fld('Headline', 'signup.title', { max: 40, ph: 'Hear it first' }) + fld('Line under it', 'signup.text', { max: 120, ph: 'New drops, sales and dates. No spam.' }) + fld('Button words', 'signup.button', { max: 20, ph: 'Sign up' }) +
+      fld('Your list', 'signup.code', { area: true, rows: 4, ph: 'Paste your Mailchimp embedded form code, or your signup page link', help: 'Mailchimp: Audience, Signup forms, Embedded forms, copy the code. Other email list apps work too if they give you form code or a link.' }) +
+      '<p class="help"><b>' + st + '</b></p><div class="f"><label for="suw">Show it on</label><select id="suw" data-b="signup.where"><option value="home"' + (g.where !== 'all' ? ' selected' : '') + '>Home page only</option><option value="all"' + (g.where === 'all' ? ' selected' : '') + '>Every page</option></select></div>' : '');
+}
 function pInfo() {
   var c = ['USD', 'CAD', 'MXN', 'EUR', 'GBP', 'AUD', 'JPY'];
   return fld('Name', 'name', { max: 40 }) + fld('Tagline', 'tagline', { max: 90 }) + imgf('Logo', 'logo') +
     fld('Top banner', 'notice', { max: 70, ph: 'Free shipping over $50', help: 'A short line across the very top. Leave empty to hide.' }) +
-    fld('Email', 'email', { type: 'email', mode: 'email', ph: 'you@yourname.com', help: 'Shown in the footer and on Contact.' }) +
+    fld('Email', 'email', { type: 'email', mode: 'email', ph: 'you@yourname.com', help: 'Shown in the footer and on Contact.' }) + signupf() +
     fld('Footer line', 'footer', { ph: '© ' + new Date().getFullYear() + ' ' + (D.name || 'Your Name') }) + footerf() +
     '<h3>Selling</h3><div class="f"><label for="cur">Money</label><select id="cur" data-b="shop.currency">' + c.map(function (k) { return '<option' + (D.shop.currency === k ? ' selected' : '') + '>' + k + '</option>'; }).join('') + '</select></div>' +
     fld('Shipping', 'shop.shipping', { area: true, rows: 3, help: 'Shows on every item page. Most shoppers look for this before they buy.' }) +
@@ -738,6 +769,7 @@ function checks() {
   c(!nopic, 'Every item has a photo', nopic + ' item' + (nopic > 1 ? 's need' : ' needs') + ' a photo', pg('nopic'));
   var bk = -1; D.tabs.some(function (t, i) { if (t.type === 'book' && !t.hidden) { bk = i; return true; } return false; });
   if (bk > -1) { var bt = D.tabs[bk]; c(!!(bt.cal || bt.email || D.email), bt.cal ? 'People can book you online' : 'Booking requests go to your email', 'Add a booking link or your email so people can book you', { p: 'pages', i: bk, f: 'cal' }); }
+  if (D.signup && D.signup.on) c(!!signupParse(D.signup.code), 'Signup box is connected to your list', 'Signup box is on but not connected to a list yet', { p: 'info', f: 'signup.code' });
   c(!empty, 'No empty pages', empty + ' page' + (empty > 1 ? 's are' : ' is') + ' empty', pg('empty'));
   c(!!D.description, 'Search description is set', 'Add a search description', { p: 'info', f: 'description' });
   c(true, D.domain ? 'Your own domain is set' : 'Free link works, no domain needed. You can add one any time in Info', '', 'info');
@@ -1005,8 +1037,9 @@ function onAct(b) {
     case 'iclose': pvHash = null; editItem = null; push(); break;
     case 'iadd': t.items.push(t.type === 'log' ? lit('New entry', today()) : it(t.type === 'finds' ? 'New find' : t.type === 'tracks' ? 'New track' : 'New item')); editItem = t.items.length - 1; save(); break;
     case 'ladd': t.items.push({ id: rid(), title: '', buy: '', images: [] }); save(); break;
-    case 'tadd': if (!D.tools) D.tools = {}; D.tools[b.dataset.v] = ''; save(); break;
+    case 'tadd': if (!D.tools) D.tools = {}; D.tools[b.dataset.v] = ''; if (b.dataset.v === 'mailchimp') { D.signup.on = true; } save(); break;
     case 'tdel': if (D.tools) delete D.tools[b.dataset.v]; save(); break;
+    case 'sutitle': D.signup.title = b.dataset.t; D.signup.text = b.dataset.x; save(); break;
     case 'sadd': t.items.push(svc('New service', '30 min', '')); save(); break;
     case 'iup': t.items.splice(j - 1, 0, t.items.splice(j, 1)[0]); save(); break;
     case 'idel': if (!confirm('Delete "' + (t.items[j].title || 'this') + '"?')) return; t.items.splice(j, 1); editItem = null; save(); break;
@@ -1110,7 +1143,8 @@ function bind() {
   });
   document.addEventListener('change', function (e) {
     var el = e.target;
-    if (el.type === 'checkbox' && el.dataset.b && pane === 'pages') draw();
+    if (el.type === 'checkbox' && el.dataset.b && (pane === 'pages' || el.dataset.b === 'signup.on')) draw();
+    if (el.dataset.b === 'signup.code') draw();
     if (el.tagName === 'SELECT' && el.dataset.b) draw();
     if (el.dataset.actSelect === 'flpage' && el.value !== '') { var ft = D.tabs[+el.value]; D.footerLinks = (D.footerLinks || []).concat([{ label: ft.name, url: '#/' + slugOf(+el.value) }]); save(); draw(); return; }
     if (el.type !== 'file' || !el.files || !el.files.length) return;

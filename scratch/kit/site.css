@@ -423,3 +423,12 @@ body,body.d-compact{font-size:var(--fs-body,17px)}
 .bk-err{margin:0;color:var(--ac);font-weight:700;font-size:14px}
 .bk-box{max-width:640px;margin-top:calc(var(--gap) * 1.5)}
 .bk-box p{margin:8px 0 0;color:var(--tx)}
+
+/* Signup box */
+.su{max-width:640px;margin:calc(var(--gap) * 2) 0 var(--gap);padding:20px;border:2px solid var(--tx);border-radius:var(--r);background:var(--sf)}
+.su h2{font-family:var(--hf);font-size:24px;line-height:1.15;margin:0}
+.su p{margin:6px 0 14px;color:var(--mute)}
+.su-f{display:flex;gap:8px;flex-wrap:wrap;position:relative}
+.su-l{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.su-f input{flex:1 1 200px;min-height:50px;font:inherit;font-size:16px;padding:0 14px;border:1px solid var(--line);border-radius:var(--r);background:var(--bg);color:var(--tx)}
+.su-f .btn{flex:0 0 auto}

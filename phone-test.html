@@ -66,7 +66,13 @@ var TESTS = [
     expect: 'The form is gone. Each service has a Book button and there is a See open times button.' },
   { id: 'fs5', title: 'From Scratch: Your tools', where: 'Studio, Tools',
     steps: ['Tap Tools.', 'Tap I use this on Cloudflare.', 'Close the site and reopen the Studio, Tools.'],
-    expect: 'Only 2 to 4 tools show for your kind of site, the rest are folded under More free tools. Cloudflare stays under Yours with an Open button.' }
+    expect: 'Only 2 to 4 tools show for your kind of site, the rest are folded under More free tools. Cloudflare stays under Yours with an Open button.' },
+  { id: 'fs6', title: 'From Scratch: signup box', where: 'Studio, Tools, Mailchimp',
+    steps: ['Start a Shop site. Tools, tap I use this on Mailchimp.', 'Tap Set up the signup box. Tap Get the drop first.', 'Paste https://eepurl.com/test in Your list.'],
+    expect: 'Info shows a check and the link. The preview home page has the signup box with a Sign up button.' },
+  { id: 'fs7', title: 'From Scratch: on a computer or iPad', where: 'nociv.co/scratch on a laptop or iPad',
+    steps: ['Open any starter on a laptop or iPad.'],
+    expect: 'Editor on the left, phone preview on the right, Phone, Tablet, Wide above the preview, nothing cut in half, page names not cut off.' }
 ];
 // ===== end of list =====
 
