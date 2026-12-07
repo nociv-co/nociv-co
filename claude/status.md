@@ -15,7 +15,7 @@ Read this first every session, then team-lanes.md and game-plan.md. Update it at
 | CI | .github/workflows/ci.yml: firmware compile for every preset + 375 px phone load check |
 | Backend | backend/ (Supabase functions and SQL, shared with the NOCIV shop: Stripe checkout, order emails via Resend, Shippo labels) |
 | Hosting | Cloudflare (build.sh, wrangler.jsonc). CNAME is nociv.co |
-| casezerotech.com | Not wired to anything in this repo yet |
+| casezerotech.com | Its own site on its own Cloudflare account (decided 2026-12-07). Not live yet. Plan in game-plan.md |
 
 ## What works today (checked 2026-12-07)
 
@@ -51,9 +51,14 @@ Read this first every session, then team-lanes.md and game-plan.md. Update it at
 
 ## Decisions waiting on Jasilyn
 
-- Step 1 to build first (see game-plan.md, recommended: Export Truth).
-- Where casezerotech.com points (recommended: its own landing page, builder stays on the same code).
+- Create the private repo nociv-co/casezero and move the starter files there (Step 0, see game-plan.md).
+- Step 1 to build first (recommended: Export Truth, in the new repo).
+- Jasilyn: create the Case Zero Cloudflare account and add casezerotech.com.
 
 ## Last session
 
-- 2026-12-07: read the repo, PRs, branches and CI. Ran the builder on a phone viewport. Wrote claude/status.md, claude/team-lanes.md, claude/game-plan.md. No app code changed.
+- 2026-12-07: read the repo, PRs, branches and CI. Ran the builder on a phone viewport. Wrote claude/status.md, claude/team-lanes.md, claude/game-plan.md. No app code changed. build.sh now leaves claude/ out of the public site. Later: Jasilyn decided casezerotech.com is its own site on its own Cloudflare account; split plan added.
+
+## Heads up
+
+- nociv-co/nociv-co is a public repo, so these claude/ docs (strategy, margins) are readable on GitHub. They move to the private repo with the split.

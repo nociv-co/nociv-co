@@ -24,6 +24,26 @@ Case Zero (casezerotech.com): software to hardware, like Tinkercad for everyday 
 
 **Design / UX.** The phone layout is tight and on brand: warm canvas, hardware look, clear Start Hub. Gaps: many controls at once in Simple mode, no "you are done, here is what to do next" moment after export, no gallery to show off a build. Default: after download, one screen that says print it here, buy the parts here, share it here.
 
+## Decision 2026-12-07: casezerotech.com is its own thing
+
+Jasilyn: Case Zero gets its own Cloudflare account and its own site at casezerotech.com, separate from nociv.co.
+
+### Plan (proposed, waiting on her yes to create the repo)
+
+- **New private repo `nociv-co/casezero`** (default). Not the old public `case-zero-builder` repo (last push 2026-10-04, stale), and not a folder inside nociv-co (that repo is public and deploys nociv.co).
+- **Starter files that move** (about 4 MB):
+  - `casezero/build/*` to `build/` (builder.js, parts.js, geo.js, board.js, wiring.js, capture.js, char3d.js, charm_carabiner_hook.js, index.html, manifest.json, sw.js)
+  - `casezero/build/ci/*` to `ci/`, `.github/workflows/ci.yml` (paths updated)
+  - `vendor/three`, `vendor/clipper`, `vendor/jsqr` (the builder loads these from `/vendor/`)
+  - `claude/` docs
+  - New: `index.html` landing page (Build, Learn, Shop), own icons, `build.sh` and `wrangler.jsonc` for the new account
+- **Small edits so it stands alone:** swap `/icons/shop-*.png` for Case Zero icons, drop links to nociv.co pages (about, community, creator-tools), remove `noindex`, title "Case Zero Builder".
+- **Stays in nociv-co for now:** backend/ (Stripe, Resend, Shippo functions shared with the NOCIV shop). Case Zero gets its own Supabase project when the Shop step starts.
+- **nociv.co/casezero/build/** keeps running until casezerotech.com is live, then redirects there.
+- **Cloudflare:** Workers with static assets from Git (same setup as nociv.co): build command `bash build.sh`, deploy `npx wrangler deploy`, custom domain casezerotech.com.
+
+This becomes Step 0. Export Truth stays Step 1 and runs in the new repo.
+
 ## Recommended Step 1: Export Truth
 
 Make every preset's downloaded files match what the screen shows, and keep it that way.
