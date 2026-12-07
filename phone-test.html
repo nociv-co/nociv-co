@@ -72,7 +72,16 @@ var TESTS = [
     expect: 'Info shows a check and the link. The preview home page has the signup box with a Sign up button.' },
   { id: 'fs7', title: 'From Scratch: on a computer or iPad', where: 'nociv.co/scratch on a laptop or iPad',
     steps: ['Open any starter on a laptop or iPad.'],
-    expect: 'Editor on the left, phone preview on the right, Phone, Tablet, Wide above the preview, nothing cut in half, page names not cut off.' }
+    expect: 'Editor on the left, phone preview on the right, Phone, Tablet, Wide above the preview, nothing cut in half, page names not cut off.' },
+  { id: 'fs8', title: 'From Scratch: Course starter', where: 'From Scratch, Apps, Members and Courses, Course',
+    steps: ['Tap Course. Info, Sign-in and members: paste any https link in Join link and Log in link.', 'Look at the preview home page.'],
+    expect: 'A Log in button at the top and a Join the course box with Join and Log in buttons. Tools suggests Cloudflare, Payhip, Mailchimp.' },
+  { id: 'fs9', title: 'From Scratch: built-in accounts', where: 'From Scratch, Community, Info',
+    steps: ['Tap Community, then Info. Read Sign-in and members.', 'Paste sb_secret_test in Publishable key.'],
+    expect: 'Built-in accounts is picked with a plain note on what it costs and what it cannot hide. A red warning tells you to delete the secret key.' },
+  { id: 'fs10', title: 'From Scratch: Grow your site with AI', where: 'Studio, Publish',
+    steps: ['Tap Publish, open Grow your site with AI.', 'Tap Copy starting prompt and paste it in Notes.'],
+    expect: 'Short steps for Claude Code, and the prompt mentions your kind of site. The download zip has a CLAUDE.md file.' }
 ];
 // ===== end of list =====
 

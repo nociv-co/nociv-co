@@ -144,6 +144,7 @@ function shell() {
   h += '<header class="hd"><div class="hd-in">' + brand();
   if (nav === 'tabs' || nav === 'side') h += '<nav class="toptabs" aria-label="Main">' + navLinks('tt') + '</nav>';
   if (nav === 'menu') h += '<button class="menu-btn" type="button" aria-expanded="false" aria-controls="panel"><span class="burger" aria-hidden="true"><i></i><i></i><i></i></span><span>Menu</span></button>';
+  h += acctLink();
   h += '</div>';
   if (S.tagline && (c.header === 'stack')) h += '<p class="tagline">' + esc(S.tagline) + '</p>';
   h += '</header>';
@@ -169,10 +170,12 @@ function shell() {
 /* ---------- routing ---------- */
 function route() {
   var parts = (location.hash || '#/').replace(/^#\/?/, '').split('/').filter(Boolean).map(decodeURIComponent);
+  if (parts[0] === 'account' && sl_has_no_account()) return { i: -2, tab: { type: 'account', name: 'Account' }, item: null, tag: null };
   var sl = slugs(), i = parts[0] ? sl.indexOf(parts[0]) : 0;
   if (i < 0) i = -1;
   return { i: i, tab: tabs()[i], item: parts[1] || null, tag: parts[2] || null };
 }
+function sl_has_no_account() { return slugs().indexOf('account') < 0; }
 function href(i, item) { return '#/' + slugs()[i] + (item ? '/' + encodeURIComponent(item) : ''); }
 
 /* ---------- shared blocks: link lists, slideshows, video, tags ---------- */
@@ -328,6 +331,78 @@ function vContact(t) {
 
 
 
+
+/* ---------- Sign-in and members.
+   link: a course or membership platform (Payhip, Patreon...) runs logins, we link to it.
+   stripe: Stripe subscription link plus Stripe's own page to manage or cancel.
+   supabase: real accounts on this site. People get a sign-in link by email (Supabase Auth, free tier).
+   Members only pages are hidden from signed-out visitors, but their words still ship in site.json, so they are not for paid or private material. ---------- */
+function mem() { return S.members || {}; }
+function memOn() { var m = mem(); return m.mode === 'supabase' ? !!(m.sbUrl && m.sbKey) : m.mode === 'link' ? !!(m.joinUrl || m.loginUrl) : m.mode === 'stripe' ? !!m.joinUrl : false; }
+function sbBase() { return String(mem().sbUrl || '').trim().replace(/\/+$/, ''); }
+function authKey() { return 'fs-auth:' + sbBase(); }
+var AUTH = null;
+function authLoad() { if (mem().mode !== 'supabase') { AUTH = null; return; } try { AUTH = JSON.parse(localStorage.getItem(authKey()) || 'null'); } catch (e) { AUTH = null; } }
+function authSave(a) { AUTH = a; try { if (a) localStorage.setItem(authKey(), JSON.stringify(a)); else localStorage.removeItem(authKey()); } catch (e) {} updateAcct(); }
+function signedIn() { return mem().mode === 'supabase' && AUTH && AUTH.access_token; }
+function sbFetch(path, opt) {
+  opt = opt || {}; var h = { apikey: mem().sbKey, 'Content-Type': 'application/json' };
+  if (opt.token) h.Authorization = 'Bearer ' + opt.token;
+  return fetch(sbBase() + path, { method: opt.method || 'GET', headers: h, body: opt.body ? JSON.stringify(opt.body) : undefined });
+}
+var AUTH_MSG = '';
+function authFromUrl() {
+  var h = location.hash || '';
+  if (/error_description=/.test(h)) { var q = new URLSearchParams(h.replace(/^#/, '')); AUTH_MSG = q.get('error_description') || 'That sign-in link did not work. Ask for a new one.'; history.replaceState(null, '', location.pathname + location.search + '#/account'); return Promise.resolve(); }
+  if (!/access_token=/.test(h) || mem().mode !== 'supabase') return Promise.resolve();
+  var q2 = new URLSearchParams(h.replace(/^#/, ''));
+  var a = { access_token: q2.get('access_token'), refresh_token: q2.get('refresh_token'), expires_at: Math.floor(Date.now() / 1000) + (+q2.get('expires_in') || 3600) };
+  history.replaceState(null, '', location.pathname + location.search + '#/account');
+  return sbFetch('/auth/v1/user', { token: a.access_token }).then(function (r) { return r.ok ? r.json() : null; }).then(function (u) { a.email = u && u.email; authSave(a); }).catch(function () { authSave(a); });
+}
+function authFresh() {
+  if (!signedIn() || !AUTH.refresh_token || (AUTH.expires_at || 0) > Date.now() / 1000 + 60) return Promise.resolve();
+  return sbFetch('/auth/v1/token?grant_type=refresh_token', { method: 'POST', body: { refresh_token: AUTH.refresh_token } }).then(function (r) { return r.ok ? r.json() : null; })
+    .then(function (j) { if (j && j.access_token) authSave({ access_token: j.access_token, refresh_token: j.refresh_token, expires_at: Math.floor(Date.now() / 1000) + (j.expires_in || 3600), email: (j.user && j.user.email) || AUTH.email }); else authSave(null); })
+    .catch(function () {});
+}
+function acctLabel() { var m = mem(); return signedIn() ? 'Account' : (m.loginWord || 'Log in'); }
+function acctLink() { if (!memOn()) return ''; var m = mem(); var out = m.mode === 'supabase' ? '#/account' : (m.loginUrl || m.joinUrl); return '<a class="acct" href="' + esc(out) + '"' + (/^https?:/i.test(out) ? ' target="_blank" rel="noopener"' : '') + '>' + esc(acctLabel()) + '</a>'; }
+function updateAcct() { var a = $('.acct'); if (a) a.textContent = acctLabel(); }
+function vAccount() {
+  var m = mem();
+  if (m.mode !== 'supabase' || !memOn()) return '<h1 class="ttl">Account</h1><p class="empty">Sign-in is not set up on this site.</p>';
+  if (signedIn()) return '<h1 class="ttl">Your account</h1><p class="intro">Signed in' + (AUTH.email ? ' as <b>' + esc(AUTH.email) + '</b>' : '') + '.</p>' +
+    (m.portalUrl ? '<p><a class="btn ghost" href="' + esc(m.portalUrl) + '" target="_blank" rel="noopener">Manage subscription</a></p>' : '') + '<button type="button" class="btn" id="acct-out">Sign out</button>';
+  return '<h1 class="ttl">' + esc(m.loginWord || 'Log in') + '</h1><p class="intro">' + esc(m.welcome || 'Type your email. We send you a link, tap it and you are in. No password to remember.') + '</p>' +
+    (AUTH_MSG ? '<p class="bk-err">' + esc(AUTH_MSG) + '</p>' : '') +
+    '<form class="su-f acct-f" novalidate><label class="su-l" for="acct-e">Email</label><input id="acct-e" type="email" autocomplete="email" placeholder="you@email.com" required><button type="submit" class="btn">Send my link</button></form><p class="bk-help acct-msg" aria-live="polite"></p>' +
+    (m.joinUrl ? '<p class="bk-help">Not a member yet? <a href="' + esc(m.joinUrl) + '" target="_blank" rel="noopener">' + esc(m.joinWord || 'Join') + '</a></p>' : '');
+}
+function wireAccount(v) {
+  var out = $('#acct-out', v); if (out) out.onclick = function () { var t = AUTH && AUTH.access_token; if (t) sbFetch('/auth/v1/logout', { method: 'POST', token: t }).catch(function () {}); authSave(null); go(); };
+  var f = $('.acct-f', v); if (!f) return;
+  f.onsubmit = function (e) {
+    e.preventDefault(); var em = $('#acct-e', f).value.trim(), msg = $('.acct-msg', v);
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em)) { msg.textContent = 'Check your email address.'; return; }
+    var btn = $('button', f); btn.disabled = true; msg.textContent = 'Sending...';
+    sbFetch('/auth/v1/otp?redirect_to=' + encodeURIComponent(location.origin + location.pathname), { method: 'POST', body: { email: em, create_user: mem().open !== false } })
+      .then(function (r) { if (r.ok) { msg.textContent = 'Check your email for the sign-in link. It works once.'; return; } return r.json().catch(function () { return {}; }).then(function (j) { msg.textContent = (j && (j.msg || j.error_description || j.message)) || 'That did not send. Try again in a minute.'; btn.disabled = false; }); })
+      .catch(function () { msg.textContent = 'That did not send. Check your connection.'; btn.disabled = false; });
+  };
+}
+function vLocked(t) {
+  return '<h1 class="ttl">' + esc(t.name) + '</h1><div class="su lock"><h2>Members only</h2><p>' + esc(mem().lockText || 'Log in to see this page.') + '</p><a class="btn" href="#/account">' + esc(mem().loginWord || 'Log in') + '</a>' +
+    (mem().joinUrl ? ' <a class="btn ghost" href="' + esc(mem().joinUrl) + '" target="_blank" rel="noopener">' + esc(mem().joinWord || 'Join') + '</a>' : '') + '</div>';
+}
+function vJoin() {
+  var m = mem(); if (!memOn() || m.mode === 'supabase') return '';
+  var b = '<a class="btn" href="' + esc(m.joinUrl) + '" target="_blank" rel="noopener">' + esc(m.joinWord || (m.mode === 'stripe' ? 'Subscribe' : 'Join')) + '</a>';
+  if (m.mode === 'link' && m.loginUrl) b += ' <a class="btn ghost" href="' + esc(m.loginUrl) + '" target="_blank" rel="noopener">' + esc(m.loginWord || 'Log in') + '</a>';
+  if (m.mode === 'stripe' && m.portalUrl) b += ' <a class="btn ghost" href="' + esc(m.portalUrl) + '" target="_blank" rel="noopener">Manage subscription</a>';
+  return '<section class="su"><h2>' + esc(m.joinTitle || 'Become a member') + '</h2><p>' + esc(m.joinText || 'Join to get everything. Cancel any time.') + '</p><div class="su-b">' + b + '</div></section>';
+}
+
 /* ---------- Signup box: newsletter, new drops, sales. Posts straight to the person's email list app (Mailchimp or any form code), or links out. ---------- */
 function signupParse(raw) {
   raw = String(raw || '').trim(); if (!raw) return null;
@@ -447,7 +522,10 @@ function playToggle(b) {
 function vMissing() { return '<h1 class="ttl">Not found</h1><p class="intro">That page moved or never existed.</p><a class="btn" href="#/">Go home</a>'; }
 
 function render(r) {
+  if (r.tab && r.tab.type === 'account') return vAccount();
+  if (r.tab && r.tab.members && mem().mode === 'supabase' && memOn() && !signedIn()) return vLocked(r.tab);
   var out = render1(r), g = S.signup || {};
+  if (r.tab && r.tab.type === 'home' && !r.item) out += vJoin();
   if (r.tab && g.on && !r.item && (g.where === 'all' || r.tab.type === 'home')) out += signupBox();
   return out;
 }
@@ -492,6 +570,7 @@ function go(first) {
 }
 
 function wire(v, r) {
+  if (r.tab && r.tab.type === 'account') wireAccount(v);
   if (r.tab && r.tab.type === 'book') wireBook(v, r.tab);
   var main = $('.gal-main', v);
   if (main) {
@@ -569,9 +648,11 @@ function draw(first) {
 function start(data, images) {
   if (!data || !data.tabs) return;
   S = data; IMG = images || {};
-  if (document.documentElement.hasAttribute('data-preview') && route().i < 0) history.replaceState(null, '', '#/');
+  authLoad(); var authP = authFromUrl();
+  if (document.documentElement.hasAttribute('data-preview') && route().i === -1) history.replaceState(null, '', '#/');
   draw(true);
-  if (!booted) { booted = true; window.addEventListener('hashchange', function () { go(false); }); }
+  authP.then(authFresh).then(function () { if (mem().mode === 'supabase' && memOn()) go(false); });
+  if (!booted) { booted = true; window.addEventListener('hashchange', function () { if (/access_token=|error_description=/.test(location.hash)) { authFromUrl().then(function () { go(false); }); return; } go(false); }); }
 }
 
 /* ---------- Studio select mode (preview only): tap anything to select it, like a design tool.

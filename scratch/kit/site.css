@@ -432,3 +432,11 @@ body,body.d-compact{font-size:var(--fs-body,17px)}
 .su-l{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 .su-f input{flex:1 1 200px;min-height:50px;font:inherit;font-size:16px;padding:0 14px;border:1px solid var(--line);border-radius:var(--r);background:var(--bg);color:var(--tx)}
 .su-f .btn{flex:0 0 auto}
+
+/* Sign-in and members */
+.acct{margin-left:auto;flex:none;display:inline-flex;align-items:center;min-height:38px;padding:0 14px;border:1.5px solid var(--tx);border-radius:999px;color:var(--tx);text-decoration:none;font-weight:700;font-size:14px}
+.su-b{display:flex;gap:8px;flex-wrap:wrap}
+.su.lock{margin-top:var(--gap)}
+.acct-f{max-width:520px;margin-top:8px}
+.h-center .acct{margin:0;align-self:center}
+.h-stack .acct{margin:0;align-self:flex-start}

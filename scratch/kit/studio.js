@@ -175,6 +175,13 @@ var PRESETS = {
       tab('gallery', 'Work', { items: [] }),
       tab('page', 'About', { body: 'Tell people who you are and how you work.\n\n# Where to find us\nStreet name, City. Parking out back.' }),
       tab('contact', 'Contact', { body: 'Questions before you book? Email us.' })] }; },
+  course: function () { return { v: 1, base: 'course', name: 'Your Course', tagline: 'Learn the thing, step by step.', notice: '', email: '', footer: '', domain: '', description: '', logo: '', shareImage: '',
+    style: Object.assign({ nav: 'tabs' }, lookStyle('humanist,#fafaf7,#1b1b1b,#2f6db5,soft,comfy,center,grid,portrait,solid,normal,none,plain,fade')),
+    shop: clone(SHIP), members: { mode: 'link', joinUrl: '', loginUrl: '', joinTitle: 'Join the course', joinText: 'All lessons, at your own pace. Lifetime access.' },
+    tabs: [tab('home', 'Home', { headline: 'Learn it the right way.', intro: 'Short lessons you can follow on your phone. Start today.', button: 'See the lessons', buttonTo: 1 }),
+      tab('page', 'Lessons', { body: 'What you will learn, one lesson per line.\n\n# Lesson 1\nThe basics.\n\n# Lesson 2\nYour first project.\n\n# Lesson 3\nMaking it yours.' }),
+      tab('page', 'FAQ', { body: '# How long do I have access?\nForever.\n\n# Can I get a refund?\nYes, within 14 days. Email me.' }),
+      tab('contact', 'Contact', { body: 'Questions before you join? Email me.' })] }; },
   event: function () { return { v: 1, base: 'event', name: 'Night Market', tagline: 'Sat, May 3. 6 to 11 pm.', notice: '', email: '', footer: '', domain: '', description: '', logo: '', shareImage: '',
     style: Object.assign({ nav: 'tabs' }, lookStyle('grotesk,#f2c230,#141414,#141414,sharp,compact,stack,grid,landscape,solid,upper,none,border,zoom')),
     shop: clone(SHIP),
@@ -235,6 +242,7 @@ var PRESETS = {
 // starter categories per kind of site: offered as one-tap tags on every item
 var CATS = { shop: ['Tees', 'Prints', 'Stickers', 'New'], archive: ['Photo', 'Type', 'Sound', 'Object'], archiveProducer: ['Beat', 'Sample pack', 'Merch'], archiveLog: ['Progress', 'Problem', 'Done'],
   app: ['New', 'Popular', 'Free'], music: ['Single', 'Album', 'Merch', 'Vinyl'], food: ['Mains', 'Sides', 'Drinks', 'Sweets'], event: ['Tickets', 'Merch', 'Vendors'], software: ['Core', 'Teams', 'Plan'], tool: ['Template', 'Export'], community: ['Meetup', 'Online'], bookstore: ['Paperback', 'Hardcover', 'Ebook', 'Zine', 'Single', 'Album'], dating: ['Event'], links: ['Featured'], blank: ['New'] };
+['app', 'community', 'dating'].forEach(function (k) { var f = PRESETS[k]; if (f) PRESETS[k] = function () { var d = f(); if (!d.members) d.members = { mode: 'supabase', open: true }; return d; }; });
 Object.keys(CATS).forEach(function (k) { var f = PRESETS[k]; if (f) PRESETS[k] = function () { var d = f(); d.cats = CATS[k].slice(); return d; }; });
 var FUL = [['', 'Not set'], ['ready', 'Ready to ship'], ['store', 'Made in store'], ['custom', 'Custom order'], ['digital', 'Digital']];
 
@@ -249,6 +257,7 @@ function migrate(d) {
   if (!d.secondaryView) d.secondaryView = 'desktop';
   if (typeof d.enablePwa !== 'boolean') d.enablePwa = false;
   if (!d.tools || typeof d.tools !== 'object' || Array.isArray(d.tools)) d.tools = {};
+  if (!d.members || typeof d.members !== 'object') d.members = { mode: '' };
   if (!d.signup || typeof d.signup !== 'object') d.signup = { on: false, title: '', text: '', button: '', code: '', where: 'home' };
   ['customCss', 'customHead', 'customBody'].forEach(function (k) { if (typeof d[k] !== 'string') d[k] = ''; });
   return d;
@@ -425,6 +434,7 @@ function group(title, key, opts, note) {
 var TOOLS = {
   cloudflare: ['Cloudflare', 'Put it online', 'Free hosting for your site, plus domains at cost (about $11 a year for .com). Start here.', 'https://dash.cloudflare.com'],
   stripe:     ['Stripe', 'Get paid', 'Takes card payments and sends you the money. 2.9% + 30¢ per US card, no monthly fee.', 'https://dashboard.stripe.com'],
+  payhip:     ['Payhip', 'Courses and memberships', 'Hosts your course, members area or downloads, with its own logins and payments. Free to start, keeps 5% of each sale plus card fees.', 'https://payhip.com/dashboard'],
   cal:        ['Cal.com', 'Bookings', 'A free booking calendar. People pick an open time and you both get the email.', 'https://app.cal.com'],
   github:     ['GitHub', 'Keep your code', 'Saves every version of your site. Keep it private. You can also borrow open code from other projects (check the license).', 'https://github.com'],
   supabase:   ['Supabase', 'Back end', 'A database and logins, for when people sign up or save things. Free to start. Free projects pause after a quiet week.', 'https://supabase.com/dashboard'],
@@ -436,9 +446,9 @@ var TOOLS = {
   mcf:        ['Amazon MCF', 'Warehouse ships for you (3PL)', 'Send your stock to Amazon warehouses and they pack and ship orders from your own site, in plain boxes. Pay per order plus storage.', 'https://supplychain.amazon.com/mcf'],
   shippo:     ['Shippo', 'Shipping labels', 'Cheaper USPS and UPS labels you print at home. Pay per label.', 'https://apps.goshippo.com']
 };
-var TOOL_GROUPS = [['Run your site', ['cloudflare', 'github']], ['Get paid and booked', ['stripe', 'cal']], ['Email list and email', ['mailchimp', 'resend', 'supabase']], ['Make and ship', ['printify', 'prodigi', 'lulu', 'shippo', 'mcf']]];
+var TOOL_GROUPS = [['Run your site', ['cloudflare', 'github']], ['Get paid and booked', ['stripe', 'cal', 'payhip']], ['Email list and email', ['mailchimp', 'resend', 'supabase']], ['Make and ship', ['printify', 'prodigi', 'lulu', 'shippo', 'mcf']]];
 var TOOL_FOR = { shop: ['cloudflare', 'stripe', 'mailchimp', 'shippo'], bookstore: ['cloudflare', 'stripe', 'lulu', 'mailchimp'], food: ['cloudflare', 'stripe', 'mailchimp'], music: ['cloudflare', 'stripe', 'mailchimp', 'printify'],
-  book: ['cloudflare', 'cal', 'stripe', 'mailchimp'], event: ['cloudflare', 'stripe', 'mailchimp'], links: ['cloudflare', 'mailchimp'], archive: ['cloudflare', 'github'], software: ['cloudflare', 'github', 'stripe', 'supabase'],
+  book: ['cloudflare', 'cal', 'stripe', 'mailchimp'], event: ['cloudflare', 'stripe', 'mailchimp'], links: ['cloudflare', 'mailchimp'], archive: ['cloudflare', 'github'], software: ['cloudflare', 'stripe', 'supabase', 'github'], course: ['cloudflare', 'payhip', 'mailchimp'],
   tool: ['cloudflare', 'github'], app: ['cloudflare', 'github', 'supabase'], community: ['cloudflare', 'supabase', 'resend'], dating: ['cloudflare', 'supabase', 'resend'] };
 var WORDS = [['Front end', 'What people see: your pages, colors and buttons. Everything this kit makes is front end.'],
   ['Back end', 'The hidden part that saves things: logins, orders, sign-ups. Only add one when you need it.'],
@@ -566,6 +576,7 @@ function pTab() {
   var t = D.tabs[editTab], P = 'tabs.' + editTab, h = '<button type="button" class="back" data-act="close">‹ Pages</button><h2>' + esc(t.name || 'Untitled') + ' <small>' + TYPES[t.type][0] + '</small></h2>';
   h += fld('Page name', P + '.name', { max: 24, help: 'Short works best. One or two words.' });
   if (D.style.nav === 'bottom') h += '<div class="f"><span class="lab">Icon</span><div class="icons">' + ICON_NAMES.map(function (n) { return '<button type="button" class="' + ((t.icon || '') === n ? 'on' : '') + '" data-act="icon" data-v="' + n + '" aria-label="' + n + '"><svg viewBox="0 0 24 24">' + ICONS[n] + '</svg></button>'; }).join('') + '</div></div>';
+  if (t.type !== 'home' && D.members && D.members.mode === 'supabase') h += chk('Members only (people must log in to see it)', P + '.members');
   if (t.type === 'home') {
     h += fld('Big headline', P + '.headline', { ph: D.name }) + fld('Line under it', P + '.intro', { area: true, rows: 2, ph: D.tagline }) + imgf('Cover photo', P + '.image') +
       picsf('Slideshow photos', P + '.images', 'Add two or more with the cover to make a slideshow with arrows and dots.') + videof(P + '.video');
@@ -700,6 +711,39 @@ function signupParse(raw) {
   var lm = raw.match(/https:\/\/[^\s"'<>]+/i);
   return lm ? { kind: 'link', url: lm[0] } : null;
 }
+
+var MEM_MODES = [['', 'Off'], ['link', 'Course or membership site'], ['stripe', 'Monthly subscription'], ['supabase', 'Built-in accounts']];
+var MEM_INFO = {
+  link: ['Best for courses, paid content and memberships.', 'A platform like Payhip hosts your course or members area. It handles logins, payments and who gets access, so paid material is truly locked. Payhip is free to start and keeps 5% of each sale, plus card fees. Your site gets Join and Log in buttons that go there.'],
+  stripe: ['Best for a simple monthly or yearly plan.', 'Stripe charges the card every month and gives members their own page to update their card or cancel. It does not lock pages on your site. Pair it with a course site or built-in accounts, or send members their perks by email.'],
+  supabase: ['Best for apps, software and communities where people need an account.', 'Real accounts on your own site. People type their email and get a sign-in link, no password. Supabase is free for up to 50,000 people signing in each month. Free projects pause after a quiet week, one tap wakes them. Members only pages are hidden from people who are not signed in, but their words still sit inside your site file, so never put paid or private material there. Saving things like profiles or messages needs a database built for it: a job for a developer or Claude Code (see Publish, Grow your site).']
+};
+function membersf() {
+  var m = D.members || {}, h = '<h3>Sign-in and members</h3><p class="help">For software, apps, dating, courses or anything people pay monthly for.</p><div class="ch">' +
+    MEM_MODES.map(function (o) { return '<button type="button" class="c' + ((m.mode || '') === o[0] ? ' on' : '') + '" data-act="memmode" data-v="' + o[0] + '">' + o[1] + '</button>'; }).join('') + '</div>';
+  if (!m.mode) return h;
+  var I = MEM_INFO[m.mode];
+  h += '<div class="tl"><b>' + I[0] + '</b><p class="help">' + I[1] + '</p></div>';
+  if (m.mode === 'link') {
+    h += fld('Join link', 'members.joinUrl', { type: 'url', mode: 'url', ph: 'https://payhip.com/b/yourcourse', help: 'Where people buy or join. On Payhip: your product, Share, copy the link.' }) +
+      fld('Log in link <small class="opt">optional</small>', 'members.loginUrl', { type: 'url', mode: 'url', ph: 'https://payhip.com/yourstore', help: 'Where members go to get back in. Shows as a Log in button at the top of every page.' }) +
+      '<div class="ch golinks"><a class="sm" href="https://payhip.com" target="_blank" rel="noopener">Open Payhip ↗</a></div>';
+  } else if (m.mode === 'stripe') {
+    h += fld('Subscribe link', 'members.joinUrl', { type: 'url', mode: 'url', ph: 'https://buy.stripe.com/...', help: 'In Stripe: Payment Links, New, pick a product with a recurring price.' }) +
+      fld('Manage subscription link <small class="opt">optional</small>', 'members.portalUrl', { type: 'url', mode: 'url', ph: 'https://billing.stripe.com/p/login/...', help: 'In Stripe: Settings, Billing, Customer portal, turn it on and copy the login link. Members cancel or update their card there.' }) +
+      '<div class="ch golinks"><a class="sm" href="https://dashboard.stripe.com/payment-links/create" target="_blank" rel="noopener">New Stripe link ↗</a></div>';
+  } else if (m.mode === 'supabase') {
+    var ok = m.sbUrl && /^https:\/\/[a-z0-9-]+\.supabase\.co\/?$/i.test(m.sbUrl.trim()) && m.sbKey;
+    h += '<ol class="help"><li><a href="https://supabase.com/dashboard" target="_blank" rel="noopener">Make a free Supabase project ↗</a>.</li><li>In it: Project Settings, API. Copy the Project URL and the publishable (anon) key into the boxes below. That key is made to be public.</li><li>Authentication, URL Configuration: put your site address (like yourname.pages.dev) in Site URL and Redirect URLs.</li><li>Never paste the secret or service_role key anywhere here.</li></ol>' +
+      fld('Project URL', 'members.sbUrl', { type: 'url', mode: 'url', ph: 'https://abcd1234.supabase.co' }) +
+      fld('Publishable key', 'members.sbKey', { ph: 'sb_publishable_... or eyJ...' }) +
+      fld('Join link <small class="opt">optional</small>', 'members.joinUrl', { type: 'url', mode: 'url', ph: 'https://buy.stripe.com/...', help: 'If people pay to join, put your Stripe subscribe link here.' }) +
+      chk('Anyone can make an account', 'members.open') + '<p class="help">Turn off to only let in people you add yourself in Supabase, Authentication, Users.</p>' +
+      '<p class="help"><b>' + (ok ? '✓ Ready. A Log in button shows at the top of your site. In Pages, mark any page Members only.' : 'Paste the Project URL and key to turn it on.') + '</b></p>';
+    if (/service_role|sb_secret_/i.test(m.sbKey || '')) h += '<p class="help" style="color:var(--bad)"><b>That is a secret key. Delete it now and paste the publishable key instead.</b></p>';
+  }
+  return h + fld('Log in button words', 'members.loginWord', { max: 16, ph: 'Log in' });
+}
 function signupf() {
   var g = D.signup || {}, f = signupParse(g.code), st;
   if (!g.code) st = D.email ? 'Nothing pasted yet. Until you connect a list, Sign up opens an email to you.' : 'Nothing pasted yet. Paste your form code or link below.';
@@ -718,7 +762,7 @@ function pInfo() {
   return fld('Name', 'name', { max: 40 }) + fld('Tagline', 'tagline', { max: 90 }) + imgf('Logo', 'logo') +
     fld('Top banner', 'notice', { max: 70, ph: 'Free shipping over $50', help: 'A short line across the very top. Leave empty to hide.' }) +
     fld('Email', 'email', { type: 'email', mode: 'email', ph: 'you@yourname.com', help: 'Shown in the footer and on Contact.' }) + signupf() +
-    fld('Footer line', 'footer', { ph: '© ' + new Date().getFullYear() + ' ' + (D.name || 'Your Name') }) + footerf() +
+    membersf() + fld('Footer line', 'footer', { ph: '© ' + new Date().getFullYear() + ' ' + (D.name || 'Your Name') }) + footerf() +
     '<h3>Selling</h3><div class="f"><label for="cur">Money</label><select id="cur" data-b="shop.currency">' + c.map(function (k) { return '<option' + (D.shop.currency === k ? ' selected' : '') + '>' + k + '</option>'; }).join('') + '</select></div>' +
     fld('Shipping', 'shop.shipping', { area: true, rows: 3, help: 'Shows on every item page. Most shoppers look for this before they buy.' }) +
     fld('Returns', 'shop.returns', { area: true, rows: 3 }) +
@@ -769,6 +813,7 @@ function checks() {
   c(!nopic, 'Every item has a photo', nopic + ' item' + (nopic > 1 ? 's need' : ' needs') + ' a photo', pg('nopic'));
   var bk = -1; D.tabs.some(function (t, i) { if (t.type === 'book' && !t.hidden) { bk = i; return true; } return false; });
   if (bk > -1) { var bt = D.tabs[bk]; c(!!(bt.cal || bt.email || D.email), bt.cal ? 'People can book you online' : 'Booking requests go to your email', 'Add a booking link or your email so people can book you', { p: 'pages', i: bk, f: 'cal' }); }
+  if (D.members && D.members.mode) { var mm = D.members, mok = mm.mode === 'supabase' ? !!(mm.sbUrl && mm.sbKey && !/service_role|sb_secret_/i.test(mm.sbKey)) : !!mm.joinUrl; c(mok, 'Sign-in is set up', mm.mode === 'supabase' && /service_role|sb_secret_/i.test(mm.sbKey || '') ? 'Remove the secret key from Sign-in now' : 'Sign-in is picked but not connected yet', { p: 'info', f: mm.mode === 'supabase' ? 'members.sbUrl' : 'members.joinUrl' }); }
   if (D.signup && D.signup.on) c(!!signupParse(D.signup.code), 'Signup box is connected to your list', 'Signup box is on but not connected to a list yet', { p: 'info', f: 'signup.code' });
   c(!empty, 'No empty pages', empty + ' page' + (empty > 1 ? 's are' : ' is') + ' empty', pg('empty'));
   c(!!D.description, 'Search description is set', 'Add a search description', { p: 'info', f: 'description' });
@@ -784,6 +829,39 @@ function adminTest() {
     fld('Try it: change your site name', 'name', { max: 40, help: 'Watch the preview and the file below change. This is what admin.html does on your site.' }) +
     '<pre class="adm-json" id="admjson">site.json\n' + esc(json) + '</pre></div>';
 }
+
+/* ---------- Grow: keep it up to date, and build new features with AI (Claude Code reads CLAUDE.md on its own) ---------- */
+var KIND = { shop: 'shop', bookstore: 'bookstore', food: 'food spot', music: 'music', book: 'booking', event: 'event', links: 'links', archive: 'archive', software: 'software', tool: 'tool', app: 'app', community: 'community', dating: 'dating', course: 'course' };
+function kindOf() { return KIND[D.base] || 'small'; }
+function startPrompt() {
+  return 'Read CLAUDE.md first. Then look through this folder and tell me, in plain words: what my ' + kindOf() + ' site has now, what is missing, and the 3 best next features for it. Do not change anything yet. Wait for me to pick.';
+}
+function claudeMd() {
+  var tools = Object.keys(D.tools || {}).filter(function (k) { return TOOLS[k]; }).map(function (k) { return '  - ' + TOOLS[k][0] + ' (' + TOOLS[k][1] + ')' + (D.tools[k] ? ': ' + D.tools[k] : ''); });
+  var pages = D.tabs.filter(function (t) { return !t.hidden; }).map(function (t) { return '  - ' + t.name + ' (' + TYPES[t.type][0] + (t.members ? ', members only' : '') + ')'; });
+  var m = D.members || {};
+  return '# ' + (D.name || 'My site') + '\n\n' +
+    'You are my small web team, led by a senior web developer. I own this site. I may not be a developer, so you bring the technical know-how, spot problems and suggest fixes without me finding them first.\n\n' +
+    '## About this site\n- Kind: ' + kindOf() + ' site. ' + (D.tagline || '') + '\n- Pages:\n' + pages.join('\n') + '\n' +
+    (m.mode ? '- Sign-in: ' + ({ link: 'course or membership platform (logins live there)', stripe: 'Stripe subscription links', supabase: 'Supabase Auth, email sign-in links' }[m.mode] || m.mode) + '\n' : '') +
+    (D.signup && D.signup.on ? '- Signup box for news, drops and sales is on.\n' : '') +
+    '- Tools I use:\n' + (tools.length ? tools.join('\n') : '  - None saved yet') + '\n\n' +
+    '## How this site is built\n- Plain static site made with From Scratch (nociv.co/scratch). No build step.\n- index.html draws everything from site.json (all words, pages, colors). kit/site.js is the engine, kit/site.css the styles.\n' +
+    '- admin.html is the visual editor. Simple edits (words, photos, prices) belong there, not in code.\n- site.json is public. Never put passwords, secret keys or private info in it or in any file here.\n- New features can be added to kit/ or as new files. Keep the look that is already there.\n\n' +
+    '## How we work\n- When I ask for feedback or say "team", answer lane by lane: Lead dev, Design, Marketing, Money. Give a recommended default for each decision. Write no code until I decide.\n' +
+    '- When I just ask for something, build it.\n- Ask at most 3 questions, only when a wrong guess would be expensive. Otherwise pick the sensible default, tell me what you picked, and keep going.\n' +
+    '- After every task, tell me the gaps and next improvements you noticed, without being asked.\n- Push back when I am wrong. Be direct, plain words, no fluff.\n- Prefer free tools. Tell me what any new service costs and what I am getting into before adding it.\n\n' +
+    '## Quality rules\n- Never say something is done until you tested it. If you could not test it, say so.\n- Everything must work on a phone first, then tablet and computer.\n- End every change with: what changed, how to put it live, and one thing to check on my phone.\n\n' +
+    '## Putting it live\n- Cloudflare Pages: Create deployment, upload this folder or a zip. Or, if this folder is on GitHub and connected to Cloudflare, commit and push.\n';
+}
+function growf() {
+  return '<div class="steps"><h3>Keep it up to date</h3><ol><li>Open your site address + /admin.html (like yourname.pages.dev/admin.html). Your live site loads in.</li><li>Change words, photos, prices or pages, same as here.</li><li>Download again, then in Cloudflare: your project, Create deployment, pick the new zip.</li></ol><p class="help">Your live site only changes when you upload. Small changes take about a minute.</p></div>' +
+    '<details class="fine grow"><summary>Grow your site with AI (new features)</summary>' +
+    '<p class="help">Want something this editor does not do, like a member dashboard, a quiz, a waitlist with a database or a custom app screen? An AI coding helper can build it right into your site files. We suggest <b>Claude Code</b>. It reads a file called CLAUDE.md on its own, and your download already includes one written for your site, so it works like your own small web team from the first message.</p>' +
+    '<ol class="help"><li>Unzip your download into a folder on your computer.</li><li>Open <a href="https://code.claude.com/docs" target="_blank" rel="noopener">Claude Code ↗</a> in that folder (desktop app or terminal). It needs a Claude account.</li><li>Paste the starting prompt below. Pick one feature at a time.</li><li>When it is done, upload the folder to Cloudflare again.</li></ol>' +
+    '<div class="f"><label for="sp">Starting prompt</label><textarea id="sp" rows="4" readonly>' + esc(startPrompt()) + '</textarea></div><button type="button" class="sm wide" data-act="copyprompt">Copy starting prompt</button><p class="help" id="cpmsg"></p>' +
+    '<p class="help"><b>Good habits:</b> keep a copy before big changes (Site Backup File below, or a private GitHub repo). Ask it to explain anything in plain words. If it wants a new paid service, it should tell you the cost first.</p></details>';
+}
 function pPublish() {
   var cs = checks(), bad = cs.filter(function (x) { return !x.ok; }).length;
   return '<h2>Publish</h2><ol class="roadmap" aria-label="How publishing works"><li><b>1</b>Download file</li><li><b>2</b>Drop onto Cloudflare (free)</li><li><b>3</b>Your link is live</li></ol><div class="ch golinks"><a class="sm" href="https://dash.cloudflare.com/sign-up" target="_blank" rel="noopener">Open Cloudflare (Free Hosting) ↗</a><a class="sm" href="https://dashboard.stripe.com/register" target="_blank" rel="noopener">Open Stripe (Get Paid) ↗</a><button type="button" class="sm" data-act="pane" data-v="tools">Your tools</button></div><ul class="checks">' + cs.map(function (x) { return '<li class="' + (x.ok ? 'ok' : 'bad') + '"><span>' + (x.ok ? '✓' : '!') + '</span>' + x.t + (x.ok ? '' : ' <button type="button" class="sm" data-act="fix" data-v="' + x.go.p + '"' + (x.go.i != null ? ' data-i="' + x.go.i + '"' : '') + (x.go.j != null ? ' data-j="' + x.go.j + '"' : '') + (x.go.f ? ' data-f="' + x.go.f + '"' : '') + '>Fix</button>') + '</li>'; }).join('') + '</ul>' +
@@ -794,7 +872,7 @@ function pPublish() {
     '<button type="button" class="sm wide" data-act="admintest" aria-expanded="' + adminOpen + '">' + (adminOpen ? 'Close the Admin test' : 'Test your Admin') + '</button>' + (adminOpen ? adminTest() : '') +
     '<div class="steps"><h3>Then put it online. Free.</h3><ol><li><a href="https://dash.cloudflare.com/sign-up" target="_blank" rel="noopener">Make a free Cloudflare account ↗</a></li><li>Workers and Pages, Create, Pages, Upload assets. Pick the zip. Deploy.</li><li>You get a free link like yourname.pages.dev. Done.</li><li>Optional: your own domain (about $11 a year), and Stripe buy links if you sell.</li></ol></div>' +
     '<details class="fine"><summary>Selling with Stripe</summary><ol class="help"><li><a href="https://dashboard.stripe.com/register" target="_blank" rel="noopener">Make a Stripe account ↗</a> and add your bank.</li><li><a href="https://dashboard.stripe.com/payment-links/create" target="_blank" rel="noopener">Payment Links, New ↗</a>. Add the product and price.</li><li>Turn on collecting the shipping address and add shipping rates.</li><li>Copy the link and paste it in the item\'s Buy link.</li></ol><p class="help">Stripe charges 2.9% + 30&cent; per US card and emails you and the buyer on every sale.</p></details>' +
-    '<div class="steps"><h3>To change it later</h3><ol><li>Open your site address + /admin.html. Your live site loads in.</li><li>Edit.</li><li>Download my site again.</li><li>In Cloudflare: your project, Create deployment, pick the new zip.</li></ol><p class="help">Your live site only changes when you deploy.</p></div>' +
+    growf() +
     '<h3>Share your look</h3><p class="help">A link with your colors, type, menu, motion and page layout. Never your words, photos, prices or email. Nothing is stored anywhere, it all rides in the link. Whoever opens it starts their own site from your look, and their footer credits you.</p><button type="button" class="sm wide" data-act="remix">Copy my remix link</button><p class="help" id="remixMsg"></p>' +
     '<h3>Site Backup File</h3><div class="ch"><button type="button" class="sm" data-act="backup">Save Site Backup File</button><label class="sm up">Open backup<input type="file" accept=".json,application/json" data-restore="1"></label><button type="button" class="sm" data-act="live">Load live site</button><button type="button" class="sm danger" data-act="reset">Start over</button></div>';
 }
@@ -894,7 +972,7 @@ function usedImages() {
   D.tabs.forEach(function (t) { add(t.image); add(t.video); (t.images || []).forEach(add); (t.links || []).forEach(function (l) { add(l.image); }); (t.items || []).forEach(function (x) { (x.images || []).forEach(add); add(x.audio); add(x.video); }); });
   return Object.keys(s);
 }
-var README = 'YOUR SITE\n=========\n\nThis folder is your whole website. You own it.\n\nindex.html     the site\nsite.json      everything you typed: pages, items, colors\nimages/        your photos\nadmin.html     the studio, to change things later\nkit/           the engine. You do not need to touch it.\n\nPUT IT ONLINE (Cloudflare, free hosting, $0)\n1. Make a free Cloudflare account.\n2. Workers and Pages > Create > Pages > Upload assets. Name it, then drop in this zip or folder. Deploy.\n   You get a free link right away, like yourname.pages.dev. That is all you need.\n3. Optional: your own domain. Buy one in Cloudflare (sold at cost, about $11 a year for .com), then Custom domains > Set up a domain > type it.\n\nSELL THINGS (Stripe)\n1. Make a Stripe account. Stripe is who pays you.\n2. Payment Links > New. Add the product and price. Turn on: collect shipping address, shipping rates.\n3. Copy the link and paste it into the item\'s Buy link in admin.html.\nStripe sends the receipt email. You see orders in Stripe and buy labels at USPS or Pirate Ship.\n\nCHANGE IT LATER\nGo to your site address + /admin.html (like yourname.pages.dev/admin.html). Edit. Download a new zip. Upload it again in Cloudflare (Create deployment).\nYour live site only changes when you upload.\n';
+var README = 'YOUR SITE\n=========\n\nThis folder is your whole website. You own it.\n\nindex.html     the site\nsite.json      everything you typed: pages, items, colors\nimages/        your photos\nadmin.html     the studio, to change things later\nkit/           the engine. You do not need to touch it.\n\nPUT IT ONLINE (Cloudflare, free hosting, $0)\n1. Make a free Cloudflare account.\n2. Workers and Pages > Create > Pages > Upload assets. Name it, then drop in this zip or folder. Deploy.\n   You get a free link right away, like yourname.pages.dev. That is all you need.\n3. Optional: your own domain. Buy one in Cloudflare (sold at cost, about $11 a year for .com), then Custom domains > Set up a domain > type it.\n\nSELL THINGS (Stripe)\n1. Make a Stripe account. Stripe is who pays you.\n2. Payment Links > New. Add the product and price. Turn on: collect shipping address, shipping rates.\n3. Copy the link and paste it into the item\'s Buy link in admin.html.\nStripe sends the receipt email. You see orders in Stripe and buy labels at USPS or Pirate Ship.\n\nCHANGE IT LATER\nGo to your site address + /admin.html (like yourname.pages.dev/admin.html). Edit. Download a new zip. Upload it again in Cloudflare (Create deployment).\nYour live site only changes when you upload.\n\nGROW IT\nCLAUDE.md is a briefing for Claude Code, an AI coding helper. Open Claude Code in this folder and it knows your site. Starting prompt and steps: admin.html, Publish, Grow your site with AI.\n';
 var LICENSE = 'MIT License\n\nCopyright (c) ' + new Date().getFullYear() + ' NOCIV.CO From Scratch\n\nPermission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:\n\nThe above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.\n';
 
 var FONT_FILE = { 'FS Space Grotesk': ['space-grotesk-400.woff', 'space-grotesk-700.woff', 'spacegrotesk'], 'FS Archivo Black': ['archivo-black.woff', 'archivoblack'], 'FS DM Serif Display': ['dm-serif-display.woff', 'dmserifdisplay'], 'FS Syne': ['syne-800.woff', 'syne'], 'FS Instrument Serif': ['instrument-serif.woff', 'instrumentserif'], 'FS Rubik Mono One': ['rubik-mono-one.woff', 'rubikmonoone'], 'FS Bricolage': ['bricolage-grotesque-800.woff', 'bricolagegrotesque'], 'FS Special Elite': ['special-elite.woff', 'specialelite'], 'FS Permanent Marker': ['permanent-marker.woff', 'permanentmarker'], 'FS Inter Tight': ['inter-tight-800.woff', 'intertight'], 'FS Barlow Condensed': ['barlow-condensed-700.woff', 'barlowcondensed'], 'FS Tenor Sans': ['tenor-sans.woff', 'tenorsans'], 'FS Nunito': ['nunito-800.woff', 'nunito'], 'FS Fraunces': ['fraunces-700.woff', 'fraunces'], 'FS Roboto Slab': ['roboto-slab-800.woff', 'robotoslab'], 'FS IBM Plex Mono': ['ibm-plex-mono-600.woff', 'ibmplexmono'] };
@@ -932,8 +1010,8 @@ function buildZip() {
   try { localStorage.setItem(KEYBASE + ':livesent', hashOf(JSON.stringify(json))); } catch (e) {} /* so this phone knows its own upload when it sees it live */
   var html = indexHtml();
   files.push({ name: 'index.html', data: enc.encode(html) }, { name: '404.html', data: enc.encode(html) },
-    { name: 'site.json', data: enc.encode(JSON.stringify(json, null, 2)) }, { name: 'README.txt', data: enc.encode(README) },
-    { name: 'LICENSE.txt', data: enc.encode(LICENSE) }, { name: 'robots.txt', data: enc.encode('User-agent: *\nDisallow: /admin.html\nDisallow: /preview.html\n') });
+    { name: 'site.json', data: enc.encode(JSON.stringify(json, null, 2)) }, { name: 'README.txt', data: enc.encode(README) }, { name: 'CLAUDE.md', data: enc.encode(claudeMd()) },
+    { name: 'LICENSE.txt', data: enc.encode(LICENSE) }, { name: 'robots.txt', data: enc.encode('User-agent: *\nDisallow: /admin.html\nDisallow: /preview.html\nDisallow: /CLAUDE.md\n') });
   files.push({ name: '_worker.js', data: enc.encode(WORKER) }); /* Pages Advanced Mode: runs from a drag-and-drop zip */
   if (!D.logo) files.push({ name: 'favicon.svg', data: enc.encode(faviconSvg()) });
   if (D.enablePwa) files.push({ name: 'manifest.webmanifest', data: enc.encode(manifest()) }, { name: 'sw.js', data: enc.encode(SW) });
@@ -1040,6 +1118,8 @@ function onAct(b) {
     case 'tadd': if (!D.tools) D.tools = {}; D.tools[b.dataset.v] = ''; if (b.dataset.v === 'mailchimp') { D.signup.on = true; } save(); break;
     case 'tdel': if (D.tools) delete D.tools[b.dataset.v]; save(); break;
     case 'sutitle': D.signup.title = b.dataset.t; D.signup.text = b.dataset.x; save(); break;
+    case 'memmode': D.members.mode = b.dataset.v; if (D.members.mode === 'supabase' && typeof D.members.open !== 'boolean') D.members.open = true; save(); break;
+    case 'copyprompt': var sp = $('#sp'), cm = $('#cpmsg'); (navigator.clipboard ? navigator.clipboard.writeText(sp.value) : Promise.reject()).then(function () { cm.textContent = 'Copied. Paste it into Claude Code.'; }).catch(function () { sp.select(); cm.textContent = 'Select the text above and copy it.'; }); return;
     case 'sadd': t.items.push(svc('New service', '30 min', '')); save(); break;
     case 'iup': t.items.splice(j - 1, 0, t.items.splice(j, 1)[0]); save(); break;
     case 'idel': if (!confirm('Delete "' + (t.items[j].title || 'this') + '"?')) return; t.items.splice(j, 1); editItem = null; save(); break;
