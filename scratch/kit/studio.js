@@ -30,10 +30,11 @@ var TYPES = {
   contact: ['Contact', 'How to reach you.'],
   log:     ['Log', 'Dated entries, newest first. Document anything.'],
   finds:   ['Finds', 'Curated things from around the internet, each with its link.'],
-  tracks:  ['Tracks', 'Beats, songs or packs with a play button and a buy button.']
+  tracks:  ['Tracks', 'Beats, songs or packs with a play button and a buy button.'],
+  book:    ['Book', 'Services, hours and a way to book you.']
 };
 var LISTY = { grid: 1, log: 1, finds: 1, tracks: 1 };
-var T_ICON = { home: 'home', grid: 'grid', page: 'page', gallery: 'image', links: 'link', contact: 'mail', log: 'page', finds: 'star', tracks: 'play' };
+var T_ICON = { book: 'cal', home: 'home', grid: 'grid', page: 'page', gallery: 'image', links: 'link', contact: 'mail', log: 'page', finds: 'star', tracks: 'play' };
 function ico(n) { return '<svg viewBox="0 0 24 24" aria-hidden="true">' + (ICONS[n] || ICONS.star) + '</svg>'; }
 function today(off) { var d = new Date(Date.now() - (off || 0) * 864e5); return d.toISOString().slice(0, 10); }
 function lit(title, date, text) { var x = it(title, '', '', text); x.date = date; return x; }
@@ -43,7 +44,7 @@ var ICONS = {
   bag: '<path d="M5 8h14l-1 13H6z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/>', image: '<rect x="3" y="4" width="18" height="16" rx="1"/><circle cx="9" cy="10" r="2"/><path d="M21 17l-5-5-9 8"/>',
   page: '<path d="M6 3h9l4 4v14H6z"/><path d="M9 12h7M9 16h7M9 8h3"/>', link: '<path d="M10 14a4 4 0 0 0 6 0l3-3a4 4 0 0 0-6-6l-1 1"/><path d="M14 10a4 4 0 0 0-6 0l-3 3a4 4 0 0 0 6 6l1-1"/>',
   mail: '<rect x="3" y="5" width="18" height="14" rx="1"/><path d="M3 7l9 6 9-6"/>', star: '<path d="M12 3l2.8 5.8 6.2.9-4.5 4.4 1 6.2L12 17.4 6.5 20.3l1-6.2L3 9.7l6.2-.9z"/>',
-  user: '<circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/>', play: '<circle cx="12" cy="12" r="9"/><path d="M10 8l6 4-6 4z"/>'
+  user: '<circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/>', cal: '<rect x="3" y="5" width="18" height="16" rx="1.5"/><path d="M3 10h18M8 3v4M16 3v4M8 14h3"/>', play: '<circle cx="12" cy="12" r="9"/><path d="M10 8l6 4-6 4z"/>'
 };
 var ICON_NAMES = Object.keys(ICONS);
 var PALETTES = [
@@ -106,13 +107,15 @@ function shuffleStyle(cur) {
 }
 
 function it(title, price, tag, text) { return { id: rid(), title: title, price: price || '', tag: tag || '', text: text || '', images: [], buy: '', soldout: false }; }
-function tab(type, name, extra) { var t = { id: rid(), type: type, name: name || TYPES[type][0], intro: '', items: [] }; for (var k in extra) t[k] = extra[k]; return t; }
+function svc(title, dur, price, text) { return { id: rid(), title: title, dur: dur || '', price: price || '', text: text || '', buy: '', images: [] }; }
+function tab(type, name, extra) { var t = { id: rid(), type: type, name: name || TYPES[type][0], intro: '', items: [] };
+  if (type === 'book') { t.intro = 'Pick a service, then a time that works for you.'; t.cal = ''; t.hours = 'Tue to Sat: 10 to 6\nSun and Mon: closed'; t.policy = 'Running late? Text us. Need to cancel? Give us 24 hours, please.'; t.items = [svc('Consultation', '30 min', 'Free', 'A quick talk about what you want.')]; } for (var k in extra) t[k] = extra[k]; return t; }
 var SELL = { stripe: ['Stripe', 'Buy', 'Stripe runs checkout, asks for the shipping address and emails the receipt. 2.9% + 30\u00a2 per US card.'],
   amazon: ['Amazon', 'Buy on Amazon', 'Paste your Amazon product page link (KDP books work too).'],
   lulu: ['Lulu', 'Buy on Lulu', 'Paste your Lulu bookstore link. Lulu prints and ships each order.'],
   bandcamp: ['Bandcamp', 'Get on Bandcamp', 'Paste your Bandcamp track or album link. Bandcamp handles downloads and streams.'],
   custom: ['Custom', '', 'Any https:// link works: a booking page, a preorder form, another shop.'] };
-var QSEC = [['grid', 'Shop / Books'], ['tracks', 'Music / Packs'], ['gallery', 'Gallery'], ['links', 'Links'], ['log', 'Log'], ['contact', 'Contact']];
+var QSEC = [['book', 'Booking'], ['grid', 'Shop / Books'], ['tracks', 'Music / Packs'], ['gallery', 'Gallery'], ['links', 'Links'], ['log', 'Log'], ['contact', 'Contact']];
 var SHIP = { currency: 'USD', shipping: 'Ships in 3 to 5 business days. US only for now.', returns: 'Unused items can come back within 30 days. Email us first.' };
 var PRESETS = {
   shop: function () { return { v: 1, base: 'shop', name: 'Corner Store', tagline: 'Small batch goods, made by hand.', notice: 'Free shipping on orders over $50', email: '', footer: '', domain: '', description: '', logo: '', shareImage: '',
@@ -164,6 +167,14 @@ var PRESETS = {
       tab('grid', 'Menu', { intro: 'Prices include tax.', items: [it('Street Tacos', '3', 'Mains', 'Corn tortilla, onion, cilantro.'), it('Big Burrito', '11', 'Mains'), it('Elote', '5', 'Sides'), it('Agua Fresca', '4', 'Drinks')] }),
       tab('page', 'Hours', { body: 'Tue to Fri: 11 to 8\nSat and Sun: 10 to 9\nClosed Mondays\n\n# Find us\nStreet name, City' }),
       tab('contact', 'Catering', { body: 'Parties, offices and events. Tell us the date and how many people.' })] }; },
+  book: function () { return { v: 1, base: 'book', name: 'Your Studio', tagline: 'By appointment. Your city.', notice: 'New clients welcome', email: '', footer: '', domain: '', description: '', logo: '', shareImage: '',
+    style: Object.assign({ nav: 'tabs' }, lookStyle('editorial,#f6f1e8,#1d1a16,#8a3b2a,soft,comfy,center,list,square,solid,normal,none,border,rise')),
+    shop: clone(SHIP),
+    tabs: [tab('home', 'Home', { headline: 'Book your spot.', intro: 'Pick a service and a time. You get a confirmation right away.', button: 'Book now', buttonTo: 1 }),
+      tab('book', 'Book', { items: [svc('Haircut', '45 min', '35', 'Wash, cut and style.'), svc('Beard trim', '20 min', '15', 'Shape up and hot towel.'), svc('Cut and beard', '60 min', '45', 'The full thing.')] }),
+      tab('gallery', 'Work', { items: [] }),
+      tab('page', 'About', { body: 'Tell people who you are and how you work.\n\n# Where to find us\nStreet name, City. Parking out back.' }),
+      tab('contact', 'Contact', { body: 'Questions before you book? Email us.' })] }; },
   event: function () { return { v: 1, base: 'event', name: 'Night Market', tagline: 'Sat, May 3. 6 to 11 pm.', notice: '', email: '', footer: '', domain: '', description: '', logo: '', shareImage: '',
     style: Object.assign({ nav: 'tabs' }, lookStyle('grotesk,#f2c230,#141414,#141414,sharp,compact,stack,grid,landscape,solid,upper,none,border,zoom')),
     shop: clone(SHIP),
@@ -237,6 +248,7 @@ function migrate(d) {
   if (!d.primaryView) d.primaryView = 'phone';
   if (!d.secondaryView) d.secondaryView = 'desktop';
   if (typeof d.enablePwa !== 'boolean') d.enablePwa = false;
+  if (!d.tools || typeof d.tools !== 'object' || Array.isArray(d.tools)) d.tools = {};
   ['customCss', 'customHead', 'customBody'].forEach(function (k) { if (typeof d[k] !== 'string') d[k] = ''; });
   return d;
 }
@@ -407,6 +419,51 @@ function group(title, key, opts, note) {
   }).join('') + '</div>' + (note ? '<p class="note">' + note + '</p>' : '') + '</div>';
 }
 
+
+/* ---------- Tools: the free accounts that run a site, and a place to keep their links ---------- */
+var TOOLS = {
+  cloudflare: ['Cloudflare', 'Put it online', 'Free hosting for your site, plus domains at cost (about $11 a year for .com). Start here.', 'https://dash.cloudflare.com'],
+  stripe:     ['Stripe', 'Get paid', 'Takes card payments and sends you the money. 2.9% + 30¢ per US card, no monthly fee.', 'https://dashboard.stripe.com'],
+  cal:        ['Cal.com', 'Bookings', 'A free booking calendar. People pick an open time and you both get the email.', 'https://app.cal.com'],
+  github:     ['GitHub', 'Keep your code', 'Saves every version of your site. Keep it private. You can also borrow open code from other projects (check the license).', 'https://github.com'],
+  supabase:   ['Supabase', 'Back end', 'A database and logins, for when people sign up or save things. Free to start. Free projects pause after a quiet week.', 'https://supabase.com/dashboard'],
+  resend:     ['Resend', 'Email', 'Sends email from your own address, like receipts and sign-up codes. Free for 100 a day.', 'https://resend.com/emails'],
+  printify:   ['Printify', 'Print on demand', 'Tees, hoodies, mugs and more, printed and shipped when someone buys. No stock to hold.', 'https://printify.com/app/dashboard'],
+  prodigi:    ['Prodigi', 'Print on demand', 'Art prints, canvas and framed pieces, printed and shipped for you.', 'https://dashboard.prodigi.com'],
+  lulu:       ['Lulu', 'Print on demand', 'Books and zines printed one at a time, only when they sell.', 'https://www.lulu.com/account'],
+  shippo:     ['Shippo', 'Shipping labels', 'Cheaper USPS and UPS labels you print at home. Pay per label.', 'https://apps.goshippo.com']
+};
+var TOOL_GROUPS = [['Run your site', ['cloudflare', 'github']], ['Get paid and booked', ['stripe', 'cal']], ['Logins and email', ['supabase', 'resend']], ['Make and ship', ['printify', 'prodigi', 'lulu', 'shippo']]];
+var TOOL_FOR = { shop: ['cloudflare', 'stripe', 'shippo', 'printify'], bookstore: ['cloudflare', 'stripe', 'lulu'], food: ['cloudflare', 'stripe'], music: ['cloudflare', 'stripe', 'printify'],
+  book: ['cloudflare', 'cal', 'stripe'], event: ['cloudflare', 'stripe'], links: ['cloudflare'], archive: ['cloudflare', 'github'], software: ['cloudflare', 'github', 'stripe', 'supabase'],
+  tool: ['cloudflare', 'github'], app: ['cloudflare', 'github', 'supabase'], community: ['cloudflare', 'supabase', 'resend'], dating: ['cloudflare', 'supabase', 'resend'] };
+var WORDS = [['Front end', 'What people see: your pages, colors and buttons. Everything this kit makes is front end.'],
+  ['Back end', 'The hidden part that saves things: logins, orders, sign-ups. Only add one when you need it.'],
+  ['Hosting', 'Where your site files live online, so anyone can open them. Cloudflare does this free.'],
+  ['Domain', 'Your address, like yourname.com. Optional. Your free link works without one.'],
+  ['Print on demand', 'A printer makes and ships the item after it sells. Easy to start, smaller profit per piece.']];
+function toolCard(k, mine) {
+  var T = TOOLS[k], P = 'tools.' + k;
+  if (mine) return '<div class="tl mine"><div class="tl-h"><b>' + T[0] + '</b><small>' + T[1] + '</small><a class="sm" href="' + esc(/^https:\/\//i.test(D.tools[k] || '') ? D.tools[k] : T[3]) + '" target="_blank" rel="noopener">Open ↗</a><button type="button" class="ic" data-act="tdel" data-v="' + k + '" aria-label="Remove ' + T[0] + '">&times;</button></div>' +
+    fld('Your link <small class="opt">optional</small>', P, { type: 'url', mode: 'url', ph: T[3], help: 'Paste the exact page you use, like your project or store. Empty opens ' + T[0] + '.' }) + '</div>';
+  return '<div class="tl"><div class="tl-h"><b>' + T[0] + '</b><small>' + T[1] + '</small><button type="button" class="sm" data-act="tadd" data-v="' + k + '">+ I use this</button></div><p class="help">' + T[2] + '</p></div>';
+}
+function pTools() {
+  var mine = Object.keys(D.tools || {}).filter(function (k) { return TOOLS[k]; });
+  var base = TOOL_FOR[D.base] ? D.base : (TOOL_FOR[D._preset] ? D._preset : 'shop');
+  var sug = (TOOL_FOR[base] || TOOL_FOR.shop).filter(function (k) { return mine.indexOf(k) < 0; });
+  var rest = []; TOOL_GROUPS.forEach(function (g) { var ks = g[1].filter(function (k) { return mine.indexOf(k) < 0 && sug.indexOf(k) < 0; }); if (ks.length) rest.push([g[0], ks]); });
+  var h = '<h2>Your tools</h2><p class="lede">The free accounts that run your site. Mark the ones you use and their buttons stay right here, so you always know where everything lives.</p>';
+  h += mine.length ? '<h3>Yours <small>' + mine.length + '</small></h3>' + mine.map(function (k) { return toolCard(k, true); }).join('')
+    : '<p class="help">Nothing saved yet. Most sites only need one or two.</p>';
+  if (sug.length) h += '<h3>Good for your site</h3>' + sug.map(function (k) { return toolCard(k, false); }).join('');
+  if (rest.length) h += '<details class="fine"><summary>More free tools, if you grow into them</summary>' + rest.map(function (g) { return '<h3>' + g[0] + '</h3>' + g[1].map(function (k) { return toolCard(k, false); }).join(''); }).join('') +
+    '<p class="help"><b>Mind the shipping.</b> Each print on demand company ships from its own printer. A tee from one and a print from another arrive in two boxes, with two shipping charges. Price your shipping before you price your item.</p></details>';
+  h += '<details class="fine"><summary>Words worth knowing</summary><dl class="words">' + WORDS.map(function (w) { return '<dt>' + w[0] + '</dt><dd>' + w[1] + '</dd>'; }).join('') + '</dl></details>';
+  h += '<p class="help">These links are saved in your site file, which anyone can open. Save normal links only, never passwords or secret keys.</p>';
+  return h;
+}
+
 /* ---------- panes ---------- */
 
 function pAdd() {
@@ -512,6 +569,21 @@ function pTab() {
       (t.buttonTo === -1 ? fld('Button link', P + '.buttonUrl', { type: 'url', mode: 'url', ph: 'https://', help: 'Any web address: a shop, a booking page, a video.' }) : '') + linksf(P + '.links');
   } else if (t.type === 'page') {
     h += imgf('Photo at top', P + '.image') + videof(P + '.video') + fld('Demo link <small class="opt">optional</small>', P + '.embed', { type: 'url', mode: 'url', ph: 'https://your-tool.app', help: 'A live tool, form or map that runs inside this page. Some sites block this; if it stays blank, link to it instead.' }) + fld('Words', P + '.body', { area: true, rows: 10, help: 'Leave a blank line for a new paragraph. Start a line with # and a space to make a heading.' }) + linksf(P + '.links');
+  } else if (t.type === 'book') {
+    h += fld('Intro', P + '.intro', { area: true, rows: 2, ph: 'Pick a service, then a time.' });
+    h += '<h3>How people book</h3>' + fld('Booking link <small class="opt">optional</small>', P + '.cal', { type: 'url', mode: 'url', ph: 'https://cal.com/yourname', help: 'Free at cal.com: people see your open times, pick one, and both of you get an email. Leave it empty and people send you a request by email instead, and you confirm by hand.' }) +
+      '<div class="ch golinks"><a class="sm" href="https://cal.com/signup" target="_blank" rel="noopener">Get a free Cal.com link ↗</a></div>';
+    h += '<h3>Services <small>' + t.items.length + '</small></h3>' + t.items.map(function (x, j) {
+      var q = P + '.items.' + j;
+      return '<div class="lrow">' + fld('Service', q + '.title', { ph: 'Haircut' }) +
+        '<div class="two">' + fld('How long', q + '.dur', { ph: '45 min' }) + fld('Price', q + '.price', { ph: '35 or Free' }) + '</div>' +
+        fld('Small line under it', q + '.text', { ph: 'What is included' }) +
+        fld('Its own booking link <small class="opt">optional</small>', q + '.buy', { type: 'url', mode: 'url', ph: 'https://cal.com/yourname/this-service', help: 'Only if this service has its own page on Cal.com. Otherwise the main link is used.' }) +
+        '<div class="ch"><button type="button" class="sm" data-act="iup" data-j="' + j + '"' + (j ? '' : ' disabled') + '>Move up</button><button type="button" class="sm" data-act="idel" data-j="' + j + '">Remove</button></div></div>';
+    }).join('') + '<button type="button" class="add" data-act="sadd">+ Add service</button>';
+    h += fld('Hours', P + '.hours', { area: true, rows: 4, ph: 'Tue to Sat: 10 to 6', help: 'One line per day or group of days.' }) +
+      fld('Good to know', P + '.policy', { area: true, rows: 3, ph: 'Deposits, late policy, cancellations', help: 'Short and kind. People read this right before they book.' });
+    if (!t.cal && !(t.email || D.email)) h += '<p class="help"><b>Add your email in Info</b> so booking requests reach you.</p>';
   } else if (t.type === 'contact') {
     h += fld('Intro', P + '.intro', { area: true, rows: 2 }) + fld('Email', P + '.email', { type: 'email', mode: 'email', ph: D.email || 'you@yourname.com', help: 'Leave empty to use the email in Info.' }) + fld('More words', P + '.body', { area: true, rows: 4 });
   } else {
@@ -664,6 +736,8 @@ function checks() {
   c(!badlink, 'Links look right', badlink + ' link' + (badlink > 1 ? 's do' : ' does') + ' not start with https://', pg('badlink'));
   c(!priced.length || !!D.shop.shipping, 'Shipping info is on item pages', 'Add shipping info, shoppers look for it', { p: 'info', f: 'shop.shipping' });
   c(!nopic, 'Every item has a photo', nopic + ' item' + (nopic > 1 ? 's need' : ' needs') + ' a photo', pg('nopic'));
+  var bk = -1; D.tabs.some(function (t, i) { if (t.type === 'book' && !t.hidden) { bk = i; return true; } return false; });
+  if (bk > -1) { var bt = D.tabs[bk]; c(!!(bt.cal || bt.email || D.email), bt.cal ? 'People can book you online' : 'Booking requests go to your email', 'Add a booking link or your email so people can book you', { p: 'pages', i: bk, f: 'cal' }); }
   c(!empty, 'No empty pages', empty + ' page' + (empty > 1 ? 's are' : ' is') + ' empty', pg('empty'));
   c(!!D.description, 'Search description is set', 'Add a search description', { p: 'info', f: 'description' });
   c(true, D.domain ? 'Your own domain is set' : 'Free link works, no domain needed. You can add one any time in Info', '', 'info');
@@ -680,7 +754,7 @@ function adminTest() {
 }
 function pPublish() {
   var cs = checks(), bad = cs.filter(function (x) { return !x.ok; }).length;
-  return '<h2>Publish</h2><ol class="roadmap" aria-label="How publishing works"><li><b>1</b>Download file</li><li><b>2</b>Drop onto Cloudflare (free)</li><li><b>3</b>Your link is live</li></ol><div class="ch golinks"><a class="sm" href="https://dash.cloudflare.com/sign-up" target="_blank" rel="noopener">Open Cloudflare (Free Hosting) ↗</a><a class="sm" href="https://dashboard.stripe.com/register" target="_blank" rel="noopener">Open Stripe (Get Paid) ↗</a></div><ul class="checks">' + cs.map(function (x) { return '<li class="' + (x.ok ? 'ok' : 'bad') + '"><span>' + (x.ok ? '✓' : '!') + '</span>' + x.t + (x.ok ? '' : ' <button type="button" class="sm" data-act="fix" data-v="' + x.go.p + '"' + (x.go.i != null ? ' data-i="' + x.go.i + '"' : '') + (x.go.j != null ? ' data-j="' + x.go.j + '"' : '') + (x.go.f ? ' data-f="' + x.go.f + '"' : '') + '>Fix</button>') + '</li>'; }).join('') + '</ul>' +
+  return '<h2>Publish</h2><ol class="roadmap" aria-label="How publishing works"><li><b>1</b>Download file</li><li><b>2</b>Drop onto Cloudflare (free)</li><li><b>3</b>Your link is live</li></ol><div class="ch golinks"><a class="sm" href="https://dash.cloudflare.com/sign-up" target="_blank" rel="noopener">Open Cloudflare (Free Hosting) ↗</a><a class="sm" href="https://dashboard.stripe.com/register" target="_blank" rel="noopener">Open Stripe (Get Paid) ↗</a><button type="button" class="sm" data-act="pane" data-v="tools">Your tools</button></div><ul class="checks">' + cs.map(function (x) { return '<li class="' + (x.ok ? 'ok' : 'bad') + '"><span>' + (x.ok ? '✓' : '!') + '</span>' + x.t + (x.ok ? '' : ' <button type="button" class="sm" data-act="fix" data-v="' + x.go.p + '"' + (x.go.i != null ? ' data-i="' + x.go.i + '"' : '') + (x.go.j != null ? ' data-j="' + x.go.j + '"' : '') + (x.go.f ? ' data-f="' + x.go.f + '"' : '') + '>Fix</button>') + '</li>'; }).join('') + '</ul>' +
     (bad ? '<p class="help">You can still download. These just make it better.</p>' : '') +
     '<button type="button" class="big" data-act="zip">Download Starter Kit (.zip)</button><p class="help" id="zipmsg"></p>' +
     '<p class="help"><b>Ready to use now.</b> Your layout, look and pages work the moment you upload it. Add real photos and videos later from your own domain.</p>' +
@@ -695,7 +769,7 @@ function pPublish() {
 
 function draw(fromPick) {
   if (!fromPick) post({ type: 'mark', mark: markFor() });
-  var P = { add: pAdd, look: pLook, pages: pPages, info: pInfo, publish: pPublish };
+  var P = { add: pAdd, look: pLook, pages: pPages, info: pInfo, publish: pPublish, tools: pTools };
   $('#pane').innerHTML = P[pane]();
   $$('.st-tabs button').forEach(function (b) { var on = b.dataset.p === pane || (pane === 'add' && b.dataset.p === 'pages'); b.classList.toggle('on', on); b.setAttribute('aria-selected', on); });
 }
@@ -931,6 +1005,9 @@ function onAct(b) {
     case 'iclose': pvHash = null; editItem = null; push(); break;
     case 'iadd': t.items.push(t.type === 'log' ? lit('New entry', today()) : it(t.type === 'finds' ? 'New find' : t.type === 'tracks' ? 'New track' : 'New item')); editItem = t.items.length - 1; save(); break;
     case 'ladd': t.items.push({ id: rid(), title: '', buy: '', images: [] }); save(); break;
+    case 'tadd': if (!D.tools) D.tools = {}; D.tools[b.dataset.v] = ''; save(); break;
+    case 'tdel': if (D.tools) delete D.tools[b.dataset.v]; save(); break;
+    case 'sadd': t.items.push(svc('New service', '30 min', '')); save(); break;
     case 'iup': t.items.splice(j - 1, 0, t.items.splice(j, 1)[0]); save(); break;
     case 'idel': if (!confirm('Delete "' + (t.items[j].title || 'this') + '"?')) return; t.items.splice(j, 1); editItem = null; save(); break;
     case 'pleft': var im = b.dataset.p ? get(b.dataset.p) : t.items[editItem].images, k = +b.dataset.k; im.splice(k - 1, 0, im.splice(k, 1)[0]); save(); break;

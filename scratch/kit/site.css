@@ -400,3 +400,26 @@ body,body.d-compact{font-size:var(--fs-body,17px)}
 .ft-tip{margin:0;font-size:13px}
 .emb{aspect-ratio:4/5;background:var(--sf)}
 @media(min-width:760px){.emb{aspect-ratio:16/10}}
+
+/* Book page */
+.bk-steps{list-style:none;display:flex;gap:8px;flex-wrap:wrap;padding:0;margin:0 0 var(--gap)}
+.bk-steps li{display:flex;align-items:center;gap:8px;padding:6px 12px 6px 6px;border:1px solid var(--line);border-radius:999px;font-size:14px;color:var(--tx)}
+.bk-steps b{display:inline-grid;place-items:center;width:24px;height:24px;border-radius:50%;background:var(--ac);color:var(--acx);font-size:12px}
+.svcs{display:flex;flex-direction:column;max-width:640px;border-top:1px solid var(--line)}
+.svc{display:flex;align-items:center;gap:14px;padding:16px 0;border-bottom:1px solid var(--line)}
+.svc-t{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
+.svc-t b{font-family:var(--hf);font-size:19px;line-height:1.2}
+.svc-m{font-weight:700;font-size:14px}
+.svc-x{color:var(--mute);font-size:14px}
+.svc .svc-b{min-height:44px;padding:0 18px;flex:none}
+.bk-go{margin-top:var(--gap)}
+.bk-form{max-width:640px;margin-top:calc(var(--gap) * 1.5);padding:18px;border:1px solid var(--line);border-radius:var(--r);background:var(--sf);display:flex;flex-direction:column;gap:12px}
+.bk-form h2,.bk-box h2{font-family:var(--hf);font-size:22px;line-height:1.15;margin:0}
+.bk-form label{display:flex;flex-direction:column;gap:6px;font-weight:700;font-size:14px}
+.bk-form input,.bk-form select,.bk-form textarea{font:inherit;font-size:16px;min-height:46px;padding:10px 12px;border:1px solid var(--line);border-radius:calc(var(--r) / 2);background:var(--bg);color:var(--tx);width:100%;box-sizing:border-box}
+.bk-form textarea{min-height:88px}
+.bk-two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.bk-help{margin:0;color:var(--mute);font-size:13px}
+.bk-err{margin:0;color:var(--ac);font-weight:700;font-size:14px}
+.bk-box{max-width:640px;margin-top:calc(var(--gap) * 1.5)}
+.bk-box p{margin:8px 0 0;color:var(--tx)}

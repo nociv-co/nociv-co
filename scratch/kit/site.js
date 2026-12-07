@@ -34,10 +34,11 @@ var ICONS = {
   mail:  '<rect x="3" y="5" width="18" height="14" rx="1"/><path d="M3 7l9 6 9-6"/>',
   star:  '<path d="M12 3l2.8 5.8 6.2.9-4.5 4.4 1 6.2L12 17.4 6.5 20.3l1-6.2L3 9.7l6.2-.9z"/>',
   user:  '<circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/>',
+  cal:   '<rect x="3" y="5" width="18" height="16" rx="1.5"/><path d="M3 10h18M8 3v4M16 3v4M8 14h3"/>',
   play:  '<circle cx="12" cy="12" r="9"/><path d="M10 8l6 4-6 4z"/>',
   more:  '<circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/>'
 };
-var TYPE_ICON = { home: 'home', grid: 'grid', page: 'page', gallery: 'image', links: 'link', contact: 'mail', log: 'page', finds: 'star', tracks: 'play' };
+var TYPE_ICON = { book: 'cal', home: 'home', grid: 'grid', page: 'page', gallery: 'image', links: 'link', contact: 'mail', log: 'page', finds: 'star', tracks: 'play' };
 var LISTY = { grid: 1, log: 1, finds: 1, tracks: 1 };
 
 var S = null, IMG = {}, lastIndex = 0, booted = false;
@@ -325,6 +326,52 @@ function vContact(t) {
     (em ? '<a class="btn" href="mailto:' + esc(em) + '">Email ' + esc(em) + '</a>' : '<p class="empty">Add your email in Info.</p>');
 }
 
+
+/* ---------- Book: services, hours and a way to book (a Cal.com link, or a request by email) ---------- */
+function vBook(t) {
+  var items = (t.items || []).filter(function (x) { return x && x.title; });
+  var cal = /^https:\/\//i.test(t.cal || '') ? t.cal : '';
+  var em = t.email || S.email || '';
+  var steps = cal ? ['Pick a service', 'Pick a time', 'Get a confirmation'] : ['Pick a service', 'Send a request', 'We confirm by email'];
+  var h = head(t) + '<ol class="bk-steps">' + steps.map(function (x, k) { return '<li><b>' + (k + 1) + '</b>' + x + '</li>'; }).join('') + '</ol>';
+  h += items.length ? '<div class="svcs">' + items.map(function (x) {
+    var link = /^https:\/\//i.test(x.buy || '') ? x.buy : cal;
+    var meta = [x.dur ? esc(x.dur) : '', x.price ? money(x.price) : ''].filter(Boolean).join(' &middot; ');
+    var btn = link ? '<a class="btn svc-b" href="' + esc(link) + '" target="_blank" rel="noopener">Book</a>'
+      : (em ? '<button type="button" class="btn ghost svc-b" data-svc="' + esc(x.title) + '">Request</button>' : '');
+    return '<div class="svc"><div class="svc-t"><b>' + esc(x.title) + '</b>' + (meta ? '<span class="svc-m">' + meta + '</span>' : '') + (x.text ? '<span class="svc-x">' + esc(x.text) + '</span>' : '') + '</div>' + btn + '</div>';
+  }).join('') + '</div>' : '<p class="empty">Services coming soon.</p>';
+  if (cal) h += '<a class="btn bk-go" href="' + esc(cal) + '" target="_blank" rel="noopener">See open times</a>';
+  else if (em) {
+    var d0 = new Date(); d0.setMinutes(d0.getMinutes() - d0.getTimezoneOffset());
+    h += '<form class="bk-form" id="bk-form" novalidate><h2>Request a time</h2>' +
+      '<label>Service<select name="svc">' + items.map(function (x) { return '<option>' + esc(x.title) + '</option>'; }).join('') + '<option>Something else</option></select></label>' +
+      '<div class="bk-two"><label>Day<input type="date" name="day" min="' + d0.toISOString().slice(0, 10) + '"></label>' +
+      '<label>Time<select name="when"><option>Morning</option><option>Afternoon</option><option>Evening</option><option>Any time</option></select></label></div>' +
+      '<label>Your name<input name="who" autocomplete="name" required></label>' +
+      '<label>Phone or email<input name="reach" autocomplete="email" required></label>' +
+      '<label>Anything we should know<textarea name="note" rows="3"></textarea></label>' +
+      '<button type="submit" class="btn">Send request</button><p class="bk-help">Opens your email with everything filled in. Just hit send.</p><p class="bk-err" hidden>Add your name and a way to reach you.</p></form>';
+  } else h += '<p class="empty">Booking opens soon.</p>';
+  if (t.hours) h += '<div class="bk-box"><h2>Hours</h2><p>' + esc(t.hours).replace(/\n/g, '<br>') + '</p></div>';
+  if (t.policy) h += '<div class="bk-box"><h2>Good to know</h2><p>' + esc(t.policy).replace(/\n/g, '<br>') + '</p></div>';
+  return h;
+}
+function wireBook(v, t) {
+  var f = $('#bk-form', v); if (!f) return;
+  $$('[data-svc]', v).forEach(function (b) { b.onclick = function () { var sel = f.elements.svc; for (var k = 0; k < sel.options.length; k++) if (sel.options[k].text === b.dataset.svc) sel.selectedIndex = k; f.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' }); try { f.elements.day.focus({ preventScroll: true }); } catch (e) {} }; });
+  f.onsubmit = function (e) {
+    e.preventDefault();
+    var g = function (n) { return String((f.elements[n] || {}).value || '').trim(); };
+    var err = $('.bk-err', f);
+    if (!g('who') || !g('reach')) { err.hidden = false; return; }
+    err.hidden = true;
+    var em = t.email || S.email;
+    var body = 'Service: ' + g('svc') + '\nDay: ' + (g('day') || 'Any day') + '\nTime: ' + g('when') + '\nName: ' + g('who') + '\nReach me at: ' + g('reach') + (g('note') ? '\n\n' + g('note') : '');
+    location.href = 'mailto:' + encodeURIComponent(em).replace(/%40/g, '@') + '?subject=' + encodeURIComponent('Booking request: ' + g('svc')) + '&body=' + encodeURIComponent(body);
+  };
+}
+
 /* ---------- Archive versions: Log (dated entries), Finds (curated links), Tracks (play button + buy) ---------- */
 function day(d) { if (!d) return ''; var x = new Date(d + 'T12:00:00'); return isNaN(x) ? esc(d) : x.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }); }
 function via(u) { var m = String(u || '').match(/^https?:\/\/(?:www\.)?([^\/?#]+)/i); return m ? m[1] : ''; }
@@ -384,6 +431,7 @@ function render(r) {
     case 'log': return vLog(r.tab, r);
     case 'finds': return vFinds(r.tab, r);
     case 'tracks': return vTracks(r.tab, r);
+    case 'book': return vBook(r.tab);
   }
   return vMissing();
 }
@@ -411,6 +459,7 @@ function go(first) {
 }
 
 function wire(v, r) {
+  if (r.tab && r.tab.type === 'book') wireBook(v, r.tab);
   var main = $('.gal-main', v);
   if (main) {
     var th = $$('.gal-th button', v);
@@ -496,7 +545,7 @@ function start(data, images) {
    Menus, play buttons and photo thumbs still work. The studio opens the matching settings. ---------- */
 var PICK = true, LAST = null, BOX = null, HOV = null;
 var PASS = '.ss-p,.ss-n,.ss-dots,.ss-dots *,.tt,.bt,.panel a,.menu-btn,.back,.chip,.gal-th button,.trk-play,.lb,.lb *';
-var PICKABLE = '.vid,.prof,.hero-h,.hero-p,.hero-img,.card,.find,.log-e,.trk,.m-it,.lnk,.tile,.hero,.ttl,.intro,.prose,.page-img,.brand,.notice,.item,.gal,.feat .row-h,.links,.tracks,.empty';
+var PICKABLE = '.svcs,.bk-box,.bk-steps,.vid,.prof,.hero-h,.hero-p,.hero-img,.card,.find,.log-e,.trk,.m-it,.lnk,.tile,.hero,.ttl,.intro,.prose,.page-img,.brand,.notice,.item,.gal,.feat .row-h,.links,.tracks,.empty';
 // which input in the studio a tapped element belongs to
 function fieldOf(el, t, isItem) {
   if (el.matches('.hero-h')) return 'headline';

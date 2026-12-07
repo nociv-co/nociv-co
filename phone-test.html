@@ -50,20 +50,23 @@
 
 <script>
 // ===== THE TEST LIST. Claude rewrites this block after every delivery. Keep each test to a few taps. =====
-var BATCH = '2026-12-04 pin packs + depop';
+var BATCH = '2026-12-07 from scratch booking + tools';
 var TESTS = [
-  { id: 'pp1', title: 'Shop: Pin Pack card in Art', where: 'Shop, Art',
-    steps: ['First paste backend/supabase-migration-pin-packs.sql in Supabase SQL and run it.', 'Close the site fully and reopen it. Shop, Art.', 'Tap Pick your pins on the Pin Pack card.'],
-    expect: 'One Pin Pack card, no single pin cards. The sheet shows 3 for $5 and 6 for $7 and every pin with a photo and stock.' },
-  { id: 'pp2', title: 'Shop: pick 3 and check the bag', where: 'Shop, Art, Pin Pack',
-    steps: ['Tap 3 designs (tap one twice to get two). Use the minus to swap one.', 'Tap Add 3 pack to bag.', 'Look at the bag.'],
-    expect: 'The add button only turns red at 3 of 3. Bag shows Pin Pack of 3 with the 3 tiny pictures, $5.00, Pins by envelope $1.50, Total $6.50.' },
-  { id: 'pp3', title: 'Checkout: one real pin order, then refund', where: 'Bag, Checkout',
-    steps: ['Tap Checkout with only the pin pack in the bag.', 'Stripe shows Pin Pack of 3, $5.00 and shipping "Pins by mail" $1.50. Pay.', 'Admin, Orders. Then refund it.'],
-    expect: 'The order lists each pin with (Pin pack of 3). Those pins go down by 1 in stock (Admin, Pin Packs list).' },
-  { id: 'dp1', title: 'Admin: add a Depop piece', where: 'Admin, NOCIV Shop, Depop',
-    steps: ['Run backend/supabase-migration-depop.sql if you have not.', 'Copy a Depop listing link, paste it, tap Fill From Depop, then Add To Shop.'],
-    expect: 'It shows in Clothing with Buy on Depop. Tell Claude which fields filled in by themselves.' }
+  { id: 'fs1', title: 'From Scratch: new descriptions and Book', where: 'Tools, From Scratch',
+    steps: ['Close the site fully and reopen it.', 'Tools, From Scratch.', 'Read the list.'],
+    expect: 'Book sits under Shop. Every line says what it does for you and wraps to two lines, nothing cut off with dots.' },
+  { id: 'fs2', title: 'From Scratch: Book starter', where: 'From Scratch, Book',
+    steps: ['Tap Book.', 'Tap the play button at the top, then Book now in the preview.'],
+    expect: 'Haircut, Beard trim, Cut and beard with time and price, the 1 2 3 steps, Hours and Good to know.' },
+  { id: 'fs3', title: 'From Scratch: request a time', where: 'Studio, Info, then the Book page',
+    steps: ['Info: type any email.', 'Play button, Book page, tap Request on Beard trim.', 'Fill your name and a phone number, tap Send request.'],
+    expect: 'The form scrolls up with Beard trim picked. Your email app opens with the request typed out.' },
+  { id: 'fs4', title: 'From Scratch: Cal.com link', where: 'Studio, Pages, Book',
+    steps: ['Paste https://cal.com/anything in Booking link.', 'Play button, Book page.'],
+    expect: 'The form is gone. Each service has a Book button and there is a See open times button.' },
+  { id: 'fs5', title: 'From Scratch: Your tools', where: 'Studio, Tools',
+    steps: ['Tap Tools.', 'Tap I use this on Cloudflare.', 'Close the site and reopen the Studio, Tools.'],
+    expect: 'Only 2 to 4 tools show for your kind of site, the rest are folded under More free tools. Cloudflare stays under Yours with an Open button.' }
 ];
 // ===== end of list =====
 
