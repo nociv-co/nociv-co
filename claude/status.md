@@ -8,14 +8,15 @@ Read this first every session, then team-lanes.md and game-plan.md. Update it at
 
 | What | Where |
 | --- | --- |
-| Builder (live testbed) | nociv.co/casezero/build/ |
-| Builder code | casezero/build/ (builder.js 4,404 lines, parts.js, geo.js, board.js, wiring.js, capture.js, char3d.js, index.html, sw.js) |
-| Old landing | casezero/index.html (now just redirects to the builder) |
+| Repo | nociv-co/casezero (private, starter set ready 2026-12-07, waiting on Jasilyn to create the empty repo) |
+| Site | casezerotech.com, own Cloudflare account (nameservers set at Namecheap, waiting to go active) |
+| Home page | index.html (3 doors: Build, Cortex early preview, Shop coming soon) |
+| Builder (old testbed, still live) | nociv.co/casezero/build/, retire with a redirect once casezerotech.com is live |
+| Builder code | build/ (builder.js 4,404 lines, parts.js, geo.js, board.js, wiring.js, capture.js, char3d.js, index.html, sw.js) |
 | Admin notes | admin-casezero.js (private notes, kits listed: Base, Premium, FACETYPE) |
-| CI | .github/workflows/ci.yml: firmware compile for every preset + 375 px phone load check |
-| Backend | backend/ (Supabase functions and SQL, shared with the NOCIV shop: Stripe checkout, order emails via Resend, Shippo labels) |
-| Hosting | Cloudflare (build.sh, wrangler.jsonc). CNAME is nociv.co |
-| casezerotech.com | Its own site on its own Cloudflare account (decided 2026-12-07). Not live yet. Plan in game-plan.md |
+| CI | .github/workflows/ci.yml: firmware check for every preset (ci/firmware.mjs) + 375 px phone load check (ci/mobile375.cjs) |
+| Backend | None yet. Plan: a new Supabase project "casezero" in Jasilyn's existing Supabase account. NOCIV backend (Stripe, Resend, Shippo functions) stays in nociv-co and is the pattern to copy |
+| Hosting | Cloudflare Workers with static assets: build.sh makes _site (leaves out claude/ and ci/), wrangler.jsonc names the worker "casezero" |
 
 ## What works today (checked 2026-12-07)
 
@@ -51,9 +52,10 @@ Read this first every session, then team-lanes.md and game-plan.md. Update it at
 
 ## Decisions waiting on Jasilyn
 
-- Create the private repo nociv-co/casezero and move the starter files there (Step 0, see game-plan.md).
+- Jasilyn: create the empty private repo nociv-co/casezero so the starter set can be pushed (Claude cannot create repos on her account).
 - Step 1 to build first (recommended: Export Truth, in the new repo).
-- Jasilyn: create the Case Zero Cloudflare account and add casezerotech.com.
+- Jasilyn: once casezerotech.com is active in Cloudflare, import the repo (Workers & Pages, Import a repository).
+- Icons are still the NOCIV shop icons (icons/shop-*.png). Need a Case Zero icon.
 
 ## Last session
 
@@ -61,4 +63,6 @@ Read this first every session, then team-lanes.md and game-plan.md. Update it at
 
 ## Heads up
 
-- nociv-co/nociv-co is a public repo, so these claude/ docs (strategy, margins) are readable on GitHub. They move to the private repo with the split.
+- nociv-co/nociv-co is public, so the claude/ copy there (PR 69) is readable on GitHub. This private repo is the home for these docs from now on.
+- The Cloudflare connector in Claude is linked to the NOCIV Cloudflare account (worker "nociv"), not the new Case Zero account.
+- 2026-12-07 (later): built the casezero starter set: builder moved to build/, vendor libs, CI paths fixed, new home page, 404, build.sh, wrangler.jsonc, README. Tested locally: firmware check OK (25 presets, 53 files), 375 px phone check OK, home page at 390 px with no errors, Macro Pad link opens the preset, builder back button returns home. Not tested: on Cloudflare, on a real iPhone, desktop.

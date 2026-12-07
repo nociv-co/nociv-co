@@ -28,7 +28,7 @@ Case Zero (casezerotech.com): software to hardware, like Tinkercad for everyday 
 
 Jasilyn: Case Zero gets its own Cloudflare account and its own site at casezerotech.com, separate from nociv.co.
 
-### Plan (proposed, waiting on her yes to create the repo)
+### Plan (approved 2026-12-07: new private repo on her GitHub, existing Supabase account)
 
 - **New private repo `nociv-co/casezero`** (default). Not the old public `case-zero-builder` repo (last push 2026-10-04, stale), and not a folder inside nociv-co (that repo is public and deploys nociv.co).
 - **Starter files that move** (about 4 MB):
@@ -38,7 +38,8 @@ Jasilyn: Case Zero gets its own Cloudflare account and its own site at casezerot
   - `claude/` docs
   - New: `index.html` landing page (Build, Learn, Shop), own icons, `build.sh` and `wrangler.jsonc` for the new account
 - **Small edits so it stands alone:** swap `/icons/shop-*.png` for Case Zero icons, drop links to nociv.co pages (about, community, creator-tools), remove `noindex`, title "Case Zero Builder".
-- **Stays in nociv-co for now:** backend/ (Stripe, Resend, Shippo functions shared with the NOCIV shop). Case Zero gets its own Supabase project when the Shop step starts.
+- **Stays in nociv-co for now:** backend/ (Stripe, Resend, Shippo functions shared with the NOCIV shop).
+- **Supabase vs Cloudflare:** Cloudflare hosts the site (free static hosting, domain, SSL). Supabase is the backend: sign in, saved builds, gallery, kit orders, Stripe and Resend functions, the same tools the NOCIV shop already uses. Cloudflare D1 and KV are not needed. Create a new Supabase project "casezero" in her existing account at Step 3 (first kit) or Step 5 (accounts), not before. Note: free Supabase projects pause after about a week with no traffic, so upgrade before real orders.
 - **nociv.co/casezero/build/** keeps running until casezerotech.com is live, then redirects there.
 - **Cloudflare:** Workers with static assets from Git (same setup as nociv.co): build command `bash build.sh`, deploy `npx wrangler deploy`, custom domain casezerotech.com.
 
